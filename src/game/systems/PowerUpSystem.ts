@@ -77,7 +77,7 @@ export class PowerUpSystem {
     item.setDepth(4);
     const body = item.body as Phaser.Physics.Arcade.Body;
     body.setSize(GAME_CONFIG.POWERUP.SIZE, GAME_CONFIG.POWERUP.SIZE, true);
-    body.setVelocity(0, GAME_CONFIG.POWERUP.SPEED_Y * 60);
+    body.setVelocity(0, GAME_CONFIG.POWERUP.SPEED_Y * GAME_CONFIG.PHYSICS.FPS_SCALE);
     item.setData("powerup", { type, pulse: 0 } satisfies PowerUpData);
   }
 

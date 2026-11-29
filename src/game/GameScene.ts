@@ -215,6 +215,7 @@ export class GameScene extends Phaser.Scene {
       if (s.active) s.disableBody(true, true);
     }
     this.powerUpSystem.reset();
+    this.collisionSystem.detachBoss();
     this.bossSystem.reset();
     this.hud.reset();
     this.effects.reset();
@@ -222,8 +223,8 @@ export class GameScene extends Phaser.Scene {
 
   // ===== Main Phaser Update Loop =====
   update(_time: number, delta: number): void {
-    const clampedDelta = Math.min(50, delta);
-    const dtFactor = clampedDelta / 16.67;
+    const clampedDelta = Math.min(GAME_CONFIG.PHYSICS.MAX_DELTA_MS, delta);
+    const dtFactor = clampedDelta / GAME_CONFIG.PHYSICS.FRAME_MS;
 
     this.spaceBg.update(dtFactor, this.ctx.gameState === "playing");
 

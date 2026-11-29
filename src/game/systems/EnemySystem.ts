@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import type { EnemyType } from "../../types";
+import { calculateEnemyStats, calculateWaveFromScore } from "../formulas";
 import type { EnemyData, GameContext } from "./GameContext";
 
 export class EnemySystem {
@@ -25,7 +26,8 @@ export class EnemySystem {
 
   update(dtFactor: number, onSpawnBoss: () => void): void {
     const c = this.ctx;
-    c.wave = Math.floor(c.score / 100) + 1;
+    const cfg = GAME_CONFIG.ENEMY;
+    c.wave = calculateWaveFromScore(c.score);
 
     if (c.wave >= c.nextBossWave && !c.bossSprite) {
       onSpawnBoss();
@@ -33,13 +35,16 @@ export class EnemySystem {
 
     if (!c.bossSprite) {
       const baseInterval = Math.max(
-        GAME_CONFIG.ENEMY.MIN_SPAWN_MS,
-        GAME_CONFIG.ENEMY.BASE_SPAWN_MS - (c.wave - 1) * 85
+        cfg.MIN_SPAWN_MS,
+        cfg.BASE_SPAWN_MS - (c.wave - 1) * cfg.SPAWN_DECAY_PER_WAVE_MS
       );
       const spawnInterval = baseInterval * c.currentDifficulty.spawnRateMul;
 
       if (c.simTime - this.lastSpawnTime >= spawnInterval) {
-        const zigzagChance = Math.min(0.45, 0.12 + (c.wave - 1) * 0.05);
+        const zigzagChance = Math.min(
+          cfg.ZIGZAG_CHANCE_MAX,
+          cfg.ZIGZAG_CHANCE_BASE + (c.wave - 1) * cfg.ZIGZAG_CHANCE_PER_WAVE
+        );
         const type: EnemyType = Math.random() < zigzagChance ? "zigzag" : "basic";
         this.spawn(type);
         this.lastSpawnTime = c.simTime;
@@ -52,10 +57,10 @@ export class EnemySystem {
       const data = enemy.getData("enemy") as EnemyData | undefined;
       if (!data || data.type !== "zigzag") continue;
 
-      data.angle += 0.06 * dtFactor;
+      data.angle += cfg.ZIGZAG_ANGULAR_SPEED * dtFactor;
       const halfW = enemy.width / 2;
       enemy.x = Phaser.Math.Clamp(
-        data.baseX + Math.sin(data.angle) * 68,
+        data.baseX + Math.sin(data.angle) * cfg.ZIGZAG_AMPLITUDE,
         12 + halfW,
         this.scene.scale.width - 12 - halfW
       );
@@ -64,17 +69,9 @@ export class EnemySystem {
 
   spawn(type: EnemyType): void {
     const c = this.ctx;
-    const w = type === "zigzag" ? 58 : 52;
-    const h = type === "zigzag" ? 56 : 50;
-    const x = 20 + w / 2 + Math.random() * (this.scene.scale.width - w - 40);
-    const y = -h / 2;
-
-    const waveBonus = Math.min(3.2, (c.wave - 1) * 0.28);
-    const speedY = ((type === "zigzag" ? 3.8 : 4.4) + waveBonus) * c.currentDifficulty.enemySpeedMul;
-    const baseHp = type === "zigzag" ? 2 : 1;
-    const hp = Math.max(1, Math.round(baseHp * c.currentDifficulty.enemyHpMul));
-    const baseScore = type === "zigzag" ? 20 : GAME_CONFIG.ENEMY.SCORE_PER_KILL;
-    const scoreValue = Math.max(5, Math.round(baseScore * c.currentDifficulty.scoreMul));
+    const stats = calculateEnemyStats(type, c.wave, c.currentDifficulty);
+    const x = 20 + stats.width / 2 + Math.random() * (this.scene.scale.width - stats.width - 40);
+    const y = -stats.height / 2;
 
     const texKey = type === "zigzag" ? "enemy_zigzag" : "enemy_basic";
     const enemy = this.group.get(x, y, texKey) as Phaser.Physics.Arcade.Sprite | null;
@@ -84,15 +81,15 @@ export class EnemySystem {
     enemy.enableBody(true, x, y, true, true);
     enemy.setDepth(4);
     const body = enemy.body as Phaser.Physics.Arcade.Body;
-    body.setSize(w - 6, h - 6, true);
-    body.setVelocity(0, speedY * 60);
+    body.setSize(stats.width - 6, stats.height - 6, true);
+    body.setVelocity(0, stats.speedY * GAME_CONFIG.PHYSICS.FPS_SCALE);
 
     const data: EnemyData = {
       type,
-      hp,
-      maxHp: hp,
-      speedY,
-      scoreValue,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      speedY: stats.speedY,
+      scoreValue: stats.scoreValue,
       baseX: x,
       angle: Math.random() * Math.PI * 2
     };

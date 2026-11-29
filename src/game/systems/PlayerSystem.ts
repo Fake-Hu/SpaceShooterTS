@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import type { InputState } from "../../types";
+import { calculatePlayerMaxHp } from "../formulas";
 import { shipTextureKey } from "../textures";
 import type { GameContext, InputAction } from "./GameContext";
 
@@ -49,7 +50,9 @@ export class PlayerSystem {
     this.sprite.setVisible(false);
 
     // Vẽ vòng tròn khiên 1 lần tại local origin 0,0
-    const shieldRadius = Math.max(GAME_CONFIG.PLAYER.WIDTH, GAME_CONFIG.PLAYER.HEIGHT) * 0.68;
+    const shieldRadius =
+      Math.max(GAME_CONFIG.PLAYER.WIDTH, GAME_CONFIG.PLAYER.HEIGHT) *
+      GAME_CONFIG.PLAYER.SHIELD_RADIUS_MUL;
     this.shieldGraphic = scene.add.graphics().setDepth(6).setVisible(false);
     this.shieldGraphic.fillStyle(0x22d3ee, 0.14);
     this.shieldGraphic.lineStyle(3, 0x22d3ee, 1);
@@ -100,7 +103,7 @@ export class PlayerSystem {
     const c = this.ctx;
     this.playerSpeed = GAME_CONFIG.PLAYER.SPEED * c.currentShip.speedMul;
     this.shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS * c.currentShip.cooldownMul;
-    c.playerMaxHp = Math.max(1, c.currentDifficulty.playerMaxHp + c.currentShip.hpBonus);
+    c.playerMaxHp = calculatePlayerMaxHp(c.currentDifficulty, c.currentShip);
     c.playerHp = c.playerMaxHp;
 
     c.weaponLevel = 1;
@@ -182,7 +185,8 @@ export class PlayerSystem {
     const hasShield = c.simTime < c.shieldUntil && !isBlinkHidden;
     const shieldVisible =
       hasShield &&
-      (c.shieldUntil - c.simTime > 2000 || Math.floor(c.simTime / 110) % 2 === 0);
+      (c.shieldUntil - c.simTime > GAME_CONFIG.PLAYER.SHIELD_BLINK_THRESHOLD_MS ||
+        Math.floor(c.simTime / 110) % 2 === 0);
 
     if (shieldVisible) {
       this.shieldGraphic.setPosition(this.sprite.x, this.sprite.y);
@@ -199,7 +203,8 @@ export class PlayerSystem {
   private fireBullets(): void {
     const cx = this.sprite.x;
     const topY = this.sprite.y - GAME_CONFIG.PLAYER.HEIGHT / 2 - 4;
-    const speed = GAME_CONFIG.BULLET.SPEED * 60;
+    const fpsScale = GAME_CONFIG.PHYSICS.FPS_SCALE;
+    const speed = GAME_CONFIG.BULLET.SPEED * fpsScale;
 
     const spawn = (x: number, y: number, vx: number, vy: number, key: string) => {
       const bullet = this.bullets.get(x, y, key) as Phaser.Physics.Arcade.Sprite | null;
@@ -219,8 +224,8 @@ export class PlayerSystem {
       spawn(cx + 16, topY + 6, 0, -speed, "bullet_lv2");
     } else {
       spawn(cx, topY, 0, -speed, "bullet_lv3");
-      spawn(cx - 15, topY + 8, -2.5 * 60, -speed * 0.96, "bullet_lv3");
-      spawn(cx + 15, topY + 8, 2.5 * 60, -speed * 0.96, "bullet_lv3");
+      spawn(cx - 15, topY + 8, -2.5 * fpsScale, -speed * 0.96, "bullet_lv3");
+      spawn(cx + 15, topY + 8, 2.5 * fpsScale, -speed * 0.96, "bullet_lv3");
     }
   }
 
@@ -230,7 +235,7 @@ export class PlayerSystem {
 
     if (c.simTime < c.shieldUntil) {
       c.shieldUntil = 0;
-      c.invincibleUntil = c.simTime + 650;
+      c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.SHIELD_BLOCK_INVINCIBLE_MS;
       c.ui.achievements.notify("shield_block");
       callbacks.onShake(3, 160);
       c.soundMgr.playPlayerHit();

@@ -28,6 +28,7 @@ export class CollisionSystem {
   private readonly ctx: GameContext;
   private readonly targets: CollisionTargets;
   private readonly callbacks: CollisionCallbacks;
+  private bossColliders: Phaser.Physics.Arcade.Collider[] = [];
 
   constructor(
     scene: Phaser.Scene,
@@ -71,20 +72,30 @@ export class CollisionSystem {
   }
 
   attachBoss(bossSprite: Phaser.Physics.Arcade.Sprite): void {
-    this.scene.physics.add.overlap(
-      bossSprite,
-      this.targets.playerBullets,
-      this.onBulletHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
-      undefined,
-      this
+    this.detachBoss();
+    this.bossColliders.push(
+      this.scene.physics.add.overlap(
+        bossSprite,
+        this.targets.playerBullets,
+        this.onBulletHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+        undefined,
+        this
+      ),
+      this.scene.physics.add.overlap(
+        this.targets.playerSprite,
+        bossSprite,
+        this.onPlayerHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+        undefined,
+        this
+      )
     );
-    this.scene.physics.add.overlap(
-      this.targets.playerSprite,
-      bossSprite,
-      this.onPlayerHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
-      undefined,
-      this
-    );
+  }
+
+  detachBoss(): void {
+    for (const collider of this.bossColliders) {
+      collider.destroy();
+    }
+    this.bossColliders = [];
   }
 
   private onBulletHitEnemy(
@@ -144,13 +155,14 @@ export class CollisionSystem {
     const bty = bullet.y;
     bullet.disableBody(true, true);
     c.bossData.hp -= 1;
-    c.bossData.hitFlashUntil = c.simTime + 70;
+    c.bossData.hitFlashUntil = c.simTime + GAME_CONFIG.BOSS.HIT_FLASH_MS;
 
     if (c.bossData.hp <= 0) {
       const bx = boss.x;
       const by = boss.y;
       const reward = c.bossData.scoreValue;
 
+      this.detachBoss();
       this.callbacks.onBossKilled();
 
       c.ui.achievements.notify("boss_kill");

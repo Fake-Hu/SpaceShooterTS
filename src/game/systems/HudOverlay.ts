@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { GAME_CONFIG } from "../../config";
 import { GAME_CANVAS_FONT, type GameContext } from "./GameContext";
 
 export class HudOverlay {
@@ -34,10 +35,11 @@ export class HudOverlay {
 
     const W = scene.scale.width;
     const H = scene.scale.height;
+    const hud = GAME_CONFIG.HUD;
 
     this.bossHpGraphics = scene.add.graphics().setDepth(20);
     this.bossHpText = scene.add
-      .text(W / 2, 96 + 13, "", {
+      .text(W / 2, hud.BOSS_BAR_Y + 13, "", {
         fontFamily: GAME_CANVAS_FONT,
         fontSize: "15px",
         fontStyle: "bold",
@@ -47,14 +49,16 @@ export class HudOverlay {
       .setDepth(21)
       .setVisible(false);
 
+    const warnY = H * hud.WARNING_TOP_RATIO;
+    const warnW = W - hud.WARNING_MARGIN_X * 2;
     this.bossWarningGraphics = scene.add.graphics().setDepth(25).setVisible(false);
     this.bossWarningGraphics.fillStyle(0x7f1d1d, 0.86);
-    this.bossWarningGraphics.fillRect(48, H * 0.28, W - 96, 68);
+    this.bossWarningGraphics.fillRect(hud.WARNING_MARGIN_X, warnY, warnW, hud.WARNING_HEIGHT);
     this.bossWarningGraphics.lineStyle(2.5, 0xf87171, 1);
-    this.bossWarningGraphics.strokeRect(48, H * 0.28, W - 96, 68);
+    this.bossWarningGraphics.strokeRect(hud.WARNING_MARGIN_X, warnY, warnW, hud.WARNING_HEIGHT);
 
     this.bossWarningText = scene.add
-      .text(W / 2, H * 0.28 + 34, "CẢNH BÁO: BOSS SẮP XUẤT HIỆN!", {
+      .text(W / 2, warnY + hud.WARNING_HEIGHT / 2, "CẢNH BÁO: BOSS SẮP XUẤT HIỆN!", {
         fontFamily: GAME_CANVAS_FONT,
         fontSize: "21px",
         fontStyle: "bold",
@@ -66,7 +70,7 @@ export class HudOverlay {
 
     this.powerUpHudGraphics = scene.add.graphics().setDepth(20);
     this.weaponBadgeText = scene.add
-      .text(24, H - 20, "", {
+      .text(hud.BADGE_LEFT_X, H - hud.BADGE_BOTTOM_MARGIN, "", {
         fontFamily: GAME_CANVAS_FONT,
         fontSize: "15px",
         fontStyle: "bold",
@@ -77,7 +81,7 @@ export class HudOverlay {
       .setVisible(false);
 
     this.shieldBadgeText = scene.add
-      .text(24, H - 20, "", {
+      .text(hud.BADGE_LEFT_X, H - hud.BADGE_BOTTOM_MARGIN, "", {
         fontFamily: GAME_CANVAS_FONT,
         fontSize: "15px",
         fontStyle: "bold",
@@ -146,17 +150,18 @@ export class HudOverlay {
     const W = this.scene.scale.width;
     const H = this.scene.scale.height;
     const c = this.ctx;
+    const hud = GAME_CONFIG.HUD;
 
     // 1. Thanh máu Boss (chỉ vẽ lại khi HP thay đổi)
     if (c.bossData && c.bossSprite) {
       const b = c.bossData;
       if (b.hp !== this.lastBossHpRendered) {
         this.lastBossHpRendered = b.hp;
-        const enraged = b.hp <= b.maxHp * 0.5;
-        const barW = Math.min(440, W * 0.62);
-        const barH = 16;
+        const enraged = b.hp <= b.maxHp * GAME_CONFIG.BOSS.ENRAGED_HP_RATIO;
+        const barW = Math.min(hud.BOSS_BAR_MAX_WIDTH, W * hud.BOSS_BAR_WIDTH_RATIO);
+        const barH = hud.BOSS_BAR_HEIGHT;
         const barX = (W - barW) / 2;
-        const barY = 96;
+        const barY = hud.BOSS_BAR_Y;
         const ratio = Math.max(0, b.hp / b.maxHp);
 
         this.bossHpGraphics.clear();
@@ -204,9 +209,12 @@ export class HudOverlay {
       this.weaponBadgeText.setVisible(false);
       this.shieldBadgeText.setVisible(false);
 
-      let y = H - 20;
+      let y = H - hud.BADGE_BOTTOM_MARGIN;
       if (shieldSec > 0) {
-        this.shieldBadgeText.setText(`Khiên: ${shieldSec}s`).setPosition(24, y).setVisible(true);
+        this.shieldBadgeText
+          .setText(`Khiên: ${shieldSec}s`)
+          .setPosition(hud.BADGE_LEFT_X, y)
+          .setVisible(true);
         const boxW = this.shieldBadgeText.width + 18;
         this.powerUpHudGraphics.fillStyle(0x020617, 0.84);
         this.powerUpHudGraphics.fillRect(15, y - 22, boxW, 26);
@@ -217,7 +225,7 @@ export class HudOverlay {
       if (weaponSec > 0) {
         this.weaponBadgeText
           .setText(`Đạn ${c.weaponLevel} tia: ${weaponSec}s`)
-          .setPosition(24, y)
+          .setPosition(hud.BADGE_LEFT_X, y)
           .setVisible(true);
         const boxW = this.weaponBadgeText.width + 18;
         this.powerUpHudGraphics.fillStyle(0x020617, 0.84);

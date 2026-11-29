@@ -2,27 +2,23 @@ import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
 import type { SoundManager } from "../audio/sound";
 import type {
-  DifficultyConfig,
   EnemyType,
   GameState,
   InputState,
-  PowerUpType,
-  ShipModel
+  PowerUpType
 } from "../types";
 import type { GameUI } from "../ui/GameUI";
-import { SHIP_MODELS } from "../data/ships";
 import { PhaserBackground } from "./PhaserBackground";
 import { shipTextureKey } from "./textures";
 import { EffectsSystem } from "./systems/EffectsSystem";
 import {
-  GAME_CANVAS_FONT,
   createInitialGameContext,
-  type BossData,
   type EnemyData,
   type GameContext,
   type InputAction,
   type PowerUpData
 } from "./systems/GameContext";
+import { HudOverlay } from "./systems/HudOverlay";
 
 export type { InputAction } from "./systems/GameContext";
 
@@ -38,33 +34,18 @@ export class GameScene extends Phaser.Scene {
   private onStateChange?: (state: GameState) => void;
   private ctx!: GameContext;
   private effects!: EffectsSystem;
+  private hud!: HudOverlay;
 
   private spaceBg!: PhaserBackground;
-
-  private gameState: GameState = "start";
-  private simTime = 0;
-
-  private currentDifficulty: DifficultyConfig = GAME_CONFIG.DIFFICULTIES.normal;
-  private currentShip: ShipModel = SHIP_MODELS.phantom;
-
-  private score = 0;
-  private highScore = 0;
-  private wave = 1;
 
   // Player state
   private playerSprite!: Phaser.Physics.Arcade.Sprite;
   private shieldGraphic!: Phaser.GameObjects.Graphics;
   private shieldWasVisible = false;
   private playerSpeed = GAME_CONFIG.PLAYER.SPEED;
-  private playerMaxHp = GAME_CONFIG.PLAYER.MAX_HP;
-  private playerHp = GAME_CONFIG.PLAYER.MAX_HP;
   private shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS;
   private autoFire = true;
-  private weaponLevel = 1;
-  private weaponBoostUntil = 0;
-  private shieldUntil = 0;
   private lastShotTime = 0;
-  private invincibleUntil = 0;
 
   // Pooled Groups
   private playerBullets!: Phaser.Physics.Arcade.Group;
@@ -72,36 +53,7 @@ export class GameScene extends Phaser.Scene {
   private enemyBullets!: Phaser.Physics.Arcade.Group;
   private powerUps!: Phaser.Physics.Arcade.Group;
 
-  // Boss state
-  private bossSprite: Phaser.Physics.Arcade.Sprite | null = null;
-  private bossData: BossData | null = null;
-  private bossCount = 0;
-  private nextBossWave = GAME_CONFIG.BOSS.EVERY_WAVES;
-  private bossWarningUntil = 0;
   private lastEnemySpawnTime = 0;
-
-  // Persistent Canvas HUD overlays (zero allocation per frame)
-  private bossHpGraphics!: Phaser.GameObjects.Graphics;
-  private bossHpText!: Phaser.GameObjects.Text;
-  private lastBossHpRendered = -1;
-
-  private bossWarningGraphics!: Phaser.GameObjects.Graphics;
-  private bossWarningText!: Phaser.GameObjects.Text;
-  private lastWarningVisible = false;
-
-  private powerUpHudGraphics!: Phaser.GameObjects.Graphics;
-  private weaponBadgeText!: Phaser.GameObjects.Text;
-  private shieldBadgeText!: Phaser.GameObjects.Text;
-  private lastBadgesSignature = "";
-
-  // DOM HUD dirty-check cache (avoid mutating DOM 60x/s when unchanged)
-  private lastDomScore = -1;
-  private lastDomHighScore = -1;
-  private lastDomWave = -1;
-  private lastDomHp = -1;
-  private lastDomMaxHp = -1;
-  private lastSideWeapon = "";
-  private lastSideShield = "";
 
   // Input state
   private activeActions = new Set<InputAction>();
@@ -115,13 +67,16 @@ export class GameScene extends Phaser.Scene {
     this.soundMgr = deps.sound;
     this.ui = deps.ui;
     this.onStateChange = deps.onStateChange;
+    this.ctx = createInitialGameContext(this.soundMgr, this.ui);
   }
 
   create(): void {
     const W = this.scale.width;
     const H = this.scale.height;
 
-    this.ctx = createInitialGameContext(this.soundMgr, this.ui);
+    if (!this.ctx) {
+      this.ctx = createInitialGameContext(this.soundMgr, this.ui);
+    }
     this.spaceBg = new PhaserBackground(this, W, H);
 
     // Pooled Arcade Groups
@@ -131,12 +86,13 @@ export class GameScene extends Phaser.Scene {
     this.powerUps = this.physics.add.group();
 
     this.effects = new EffectsSystem(this, this.ctx);
+    this.hud = new HudOverlay(this, this.ctx);
 
     // Player
     this.playerSprite = this.physics.add.sprite(
       W / 2,
       H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40,
-      shipTextureKey(this.currentShip.id, 1)
+      shipTextureKey(this.ctx.currentShip.id, 1)
     );
     this.playerSprite.setOrigin(0.5, 0.375);
     this.playerSprite.setDepth(5);
@@ -152,59 +108,6 @@ export class GameScene extends Phaser.Scene {
     this.shieldGraphic.lineStyle(3, 0x22d3ee, 1);
     this.shieldGraphic.fillCircle(0, 0, shieldRadius);
     this.shieldGraphic.strokeCircle(0, 0, shieldRadius);
-
-    // Persistent Canvas HUD overlays
-    this.bossHpGraphics = this.add.graphics().setDepth(20);
-    this.bossHpText = this.add
-      .text(W / 2, 96 + 13, "", {
-        fontFamily: GAME_CANVAS_FONT,
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#fca5a5"
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(21)
-      .setVisible(false);
-
-    this.bossWarningGraphics = this.add.graphics().setDepth(25).setVisible(false);
-    this.bossWarningGraphics.fillStyle(0x7f1d1d, 0.86);
-    this.bossWarningGraphics.fillRect(48, H * 0.28, W - 96, 68);
-    this.bossWarningGraphics.lineStyle(2.5, 0xf87171, 1);
-    this.bossWarningGraphics.strokeRect(48, H * 0.28, W - 96, 68);
-
-    this.bossWarningText = this.add
-      .text(W / 2, H * 0.28 + 34, "CẢNH BÁO: BOSS SẮP XUẤT HIỆN!", {
-        fontFamily: GAME_CANVAS_FONT,
-        fontSize: "21px",
-        fontStyle: "bold",
-        color: "#fef08a"
-      })
-      .setOrigin(0.5)
-      .setDepth(26)
-      .setVisible(false);
-
-    this.powerUpHudGraphics = this.add.graphics().setDepth(20);
-    this.weaponBadgeText = this.add
-      .text(24, H - 20, "", {
-        fontFamily: GAME_CANVAS_FONT,
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#facc15"
-      })
-      .setOrigin(0, 1)
-      .setDepth(21)
-      .setVisible(false);
-
-    this.shieldBadgeText = this.add
-      .text(24, H - 20, "", {
-        fontFamily: GAME_CANVAS_FONT,
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#22d3ee"
-      })
-      .setOrigin(0, 1)
-      .setDepth(21)
-      .setVisible(false);
 
     // Physics overlaps
     this.physics.add.overlap(
@@ -238,26 +141,26 @@ export class GameScene extends Phaser.Scene {
 
     // Pointer input
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (this.gameState !== "playing") return;
+      if (this.ctx.gameState !== "playing") return;
       this.soundMgr.ensureContext();
       this.isPointerDown = true;
       this.movePlayerTo(pointer.x, pointer.y);
     });
     this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
-      if (this.gameState !== "playing" || !this.isPointerDown) return;
+      if (this.ctx.gameState !== "playing" || !this.isPointerDown) return;
       this.movePlayerTo(pointer.x, pointer.y);
     });
     this.input.on("pointerup", () => {
       this.isPointerDown = false;
     });
 
-    this.highScore = this.ui.getTopScore();
-    this.syncDomHUD(true);
+    this.ctx.highScore = this.ui.getTopScore();
+    this.hud.syncDomHUD(true);
   }
 
   // ===== Public API cho main.ts / UI =====
   getGameState(): GameState {
-    return this.gameState;
+    return this.ctx?.gameState ?? "start";
   }
 
   isAutoFire(): boolean {
@@ -280,61 +183,61 @@ export class GameScene extends Phaser.Scene {
   }
 
   startNewGame(): void {
+    const c = this.ctx;
     this.clearInputs();
     this.soundMgr.ensureContext();
 
-    this.currentDifficulty = this.ui.getSelectedDifficulty();
-    this.currentShip = this.ui.getSelectedShip();
+    c.currentDifficulty = this.ui.getSelectedDifficulty();
+    c.currentShip = this.ui.getSelectedShip();
 
-    this.playerSpeed = GAME_CONFIG.PLAYER.SPEED * this.currentShip.speedMul;
-    this.shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS * this.currentShip.cooldownMul;
-    this.playerMaxHp = Math.max(1, this.currentDifficulty.playerMaxHp + this.currentShip.hpBonus);
-    this.playerHp = this.playerMaxHp;
+    this.playerSpeed = GAME_CONFIG.PLAYER.SPEED * c.currentShip.speedMul;
+    this.shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS * c.currentShip.cooldownMul;
+    c.playerMaxHp = Math.max(1, c.currentDifficulty.playerMaxHp + c.currentShip.hpBonus);
+    c.playerHp = c.playerMaxHp;
 
-    this.weaponLevel = 1;
-    this.weaponBoostUntil = 0;
-    this.shieldUntil = 0;
+    c.weaponLevel = 1;
+    c.weaponBoostUntil = 0;
+    c.shieldUntil = 0;
     this.lastShotTime = 0;
-    this.invincibleUntil = 0;
+    c.invincibleUntil = 0;
 
     this.clearEntities();
     this.spaceBg.reset();
 
     const W = this.scale.width;
     const H = this.scale.height;
-    this.playerSprite.setTexture(shipTextureKey(this.currentShip.id, 1));
+    this.playerSprite.setTexture(shipTextureKey(c.currentShip.id, 1));
     this.playerSprite.setPosition(W / 2, H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40);
     this.playerSprite.setVisible(true);
     (this.playerSprite.body as Phaser.Physics.Arcade.Body).enable = true;
 
-    this.bossCount = 0;
-    this.nextBossWave = GAME_CONFIG.BOSS.EVERY_WAVES;
-    this.bossWarningUntil = 0;
-    this.score = 0;
-    this.wave = 1;
-    this.highScore = this.ui.getTopScore();
-    this.simTime = 0;
+    c.bossCount = 0;
+    c.nextBossWave = GAME_CONFIG.BOSS.EVERY_WAVES;
+    c.bossWarningUntil = 0;
+    c.score = 0;
+    c.wave = 1;
+    c.highScore = this.ui.getTopScore();
+    c.simTime = 0;
     this.lastEnemySpawnTime = 0;
 
     this.physics.world.resume();
     this.tweens.resumeAll();
     this.setGameState("playing");
 
-    this.ui.achievements.notify("run_start", { difficulty: this.currentDifficulty.id });
-    this.syncDomHUD(true);
+    this.ui.achievements.notify("run_start", { difficulty: c.currentDifficulty.id });
+    this.hud.syncDomHUD(true);
     this.ui.showScreen("playing");
 
     const track = this.soundMgr.startMusic(false);
     this.ui.updateSideTelemetry("LV 1", "CHỜ", track?.title);
-    this.lastSideWeapon = "LV 1";
-    this.lastSideShield = "CHỜ";
+    this.hud.setSideTelemetryCache("LV 1", "CHỜ");
     if (track?.title) {
       this.ui.showNowPlaying(track.title, GAME_CONFIG.MUSIC.NOW_PLAYING_DURATION_MS || 3000);
     }
   }
 
   pauseGame(): void {
-    if (this.gameState !== "playing") return;
+    if (this.ctx.gameState !== "playing") return;
     this.clearInputs();
     this.setGameState("paused");
     this.physics.world.pause();
@@ -344,7 +247,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   resumeGame(): void {
-    if (this.gameState !== "paused") return;
+    if (this.ctx.gameState !== "paused") return;
     this.clearInputs();
     this.setGameState("playing");
     this.physics.world.resume();
@@ -354,6 +257,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   returnToMainMenu(): void {
+    const c = this.ctx;
     this.clearInputs();
     this.setGameState("start");
     this.physics.world.resume();
@@ -365,16 +269,16 @@ export class GameScene extends Phaser.Scene {
     this.clearEntities();
     this.playerSprite.setVisible(false);
 
-    this.highScore = this.ui.getTopScore();
-    this.score = 0;
-    this.wave = 1;
-    this.playerHp = this.playerMaxHp;
-    this.syncDomHUD(true);
+    c.highScore = this.ui.getTopScore();
+    c.score = 0;
+    c.wave = 1;
+    c.playerHp = c.playerMaxHp;
+    this.hud.syncDomHUD(true);
     this.ui.showScreen("start");
   }
 
   private setGameState(state: GameState): void {
-    this.gameState = state;
+    this.ctx.gameState = state;
     this.onStateChange?.(state);
   }
 
@@ -391,28 +295,16 @@ export class GameScene extends Phaser.Scene {
     this.disableGroupChildren(this.enemyBullets);
     this.disableGroupChildren(this.powerUps);
 
-    if (this.bossSprite) {
-      this.bossSprite.destroy();
-      this.bossSprite = null;
+    if (this.ctx.bossSprite) {
+      this.ctx.bossSprite.destroy();
+      this.ctx.bossSprite = null;
     }
-    this.bossData = null;
+    this.ctx.bossData = null;
 
     this.shieldGraphic.setVisible(false);
     this.shieldWasVisible = false;
 
-    this.bossHpGraphics.clear();
-    this.bossHpText.setVisible(false);
-    this.lastBossHpRendered = -1;
-
-    this.bossWarningGraphics.setVisible(false);
-    this.bossWarningText.setVisible(false);
-    this.lastWarningVisible = false;
-
-    this.powerUpHudGraphics.clear();
-    this.weaponBadgeText.setVisible(false);
-    this.shieldBadgeText.setVisible(false);
-    this.lastBadgesSignature = "";
-
+    this.hud.reset();
     this.effects.reset();
   }
 
@@ -421,49 +313,20 @@ export class GameScene extends Phaser.Scene {
     const clampedDelta = Math.min(50, delta);
     const dtFactor = clampedDelta / 16.67;
 
-    this.spaceBg.update(dtFactor, this.gameState === "playing");
+    this.spaceBg.update(dtFactor, this.ctx.gameState === "playing");
 
-    if (this.gameState !== "playing") {
+    if (this.ctx.gameState !== "playing") {
       return;
     }
 
-    this.simTime += clampedDelta;
+    this.ctx.simTime += clampedDelta;
     this.updatePlayer(dtFactor);
     this.updateWavesAndSpawns(dtFactor);
     this.updateBoss(dtFactor);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
-    this.updateCanvasOverlays();
-    this.syncDomHUD(false);
-  }
-
-  private syncDomHUD(force: boolean): void {
-    if (
-      force ||
-      this.score !== this.lastDomScore ||
-      this.highScore !== this.lastDomHighScore ||
-      this.wave !== this.lastDomWave ||
-      this.playerHp !== this.lastDomHp ||
-      this.playerMaxHp !== this.lastDomMaxHp
-    ) {
-      this.lastDomScore = this.score;
-      this.lastDomHighScore = this.highScore;
-      this.lastDomWave = this.wave;
-      this.lastDomHp = this.playerHp;
-      this.lastDomMaxHp = this.playerMaxHp;
-      this.ui.updateHUD(this.score, this.highScore, this.wave, this.playerHp, this.playerMaxHp);
-    }
-
-    const shieldActive = this.simTime < this.shieldUntil;
-    const shieldSec = shieldActive ? Math.ceil((this.shieldUntil - this.simTime) / 1000) : 0;
-    const weaponStr = `TIA ${this.weaponLevel}`;
-    const shieldStr = shieldActive ? `BẬT (${shieldSec}s)` : "CHỜ";
-
-    if (force || weaponStr !== this.lastSideWeapon || shieldStr !== this.lastSideShield) {
-      this.lastSideWeapon = weaponStr;
-      this.lastSideShield = shieldStr;
-      this.ui.updateSideTelemetry(weaponStr, shieldStr);
-    }
+    this.hud.updateCanvasOverlays();
+    this.hud.syncDomHUD(false);
   }
 
   private movePlayerTo(x: number, y: number): void {
@@ -485,9 +348,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePlayer(dtFactor: number): void {
-    if (this.weaponLevel > 1 && this.simTime >= this.weaponBoostUntil) {
-      this.weaponLevel = 1;
-      this.playerSprite.setTexture(shipTextureKey(this.currentShip.id, 1));
+    const c = this.ctx;
+    if (c.weaponLevel > 1 && c.simTime >= c.weaponBoostUntil) {
+      c.weaponLevel = 1;
+      this.playerSprite.setTexture(shipTextureKey(c.currentShip.id, 1));
     }
 
     const input = this.getInputState();
@@ -512,21 +376,21 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.autoFire || input.shoot) {
-      if (this.simTime - this.lastShotTime >= this.shootCooldown) {
+      if (c.simTime - this.lastShotTime >= this.shootCooldown) {
         this.firePlayerBullets();
-        this.lastShotTime = this.simTime;
-        this.soundMgr.playShoot(this.weaponLevel);
+        this.lastShotTime = c.simTime;
+        this.soundMgr.playShoot(c.weaponLevel);
       }
     }
 
     const isBlinkHidden =
-      this.simTime < this.invincibleUntil && Math.floor(this.simTime / 90) % 2 === 0;
+      c.simTime < c.invincibleUntil && Math.floor(c.simTime / 90) % 2 === 0;
     this.playerSprite.setVisible(!isBlinkHidden);
 
-    const hasShield = this.simTime < this.shieldUntil && !isBlinkHidden;
+    const hasShield = c.simTime < c.shieldUntil && !isBlinkHidden;
     const shieldVisible =
       hasShield &&
-      (this.shieldUntil - this.simTime > 2000 || Math.floor(this.simTime / 110) % 2 === 0);
+      (c.shieldUntil - c.simTime > 2000 || Math.floor(c.simTime / 110) % 2 === 0);
 
     if (shieldVisible) {
       this.shieldGraphic.setPosition(this.playerSprite.x, this.playerSprite.y);
@@ -556,9 +420,9 @@ export class GameScene extends Phaser.Scene {
       body.setVelocity(vx, vy);
     };
 
-    if (this.weaponLevel === 1) {
+    if (this.ctx.weaponLevel === 1) {
       spawn(cx, topY, 0, -speed, "bullet_lv1");
-    } else if (this.weaponLevel === 2) {
+    } else if (this.ctx.weaponLevel === 2) {
       spawn(cx - 16, topY + 6, 0, -speed, "bullet_lv2");
       spawn(cx + 16, topY + 6, 0, -speed, "bullet_lv2");
     } else {
@@ -569,24 +433,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateWavesAndSpawns(dtFactor: number): void {
-    this.wave = Math.floor(this.score / 100) + 1;
+    const c = this.ctx;
+    c.wave = Math.floor(c.score / 100) + 1;
 
-    if (this.wave >= this.nextBossWave && !this.bossSprite) {
+    if (c.wave >= c.nextBossWave && !c.bossSprite) {
       this.spawnBoss();
     }
 
-    if (!this.bossSprite) {
+    if (!c.bossSprite) {
       const baseInterval = Math.max(
         GAME_CONFIG.ENEMY.MIN_SPAWN_MS,
-        GAME_CONFIG.ENEMY.BASE_SPAWN_MS - (this.wave - 1) * 85
+        GAME_CONFIG.ENEMY.BASE_SPAWN_MS - (c.wave - 1) * 85
       );
-      const spawnInterval = baseInterval * this.currentDifficulty.spawnRateMul;
+      const spawnInterval = baseInterval * c.currentDifficulty.spawnRateMul;
 
-      if (this.simTime - this.lastEnemySpawnTime >= spawnInterval) {
-        const zigzagChance = Math.min(0.45, 0.12 + (this.wave - 1) * 0.05);
+      if (c.simTime - this.lastEnemySpawnTime >= spawnInterval) {
+        const zigzagChance = Math.min(0.45, 0.12 + (c.wave - 1) * 0.05);
         const type: EnemyType = Math.random() < zigzagChance ? "zigzag" : "basic";
         this.spawnEnemy(type);
-        this.lastEnemySpawnTime = this.simTime;
+        this.lastEnemySpawnTime = c.simTime;
       }
     }
 
@@ -616,17 +481,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnEnemy(type: EnemyType): void {
+    const c = this.ctx;
     const w = type === "zigzag" ? 58 : 52;
     const h = type === "zigzag" ? 56 : 50;
     const x = 20 + w / 2 + Math.random() * (this.scale.width - w - 40);
     const y = -h / 2;
 
-    const waveBonus = Math.min(3.2, (this.wave - 1) * 0.28);
-    const speedY = ((type === "zigzag" ? 3.8 : 4.4) + waveBonus) * this.currentDifficulty.enemySpeedMul;
+    const waveBonus = Math.min(3.2, (c.wave - 1) * 0.28);
+    const speedY = ((type === "zigzag" ? 3.8 : 4.4) + waveBonus) * c.currentDifficulty.enemySpeedMul;
     const baseHp = type === "zigzag" ? 2 : 1;
-    const hp = Math.max(1, Math.round(baseHp * this.currentDifficulty.enemyHpMul));
+    const hp = Math.max(1, Math.round(baseHp * c.currentDifficulty.enemyHpMul));
     const baseScore = type === "zigzag" ? 20 : GAME_CONFIG.ENEMY.SCORE_PER_KILL;
-    const scoreValue = Math.max(5, Math.round(baseScore * this.currentDifficulty.scoreMul));
+    const scoreValue = Math.max(5, Math.round(baseScore * c.currentDifficulty.scoreMul));
 
     const texKey = type === "zigzag" ? "enemy_zigzag" : "enemy_basic";
     const enemy = this.enemies.get(x, y, texKey) as Phaser.Physics.Arcade.Sprite | null;
@@ -652,41 +518,42 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnBoss(): void {
-    this.bossCount += 1;
+    const c = this.ctx;
+    c.bossCount += 1;
     const bossW = GAME_CONFIG.BOSS.WIDTH;
     const bossH = GAME_CONFIG.BOSS.HEIGHT;
     const rawHp =
-      GAME_CONFIG.BOSS.BASE_HP + (this.bossCount - 1) * GAME_CONFIG.BOSS.HP_PER_APPEARANCE;
-    const maxHp = Math.max(15, Math.round(rawHp * this.currentDifficulty.bossHpMul));
+      GAME_CONFIG.BOSS.BASE_HP + (c.bossCount - 1) * GAME_CONFIG.BOSS.HP_PER_APPEARANCE;
+    const maxHp = Math.max(15, Math.round(rawHp * c.currentDifficulty.bossHpMul));
 
-    this.bossData = {
-      wave: this.wave,
-      bossIndex: this.bossCount,
+    c.bossData = {
+      wave: c.wave,
+      bossIndex: c.bossCount,
       state: "entering",
       dirX: Math.random() < 0.5 ? -1 : 1,
-      speedX: GAME_CONFIG.BOSS.SPEED_X * this.currentDifficulty.enemySpeedMul,
+      speedX: GAME_CONFIG.BOSS.SPEED_X * c.currentDifficulty.enemySpeedMul,
       targetY: 120 + bossH / 2,
       hoverPhase: 0,
       maxHp,
       hp: maxHp,
-      scoreValue: Math.round(GAME_CONFIG.BOSS.SCORE_REWARD * this.currentDifficulty.scoreMul),
+      scoreValue: Math.round(GAME_CONFIG.BOSS.SCORE_REWARD * c.currentDifficulty.scoreMul),
       lastShotTime: 0,
       shotCounter: 0,
       hitFlashUntil: 0
     };
-    this.lastBossHpRendered = -1;
+    this.hud.invalidateBossHp();
 
-    this.bossSprite = this.physics.add.sprite(
+    c.bossSprite = this.physics.add.sprite(
       this.scale.width / 2,
       -bossH / 2 - 16,
       "boss_normal"
     );
-    this.bossSprite.setDepth(4);
-    const body = this.bossSprite.body as Phaser.Physics.Arcade.Body;
+    c.bossSprite.setDepth(4);
+    const body = c.bossSprite.body as Phaser.Physics.Arcade.Body;
     body.setSize(bossW - 12, bossH - 12);
 
     this.physics.add.overlap(
-      this.bossSprite,
+      c.bossSprite,
       this.playerBullets,
       this.onBulletHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
@@ -694,28 +561,29 @@ export class GameScene extends Phaser.Scene {
     );
     this.physics.add.overlap(
       this.playerSprite,
-      this.bossSprite,
+      c.bossSprite,
       this.onPlayerHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
 
-    this.bossWarningUntil = this.simTime + 2200;
-    this.triggerShake(4, 500);
+    c.bossWarningUntil = c.simTime + 2200;
+    this.effects.triggerShake(4, 500);
     this.soundMgr.playBossWarning();
     this.soundMgr.setBossMusic(true);
   }
 
   private updateBoss(dtFactor: number): void {
-    if (!this.bossSprite || !this.bossData) return;
-    const b = this.bossData;
+    const c = this.ctx;
+    if (!c.bossSprite || !c.bossData) return;
+    const b = c.bossData;
 
     if (b.state === "entering") {
-      this.bossSprite.y += 2.2 * dtFactor;
-      if (this.bossSprite.y >= b.targetY) {
-        this.bossSprite.y = b.targetY;
+      c.bossSprite.y += 2.2 * dtFactor;
+      if (c.bossSprite.y >= b.targetY) {
+        c.bossSprite.y = b.targetY;
         b.state = "fighting";
-        b.lastShotTime = this.simTime - 300;
+        b.lastShotTime = c.simTime - 300;
       }
       return;
     }
@@ -724,39 +592,40 @@ export class GameScene extends Phaser.Scene {
     const speedFactor = enraged ? 1.25 : 1;
     const halfW = GAME_CONFIG.BOSS.WIDTH / 2;
 
-    this.bossSprite.x += b.dirX * b.speedX * speedFactor * dtFactor;
-    if (this.bossSprite.x <= 20 + halfW) {
-      this.bossSprite.x = 20 + halfW;
+    c.bossSprite.x += b.dirX * b.speedX * speedFactor * dtFactor;
+    if (c.bossSprite.x <= 20 + halfW) {
+      c.bossSprite.x = 20 + halfW;
       b.dirX = 1;
-    } else if (this.bossSprite.x >= this.scale.width - 20 - halfW) {
-      this.bossSprite.x = this.scale.width - 20 - halfW;
+    } else if (c.bossSprite.x >= this.scale.width - 20 - halfW) {
+      c.bossSprite.x = this.scale.width - 20 - halfW;
       b.dirX = -1;
     }
 
     b.hoverPhase += 0.05 * dtFactor;
-    this.bossSprite.y = b.targetY + Math.sin(b.hoverPhase) * 12;
+    c.bossSprite.y = b.targetY + Math.sin(b.hoverPhase) * 12;
 
-    const isFlashing = this.simTime < b.hitFlashUntil;
+    const isFlashing = c.simTime < b.hitFlashUntil;
     const desiredKey = isFlashing ? "boss_flash" : enraged ? "boss_enraged" : "boss_normal";
-    if (this.bossSprite.texture.key !== desiredKey) {
-      this.bossSprite.setTexture(desiredKey);
+    if (c.bossSprite.texture.key !== desiredKey) {
+      c.bossSprite.setTexture(desiredKey);
     }
 
     const shootInterval = enraged
       ? GAME_CONFIG.BOSS.SHOOT_INTERVAL_MS * 0.75
       : GAME_CONFIG.BOSS.SHOOT_INTERVAL_MS;
 
-    if (this.simTime - b.lastShotTime >= shootInterval) {
-      this.fireBossPattern(b, enraged);
-      b.lastShotTime = this.simTime;
+    if (c.simTime - b.lastShotTime >= shootInterval) {
+      this.fireBossPattern(b.shotCounter + 1, enraged);
+      b.shotCounter += 1;
+      b.lastShotTime = c.simTime;
     }
   }
 
-  private fireBossPattern(b: BossData, enraged: boolean): void {
-    if (!this.bossSprite) return;
-    b.shotCounter += 1;
-    const cx = this.bossSprite.x;
-    const muzzleY = this.bossSprite.y + GAME_CONFIG.BOSS.HEIGHT / 2 - 6;
+  private fireBossPattern(shotIndex: number, enraged: boolean): void {
+    const bossSprite = this.ctx.bossSprite;
+    if (!bossSprite) return;
+    const cx = bossSprite.x;
+    const muzzleY = bossSprite.y + GAME_CONFIG.BOSS.HEIGHT / 2 - 6;
     const speed = GAME_CONFIG.BOSS.BULLET_SPEED * 60;
 
     const spawnBullet = (x: number, y: number, vx: number, vy: number, key: string, r: number) => {
@@ -771,14 +640,14 @@ export class GameScene extends Phaser.Scene {
       body.setVelocity(vx, vy);
     };
 
-    if (enraged && b.shotCounter % 2 === 0) {
+    if (enraged && shotIndex % 2 === 0) {
       for (const a of [-0.46, -0.23, 0, 0.23, 0.46]) {
         spawnBullet(cx, muzzleY, Math.sin(a) * speed, Math.cos(a) * speed, "ebullet_orange", 9);
       }
       return;
     }
 
-    if (b.shotCounter % 2 === 1) {
+    if (shotIndex % 2 === 1) {
       const baseAngle = Phaser.Math.Angle.Between(
         cx,
         muzzleY,
@@ -797,8 +666,8 @@ export class GameScene extends Phaser.Scene {
         );
       }
     } else {
-      const leftX = this.bossSprite.x - GAME_CONFIG.BOSS.WIDTH / 2 + 32;
-      const rightX = this.bossSprite.x + GAME_CONFIG.BOSS.WIDTH / 2 - 32;
+      const leftX = bossSprite.x - GAME_CONFIG.BOSS.WIDTH / 2 + 32;
+      const rightX = bossSprite.x + GAME_CONFIG.BOSS.WIDTH / 2 - 32;
       spawnBullet(leftX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", 7);
       spawnBullet(rightX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", 7);
     }
@@ -827,17 +696,17 @@ export class GameScene extends Phaser.Scene {
       enemy.disableBody(true, true);
 
       this.ui.achievements.notify("kill");
-      this.score += data.scoreValue;
+      this.ctx.score += data.scoreValue;
       this.updateHighScoreIfNeeded();
 
       const color = data.type === "zigzag" ? "#c084fc" : "#f97316";
-      this.spawnExplosion(ex, ey, color, 12);
+      this.effects.spawnExplosion(ex, ey, color, 12);
       this.soundMgr.playExplosion(false);
-      this.addFloatingText(ex, ey - 8, `+${data.scoreValue}`, "#fde047");
+      this.effects.addFloatingText(ex, ey - 8, `+${data.scoreValue}`, "#fde047");
       this.maybeDropPowerUp(ex, ey);
     } else {
       enemy.setTexture(data.type === "zigzag" ? "enemy_zigzag_hit" : "enemy_basic_hit");
-      this.spawnExplosion(bx, by, "#fde047", 4);
+      this.effects.spawnExplosion(bx, by, "#fde047", 4);
       this.soundMgr.playHit();
     }
   }
@@ -846,14 +715,15 @@ export class GameScene extends Phaser.Scene {
     bossObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     bulletObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
+    const c = this.ctx;
     const boss = bossObj as Phaser.Physics.Arcade.Sprite;
     const bullet = bulletObj as Phaser.Physics.Arcade.Sprite;
     if (
-      boss !== this.bossSprite ||
+      boss !== c.bossSprite ||
       !bullet.active ||
       !boss.active ||
-      !this.bossData ||
-      this.bossData.state !== "fighting"
+      !c.bossData ||
+      c.bossData.state !== "fighting"
     ) {
       return;
     }
@@ -861,34 +731,34 @@ export class GameScene extends Phaser.Scene {
     const btx = bullet.x;
     const bty = bullet.y;
     bullet.disableBody(true, true);
-    this.bossData.hp -= 1;
-    this.bossData.hitFlashUntil = this.simTime + 70;
+    c.bossData.hp -= 1;
+    c.bossData.hitFlashUntil = c.simTime + 70;
 
-    if (this.bossData.hp <= 0) {
+    if (c.bossData.hp <= 0) {
       const bx = boss.x;
       const by = boss.y;
-      const reward = this.bossData.scoreValue;
+      const reward = c.bossData.scoreValue;
 
       boss.destroy();
-      this.bossSprite = null;
-      this.bossData = null;
+      c.bossSprite = null;
+      c.bossData = null;
 
       this.ui.achievements.notify("boss_kill");
-      this.triggerShake(9, 500);
-      this.score += reward;
+      this.effects.triggerShake(9, 500);
+      c.score += reward;
       this.updateHighScoreIfNeeded();
-      this.nextBossWave += GAME_CONFIG.BOSS.EVERY_WAVES;
+      c.nextBossWave += GAME_CONFIG.BOSS.EVERY_WAVES;
 
-      this.spawnExplosion(bx, by, "#f97316", 28);
-      this.spawnExplosion(bx, by, "#fde047", 18);
+      this.effects.spawnExplosion(bx, by, "#f97316", 28);
+      this.effects.spawnExplosion(bx, by, "#fde047", 18);
       this.soundMgr.playExplosion(true);
-      this.addFloatingText(bx, by, `BOSS +${reward}`, "#facc15");
+      this.effects.addFloatingText(bx, by, `BOSS +${reward}`, "#facc15");
 
       this.spawnPowerUp(bx - 24, by, "heal");
       this.spawnPowerUp(bx + 24, by, Math.random() < 0.5 ? "weapon" : "shield");
       this.soundMgr.setBossMusic(false);
     } else {
-      this.spawnExplosion(btx, bty, "#fde047", 3);
+      this.effects.spawnExplosion(btx, bty, "#fde047", 3);
       this.soundMgr.playHit();
     }
   }
@@ -898,11 +768,11 @@ export class GameScene extends Phaser.Scene {
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
     const enemy = enemyObj as Phaser.Physics.Arcade.Sprite;
-    if (!enemy.active || this.gameState !== "playing") return;
+    if (!enemy.active || this.ctx.gameState !== "playing") return;
     const ex = enemy.x;
     const ey = enemy.y;
     enemy.disableBody(true, true);
-    this.spawnExplosion(ex, ey, "#ef4444", 12);
+    this.effects.spawnExplosion(ex, ey, "#ef4444", 12);
     this.handlePlayerHit();
   }
 
@@ -911,17 +781,17 @@ export class GameScene extends Phaser.Scene {
     ebObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
     const eb = ebObj as Phaser.Physics.Arcade.Sprite;
-    if (!eb.active || this.gameState !== "playing") return;
+    if (!eb.active || this.ctx.gameState !== "playing") return;
     const color = (eb.getData("color") as string) || "#fb7185";
     const bx = eb.x;
     const by = eb.y;
     eb.disableBody(true, true);
-    this.spawnExplosion(bx, by, color, 6);
+    this.effects.spawnExplosion(bx, by, color, 6);
     this.handlePlayerHit();
   }
 
   private onPlayerHitBoss(): void {
-    if (this.gameState !== "playing" || !this.bossSprite) return;
+    if (this.ctx.gameState !== "playing" || !this.ctx.bossSprite) return;
     this.handlePlayerHit();
   }
 
@@ -929,8 +799,9 @@ export class GameScene extends Phaser.Scene {
     _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     itemObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
+    const c = this.ctx;
     const item = itemObj as Phaser.Physics.Arcade.Sprite;
-    if (!item.active || this.gameState !== "playing") return;
+    if (!item.active || c.gameState !== "playing") return;
     const data = item.getData("powerup") as PowerUpData | undefined;
     if (!data) return;
 
@@ -942,51 +813,53 @@ export class GameScene extends Phaser.Scene {
     this.ui.achievements.notify("powerup");
 
     if (data.type === "heal") {
-      const before = this.playerHp;
-      this.playerHp = Math.min(this.playerMaxHp, this.playerHp + 1);
-      this.addFloatingText(ix, iy, this.playerHp > before ? "+1 MÁU" : "ĐẦY MÁU", "#4ade80");
+      const before = c.playerHp;
+      c.playerHp = Math.min(c.playerMaxHp, c.playerHp + 1);
+      this.effects.addFloatingText(ix, iy, c.playerHp > before ? "+1 MÁU" : "ĐẦY MÁU", "#4ade80");
     } else if (data.type === "weapon") {
-      this.weaponLevel = Math.min(3, this.weaponLevel + 1);
-      this.weaponBoostUntil = this.simTime + GAME_CONFIG.POWERUP.WEAPON_DURATION_MS;
-      this.playerSprite.setTexture(shipTextureKey(this.currentShip.id, this.weaponLevel));
-      this.addFloatingText(ix, iy, `ĐẠN ${this.weaponLevel} TIA`, "#facc15");
+      c.weaponLevel = Math.min(3, c.weaponLevel + 1);
+      c.weaponBoostUntil = c.simTime + GAME_CONFIG.POWERUP.WEAPON_DURATION_MS;
+      this.playerSprite.setTexture(shipTextureKey(c.currentShip.id, c.weaponLevel));
+      this.effects.addFloatingText(ix, iy, `ĐẠN ${c.weaponLevel} TIA`, "#facc15");
     } else if (data.type === "shield") {
-      this.shieldUntil = this.simTime + GAME_CONFIG.POWERUP.SHIELD_DURATION_MS;
-      this.addFloatingText(ix, iy, "KHIÊN BẢO VỆ", "#22d3ee");
+      c.shieldUntil = c.simTime + GAME_CONFIG.POWERUP.SHIELD_DURATION_MS;
+      this.effects.addFloatingText(ix, iy, "KHIÊN BẢO VỆ", "#22d3ee");
     }
   }
 
   private handlePlayerHit(): void {
-    if (this.simTime < this.invincibleUntil) return;
+    const c = this.ctx;
+    if (c.simTime < c.invincibleUntil) return;
 
-    if (this.simTime < this.shieldUntil) {
-      this.shieldUntil = 0;
-      this.invincibleUntil = this.simTime + 650;
+    if (c.simTime < c.shieldUntil) {
+      c.shieldUntil = 0;
+      c.invincibleUntil = c.simTime + 650;
       this.ui.achievements.notify("shield_block");
-      this.triggerShake(3, 160);
+      this.effects.triggerShake(3, 160);
       this.soundMgr.playPlayerHit();
-      this.spawnExplosion(this.playerSprite.x, this.playerSprite.y, "#22d3ee", 14);
-      this.addFloatingText(this.playerSprite.x, this.playerSprite.y - 30, "CHẮN ĐÒN!", "#22d3ee");
+      this.effects.spawnExplosion(this.playerSprite.x, this.playerSprite.y, "#22d3ee", 14);
+      this.effects.addFloatingText(this.playerSprite.x, this.playerSprite.y - 30, "CHẮN ĐÒN!", "#22d3ee");
       return;
     }
 
-    this.playerHp = Math.max(0, this.playerHp - 1);
-    this.invincibleUntil = this.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;
+    c.playerHp = Math.max(0, c.playerHp - 1);
+    c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;
     this.ui.achievements.notify("hit");
-    this.triggerShake(this.playerHp <= 0 ? 12 : 7, this.playerHp <= 0 ? 600 : 320);
+    this.effects.triggerShake(c.playerHp <= 0 ? 12 : 7, c.playerHp <= 0 ? 600 : 320);
 
-    if (this.playerHp <= 0) {
+    if (c.playerHp <= 0) {
       this.soundMgr.playExplosion(true);
       this.soundMgr.playGameOver();
-      this.spawnExplosion(this.playerSprite.x, this.playerSprite.y, "#38bdf8", 22);
+      this.effects.spawnExplosion(this.playerSprite.x, this.playerSprite.y, "#38bdf8", 22);
       this.triggerGameOver();
     } else {
       this.soundMgr.playPlayerHit();
-      this.addFloatingText(this.playerSprite.x, this.playerSprite.y - 30, "-1 MÁU", "#f87171");
+      this.effects.addFloatingText(this.playerSprite.x, this.playerSprite.y - 30, "-1 MÁU", "#f87171");
     }
   }
 
   private triggerGameOver(): void {
+    const c = this.ctx;
     this.setGameState("gameover");
     this.clearInputs();
     this.playerSprite.setVisible(false);
@@ -998,21 +871,21 @@ export class GameScene extends Phaser.Scene {
 
     this.updateHighScoreIfNeeded();
     this.ui.achievements.flushSave();
-    this.syncDomHUD(true);
+    this.hud.syncDomHUD(true);
     this.ui.showScreen("gameover", {
-      score: this.score,
-      wave: this.wave,
-      difficultyLabel: this.currentDifficulty.label,
-      canSaveLeaderboard: this.ui.qualifiesForLeaderboard(this.score)
+      score: c.score,
+      wave: c.wave,
+      difficultyLabel: c.currentDifficulty.label,
+      canSaveLeaderboard: this.ui.qualifiesForLeaderboard(c.score)
     });
   }
 
-  // ===== Helpers: Spawn, Effects, Overlays =====
+  // ===== Helpers: Spawn, Cleanup =====
   private maybeDropPowerUp(x: number, y: number): void {
     if (Math.random() > GAME_CONFIG.POWERUP.DROP_CHANCE) return;
     const roll = Math.random();
     let type: PowerUpType = "weapon";
-    if (this.playerHp < this.playerMaxHp) {
+    if (this.ctx.playerHp < this.ctx.playerMaxHp) {
       if (roll < 0.34) type = "heal";
       else if (roll < 0.67) type = "weapon";
       else type = "shield";
@@ -1041,22 +914,10 @@ export class GameScene extends Phaser.Scene {
     item.setData("powerup", { type, pulse: 0 } satisfies PowerUpData);
   }
 
-  private spawnExplosion(x: number, y: number, colorHex: string, count = 12): void {
-    this.effects.spawnExplosion(x, y, colorHex, count);
-  }
-
-  private addFloatingText(x: number, y: number, text: string, color = "#ffffff"): void {
-    this.effects.addFloatingText(x, y, text, color);
-  }
-
-  private triggerShake(intensity: number, durationMs: number): void {
-    this.effects.triggerShake(intensity, durationMs);
-  }
-
   private updateHighScoreIfNeeded(): void {
-    if (this.score > this.highScore) {
-      this.highScore = this.score;
-      this.ui.saveHighScore(this.highScore);
+    if (this.ctx.score > this.ctx.highScore) {
+      this.ctx.highScore = this.ctx.score;
+      this.ui.saveHighScore(this.ctx.highScore);
     }
   }
 
@@ -1090,97 +951,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private updateCanvasOverlays(): void {
-    const W = this.scale.width;
-    const H = this.scale.height;
-
-    // 1. Thanh máu Boss (chỉ vẽ lại khi HP thay đổi)
-    if (this.bossData && this.bossSprite) {
-      const b = this.bossData;
-      if (b.hp !== this.lastBossHpRendered) {
-        this.lastBossHpRendered = b.hp;
-        const enraged = b.hp <= b.maxHp * 0.5;
-        const barW = Math.min(440, W * 0.62);
-        const barH = 16;
-        const barX = (W - barW) / 2;
-        const barY = 96;
-        const ratio = Math.max(0, b.hp / b.maxHp);
-
-        this.bossHpGraphics.clear();
-        this.bossHpGraphics.fillStyle(0x020617, 0.85);
-        this.bossHpGraphics.fillRect(barX - 8, barY - 6, barW + 16, barH + 30);
-        this.bossHpGraphics.lineStyle(1.5, 0xf87171, 0.5);
-        this.bossHpGraphics.strokeRect(barX - 8, barY - 6, barW + 16, barH + 30);
-
-        this.bossHpGraphics.fillStyle(0x1e293b, 1);
-        this.bossHpGraphics.fillRect(barX, barY + 15, barW, barH - 4);
-        this.bossHpGraphics.fillStyle(enraged ? 0xef4444 : 0xf97316, 1);
-        this.bossHpGraphics.fillRect(barX, barY + 15, barW * ratio, barH - 4);
-
-        this.bossHpText.setText(`BOSS ĐỢT ${b.wave} (${b.hp}/${b.maxHp})`);
-        this.bossHpText.setPosition(W / 2, barY + 13);
-        this.bossHpText.setVisible(true);
-      }
-    } else if (this.lastBossHpRendered !== -1) {
-      this.bossHpGraphics.clear();
-      this.bossHpText.setVisible(false);
-      this.lastBossHpRendered = -1;
-    }
-
-    // 2. Cảnh báo Boss (chỉ toggle visibility khi trạng thái nhấp nháy đổi)
-    const warningVisible =
-      this.simTime < this.bossWarningUntil && Math.floor(this.simTime / 180) % 2 !== 0;
-    if (warningVisible !== this.lastWarningVisible) {
-      this.lastWarningVisible = warningVisible;
-      this.bossWarningGraphics.setVisible(warningVisible);
-      this.bossWarningText.setVisible(warningVisible);
-    }
-
-    // 3. Chỉ báo Power-up (chỉ cập nhật khi số giây còn lại thay đổi — ~1 lần/giây)
-    const weaponSec =
-      this.weaponLevel > 1 && this.simTime < this.weaponBoostUntil
-        ? Math.ceil((this.weaponBoostUntil - this.simTime) / 1000)
-        : 0;
-    const shieldSec =
-      this.simTime < this.shieldUntil ? Math.ceil((this.shieldUntil - this.simTime) / 1000) : 0;
-    const signature = `${weaponSec > 0 ? `${this.weaponLevel}:${weaponSec}` : ""}|${shieldSec}`;
-
-    if (signature !== this.lastBadgesSignature) {
-      this.lastBadgesSignature = signature;
-      this.powerUpHudGraphics.clear();
-      this.weaponBadgeText.setVisible(false);
-      this.shieldBadgeText.setVisible(false);
-
-      let y = H - 20;
-      if (shieldSec > 0) {
-        this.shieldBadgeText.setText(`Khiên: ${shieldSec}s`).setPosition(24, y).setVisible(true);
-        const boxW = this.shieldBadgeText.width + 18;
-        this.powerUpHudGraphics.fillStyle(0x020617, 0.84);
-        this.powerUpHudGraphics.fillRect(15, y - 22, boxW, 26);
-        this.powerUpHudGraphics.lineStyle(1.5, 0x22d3ee, 1);
-        this.powerUpHudGraphics.strokeRect(15, y - 22, boxW, 26);
-        y -= 32;
-      }
-      if (weaponSec > 0) {
-        this.weaponBadgeText
-          .setText(`Đạn ${this.weaponLevel} tia: ${weaponSec}s`)
-          .setPosition(24, y)
-          .setVisible(true);
-        const boxW = this.weaponBadgeText.width + 18;
-        this.powerUpHudGraphics.fillStyle(0x020617, 0.84);
-        this.powerUpHudGraphics.fillRect(15, y - 22, boxW, 26);
-        this.powerUpHudGraphics.lineStyle(1.5, 0xfacc15, 1);
-        this.powerUpHudGraphics.strokeRect(15, y - 22, boxW, 26);
-      }
-    }
-  }
-
   getRunSummary(): { score: number; wave: number; difficultyLabel: string; maxHp: number } {
     return {
-      score: this.score,
-      wave: this.wave,
-      difficultyLabel: this.currentDifficulty.label,
-      maxHp: this.playerMaxHp
+      score: this.ctx.score,
+      wave: this.ctx.wave,
+      difficultyLabel: this.ctx.currentDifficulty.label,
+      maxHp: this.ctx.playerMaxHp
     };
   }
 }

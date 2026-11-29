@@ -13,48 +13,18 @@ import type { GameUI } from "../ui/GameUI";
 import { SHIP_MODELS } from "../data/ships";
 import { PhaserBackground } from "./PhaserBackground";
 import { shipTextureKey } from "./textures";
+import { EffectsSystem } from "./systems/EffectsSystem";
+import {
+  GAME_CANVAS_FONT,
+  createInitialGameContext,
+  type BossData,
+  type EnemyData,
+  type GameContext,
+  type InputAction,
+  type PowerUpData
+} from "./systems/GameContext";
 
-const GAME_CANVAS_FONT = "Orbitron, Rajdhani, 'Segoe UI', sans-serif";
-
-export type InputAction = "left" | "right" | "up" | "down" | "shoot";
-
-interface EnemyData {
-  type: EnemyType;
-  hp: number;
-  maxHp: number;
-  speedY: number;
-  scoreValue: number;
-  baseX: number;
-  angle: number;
-}
-
-interface BossData {
-  wave: number;
-  bossIndex: number;
-  state: "entering" | "fighting";
-  dirX: number;
-  speedX: number;
-  targetY: number;
-  hoverPhase: number;
-  maxHp: number;
-  hp: number;
-  scoreValue: number;
-  lastShotTime: number;
-  shotCounter: number;
-  hitFlashUntil: number;
-}
-
-interface PowerUpData {
-  type: PowerUpType;
-  pulse: number;
-}
-
-interface FloatingTextItem {
-  obj: Phaser.GameObjects.Text;
-  active: boolean;
-  elapsed: number;
-  startY: number;
-}
+export type { InputAction } from "./systems/GameContext";
 
 export interface GameSceneDeps {
   sound: SoundManager;
@@ -66,6 +36,8 @@ export class GameScene extends Phaser.Scene {
   private soundMgr!: SoundManager;
   private ui!: GameUI;
   private onStateChange?: (state: GameState) => void;
+  private ctx!: GameContext;
+  private effects!: EffectsSystem;
 
   private spaceBg!: PhaserBackground;
 
@@ -99,10 +71,6 @@ export class GameScene extends Phaser.Scene {
   private enemies!: Phaser.Physics.Arcade.Group;
   private enemyBullets!: Phaser.Physics.Arcade.Group;
   private powerUps!: Phaser.Physics.Arcade.Group;
-
-  // Pooled Particle Emitter
-  private explosionEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private floatingTextPool: FloatingTextItem[] = [];
 
   // Boss state
   private bossSprite: Phaser.Physics.Arcade.Sprite | null = null;
@@ -153,6 +121,7 @@ export class GameScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
 
+    this.ctx = createInitialGameContext(this.soundMgr, this.ui);
     this.spaceBg = new PhaserBackground(this, W, H);
 
     // Pooled Arcade Groups
@@ -161,32 +130,7 @@ export class GameScene extends Phaser.Scene {
     this.enemyBullets = this.physics.add.group();
     this.powerUps = this.physics.add.group();
 
-    // Pooled ParticleEmitter duy nhất
-    this.explosionEmitter = this.add
-      .particles(0, 0, "particle_dot", {
-        speed: { min: 95, max: 320 },
-        scale: { start: 1.05, end: 0 },
-        alpha: { start: 1, end: 0 },
-        lifespan: 420,
-        emitting: false
-      })
-      .setDepth(12);
-
-    // Pooled Floating Text (tránh tạo/hủy Canvas Text & Tween mỗi lần hạ địch/nhặt buff)
-    this.floatingTextPool = [];
-    for (let i = 0; i < 16; i++) {
-      const obj = this.add
-        .text(0, 0, "", {
-          fontFamily: GAME_CANVAS_FONT,
-          fontSize: "18px",
-          fontStyle: "bold",
-          color: "#ffffff"
-        })
-        .setOrigin(0.5)
-        .setDepth(15)
-        .setVisible(false);
-      this.floatingTextPool.push({ obj, active: false, elapsed: 0, startY: 0 });
-    }
+    this.effects = new EffectsSystem(this, this.ctx);
 
     // Player
     this.playerSprite = this.physics.add.sprite(
@@ -469,10 +413,7 @@ export class GameScene extends Phaser.Scene {
     this.shieldBadgeText.setVisible(false);
     this.lastBadgesSignature = "";
 
-    for (const item of this.floatingTextPool) {
-      item.active = false;
-      item.obj.setVisible(false);
-    }
+    this.effects.reset();
   }
 
   // ===== Main Phaser Update Loop =====
@@ -490,7 +431,7 @@ export class GameScene extends Phaser.Scene {
     this.updatePlayer(dtFactor);
     this.updateWavesAndSpawns(dtFactor);
     this.updateBoss(dtFactor);
-    this.updateFloatingTexts(clampedDelta);
+    this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
     this.updateCanvasOverlays();
     this.syncDomHUD(false);
@@ -1101,49 +1042,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnExplosion(x: number, y: number, colorHex: string, count = 12): void {
-    const colorNum = parseInt(colorHex.replace("#", ""), 16);
-    this.explosionEmitter.setParticleTint(colorNum);
-    this.explosionEmitter.explode(count, x, y);
+    this.effects.spawnExplosion(x, y, colorHex, count);
   }
 
   private addFloatingText(x: number, y: number, text: string, color = "#ffffff"): void {
-    if (this.floatingTextPool.length === 0) return;
-    let slot = this.floatingTextPool.find((item) => !item.active);
-    if (!slot) {
-      slot = this.floatingTextPool.reduce((oldest, cur) =>
-        cur.elapsed > oldest.elapsed ? cur : oldest
-      );
-    }
-    slot.active = true;
-    slot.elapsed = 0;
-    slot.startY = y;
-    slot.obj.setText(text);
-    slot.obj.setColor(color);
-    slot.obj.setPosition(x, y);
-    slot.obj.setAlpha(1);
-    slot.obj.setVisible(true);
-  }
-
-  private updateFloatingTexts(deltaMs: number): void {
-    const duration = 750;
-    for (const item of this.floatingTextPool) {
-      if (!item.active) continue;
-      item.elapsed += deltaMs;
-      const t = item.elapsed / duration;
-      if (t >= 1) {
-        item.active = false;
-        item.obj.setVisible(false);
-      } else {
-        item.obj.y = item.startY - 60 * t;
-        item.obj.alpha = 1 - t;
-      }
-    }
+    this.effects.addFloatingText(x, y, text, color);
   }
 
   private triggerShake(intensity: number, durationMs: number): void {
-    if (this.ui.shakeEnabled) {
-      this.cameras.main.shake(durationMs, intensity / 800);
-    }
+    this.effects.triggerShake(intensity, durationMs);
   }
 
   private updateHighScoreIfNeeded(): void {

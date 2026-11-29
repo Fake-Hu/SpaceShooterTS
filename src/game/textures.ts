@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
-import { drawShipShape, SHIP_MODELS } from "../ships";
+import { SHIP_MODELS } from "../data/ships";
+import { drawShipShape } from "./shipShape";
 import type { ShipId } from "../types";
 
 export function shipTextureKey(shipId: ShipId, weaponLevel: number): string {

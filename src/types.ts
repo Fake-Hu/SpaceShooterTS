@@ -73,10 +73,3 @@ export interface Achievement {
   desc: string;
   test: (stats: AchievementStats, run: AchievementRunState) => boolean;
 }
-
-export interface BoundingBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}

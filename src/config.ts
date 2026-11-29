@@ -4,13 +4,22 @@ export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
   CANVAS_HEIGHT: 1280,
 
+  PHYSICS: {
+    MAX_DELTA_MS: 50,
+    FRAME_MS: 16.67,
+    FPS_SCALE: 60
+  },
+
   PLAYER: {
     WIDTH: 64,
     HEIGHT: 70,
     SPEED: 7.5,
     MAX_HP: 3,
     SHOOT_COOLDOWN_MS: 180,
-    INVINCIBLE_MS: 1200
+    INVINCIBLE_MS: 1200,
+    SHIELD_BLOCK_INVINCIBLE_MS: 650,
+    SHIELD_BLINK_THRESHOLD_MS: 2000,
+    SHIELD_RADIUS_MUL: 0.68
   },
 
   BULLET: {
@@ -22,7 +31,30 @@ export const GAME_CONFIG = {
   ENEMY: {
     BASE_SPAWN_MS: 1100,
     MIN_SPAWN_MS: 380,
-    SCORE_PER_KILL: 10
+    SCORE_PER_KILL: 10,
+    SCORE_PER_WAVE: 100,
+    SPAWN_DECAY_PER_WAVE_MS: 85,
+    WAVE_SPEED_BONUS_PER_WAVE: 0.28,
+    WAVE_SPEED_BONUS_MAX: 3.2,
+    ZIGZAG_CHANCE_BASE: 0.12,
+    ZIGZAG_CHANCE_PER_WAVE: 0.05,
+    ZIGZAG_CHANCE_MAX: 0.45,
+    ZIGZAG_AMPLITUDE: 68,
+    ZIGZAG_ANGULAR_SPEED: 0.06,
+    BASIC: {
+      WIDTH: 52,
+      HEIGHT: 50,
+      SPEED_Y: 4.4,
+      HP: 1,
+      SCORE: 10
+    },
+    ZIGZAG: {
+      WIDTH: 58,
+      HEIGHT: 56,
+      SPEED_Y: 3.8,
+      HP: 2,
+      SCORE: 20
+    }
   },
 
   DIFFICULTIES: {
@@ -64,10 +96,32 @@ export const GAME_CONFIG = {
     HEIGHT: 112,
     BASE_HP: 36,
     HP_PER_APPEARANCE: 22,
+    MIN_HP: 15,
     SPEED_X: 3.2,
+    ENTER_SPEED_Y: 2.2,
+    TARGET_TOP_OFFSET: 120,
+    HOVER_SPEED: 0.05,
+    HOVER_AMPLITUDE: 12,
+    ENRAGED_HP_RATIO: 0.5,
+    ENRAGED_SPEED_MUL: 1.25,
+    ENRAGED_SHOOT_INTERVAL_MUL: 0.75,
+    HIT_FLASH_MS: 70,
+    WARNING_DURATION_MS: 2200,
     SHOOT_INTERVAL_MS: 1150,
     BULLET_SPEED: 6.4,
     SCORE_REWARD: 150
+  },
+
+  HUD: {
+    BOSS_BAR_Y: 96,
+    BOSS_BAR_MAX_WIDTH: 440,
+    BOSS_BAR_WIDTH_RATIO: 0.62,
+    BOSS_BAR_HEIGHT: 16,
+    WARNING_MARGIN_X: 48,
+    WARNING_TOP_RATIO: 0.28,
+    WARNING_HEIGHT: 68,
+    BADGE_LEFT_X: 24,
+    BADGE_BOTTOM_MARGIN: 20
   },
 
   POWERUP: {
@@ -78,12 +132,7 @@ export const GAME_CONFIG = {
     SHIELD_DURATION_MS: 8000
   },
 
-  HIGH_SCORE_KEY: "space_shooter_cntt_highscore",
-  LEADERBOARD_KEY: "space_shooter_cntt_leaderboard_v2",
   LEADERBOARD_LIMIT: 5,
-  LAST_PLAYER_NAME_KEY: "space_shooter_cntt_last_name",
-  SOUND_MUTED_KEY: "space_shooter_cntt_muted",
-  SOUND_VOLUME_KEY: "space_shooter_cntt_volume",
 
   MUSIC: {
     VOLUME: 0.45,

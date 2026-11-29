@@ -9,7 +9,7 @@ import type {
   PowerUpType,
   ShipModel
 } from "../types";
-import type { GameUI } from "../ui";
+import type { GameUI } from "../ui/GameUI";
 import { SHIP_MODELS } from "../data/ships";
 import { PhaserBackground } from "./PhaserBackground";
 import { shipTextureKey } from "./textures";

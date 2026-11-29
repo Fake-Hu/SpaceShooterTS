@@ -6,7 +6,7 @@ import { BootScene } from "./game/BootScene";
 import { GameScene } from "./game/GameScene";
 import { setupFullscreen } from "./input/fullscreen";
 import { setupKeyboardInput } from "./input/keyboard";
-import { GameUI } from "./ui";
+import { GameUI } from "./ui/GameUI";
 import { setupMenuControls } from "./ui/controls";
 
 const sound = new SoundManager();

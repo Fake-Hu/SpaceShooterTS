@@ -1,6 +1,7 @@
 import type { SoundManager } from "../audio/sound";
 import type { GameScene } from "../game/GameScene";
-import type { GameUI } from "../ui";
+import { getOptionalElement, requireElement } from "./dom";
+import type { GameUI } from "./GameUI";
 
 export interface MenuControlsHandle {
   syncSettingsUI: () => void;
@@ -14,17 +15,17 @@ export function setupMenuControls(
   ui: GameUI,
   gameScene: GameScene
 ): MenuControlsHandle {
-  const pauseMenuBtn = document.getElementById("pauseMenuBtn") as HTMLButtonElement;
-  const openSettingsBtn = document.getElementById("openSettingsBtn") as HTMLButtonElement;
-  const mainMenuFromPauseBtn = document.getElementById("mainMenuFromPauseBtn") as HTMLButtonElement;
-  const mainMenuFromGameOverBtn = document.getElementById("mainMenuFromGameOverBtn") as HTMLButtonElement;
-  const volumeSlider = document.getElementById("volumeSlider") as HTMLInputElement | null;
-  const volumeValueText = document.getElementById("volumeValueText") as HTMLElement | null;
-  const settingsMuteBtn = document.getElementById("settingsMuteBtn") as HTMLButtonElement | null;
-  const settingsAutoFireBtn = document.getElementById("settingsAutoFireBtn") as HTMLButtonElement | null;
-  const settingsBackBtn = document.getElementById("settingsBackBtn") as HTMLButtonElement;
-  const saveScoreBtn = document.getElementById("saveScoreBtn") as HTMLButtonElement;
-  const playerNameInput = document.getElementById("playerNameInput") as HTMLInputElement;
+  const pauseMenuBtn = requireElement<HTMLButtonElement>("pauseMenuBtn");
+  const openSettingsBtn = requireElement<HTMLButtonElement>("openSettingsBtn");
+  const mainMenuFromPauseBtn = requireElement<HTMLButtonElement>("mainMenuFromPauseBtn");
+  const mainMenuFromGameOverBtn = requireElement<HTMLButtonElement>("mainMenuFromGameOverBtn");
+  const volumeSlider = getOptionalElement<HTMLInputElement>("volumeSlider");
+  const volumeValueText = getOptionalElement<HTMLElement>("volumeValueText");
+  const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
+  const settingsAutoFireBtn = getOptionalElement<HTMLButtonElement>("settingsAutoFireBtn");
+  const settingsBackBtn = requireElement<HTMLButtonElement>("settingsBackBtn");
+  const saveScoreBtn = requireElement<HTMLButtonElement>("saveScoreBtn");
+  const playerNameInput = requireElement<HTMLInputElement>("playerNameInput");
 
   let scoreSavedForCurrentRun = false;
 

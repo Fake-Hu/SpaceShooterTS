@@ -51,7 +51,7 @@ export class PowerUpSystem {
   maybeDrop(x: number, y: number): void {
     if (Math.random() > GAME_CONFIG.POWERUP.DROP_CHANCE) return;
     const roll = Math.random();
-    let type: PowerUpType = "weapon";
+    let type: PowerUpType;
     if (this.ctx.playerHp < this.ctx.playerMaxHp) {
       if (roll < 0.34) type = "heal";
       else if (roll < 0.67) type = "weapon";

@@ -25,7 +25,7 @@ export interface EnemyData {
   angle: number;
 }
 
-export interface BossData {
+interface BossData {
   wave: number;
   bossIndex: number;
   state: "entering" | "fighting";

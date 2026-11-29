@@ -10,7 +10,7 @@ import type {
   ShipModel
 } from "../types";
 import type { GameUI } from "../ui";
-import { SHIP_MODELS } from "../ships";
+import { SHIP_MODELS } from "../data/ships";
 import { PhaserBackground } from "./PhaserBackground";
 import { shipTextureKey } from "./textures";
 

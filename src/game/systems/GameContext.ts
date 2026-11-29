@@ -61,6 +61,7 @@ export interface GameContext {
 
   playerMaxHp: number;
   playerHp: number;
+  autoFire: boolean;
   weaponLevel: number;
   weaponBoostUntil: number;
   shieldUntil: number;
@@ -86,6 +87,7 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     wave: 1,
     playerMaxHp: GAME_CONFIG.PLAYER.MAX_HP,
     playerHp: GAME_CONFIG.PLAYER.MAX_HP,
+    autoFire: true,
     weaponLevel: 1,
     weaponBoostUntil: 0,
     shieldUntil: 0,

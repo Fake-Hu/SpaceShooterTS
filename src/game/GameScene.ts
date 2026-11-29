@@ -1,14 +1,9 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
 import type { SoundManager } from "../audio/sound";
-import type {
-  EnemyType,
-  GameState,
-  InputState
-} from "../types";
+import type { EnemyType, GameState } from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
-import { shipTextureKey } from "./textures";
 import { EffectsSystem } from "./systems/EffectsSystem";
 import {
   createInitialGameContext,
@@ -17,6 +12,7 @@ import {
   type InputAction
 } from "./systems/GameContext";
 import { HudOverlay } from "./systems/HudOverlay";
+import { PlayerSystem } from "./systems/PlayerSystem";
 import { PowerUpSystem } from "./systems/PowerUpSystem";
 
 export type { InputAction } from "./systems/GameContext";
@@ -35,28 +31,15 @@ export class GameScene extends Phaser.Scene {
   private effects!: EffectsSystem;
   private hud!: HudOverlay;
   private powerUpSystem!: PowerUpSystem;
+  private playerSystem!: PlayerSystem;
 
   private spaceBg!: PhaserBackground;
 
-  // Player state
-  private playerSprite!: Phaser.Physics.Arcade.Sprite;
-  private shieldGraphic!: Phaser.GameObjects.Graphics;
-  private shieldWasVisible = false;
-  private playerSpeed = GAME_CONFIG.PLAYER.SPEED;
-  private shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS;
-  private autoFire = true;
-  private lastShotTime = 0;
-
   // Pooled Groups
-  private playerBullets!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
   private enemyBullets!: Phaser.Physics.Arcade.Group;
 
   private lastEnemySpawnTime = 0;
-
-  // Input state
-  private activeActions = new Set<InputAction>();
-  private isPointerDown = false;
 
   constructor() {
     super({ key: "GameScene" });
@@ -79,84 +62,46 @@ export class GameScene extends Phaser.Scene {
     this.spaceBg = new PhaserBackground(this, W, H);
 
     // Pooled Arcade Groups
-    this.playerBullets = this.physics.add.group();
     this.enemies = this.physics.add.group();
     this.enemyBullets = this.physics.add.group();
 
     this.effects = new EffectsSystem(this, this.ctx);
     this.hud = new HudOverlay(this, this.ctx);
+    this.playerSystem = new PlayerSystem(this, this.ctx);
     this.powerUpSystem = new PowerUpSystem(this, this.ctx, {
       onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
-      onWeaponTextureUpdate: (level) => {
-        this.playerSprite.setTexture(shipTextureKey(this.ctx.currentShip.id, level));
-      }
+      onWeaponTextureUpdate: (level) => this.playerSystem.setWeaponTexture(level)
     });
-
-    // Player
-    this.playerSprite = this.physics.add.sprite(
-      W / 2,
-      H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40,
-      shipTextureKey(this.ctx.currentShip.id, 1)
-    );
-    this.playerSprite.setOrigin(0.5, 0.375);
-    this.playerSprite.setDepth(5);
-    const pBody = this.playerSprite.body as Phaser.Physics.Arcade.Body;
-    pBody.setSize(GAME_CONFIG.PLAYER.WIDTH - 14, GAME_CONFIG.PLAYER.HEIGHT - 14);
-    pBody.setOffset(7, 7);
-    this.playerSprite.setVisible(false);
-
-    // Shield graphic (vẽ vòng tròn 1 lần tại local origin 0,0, chỉ di chuyển vị trí)
-    const shieldRadius = Math.max(GAME_CONFIG.PLAYER.WIDTH, GAME_CONFIG.PLAYER.HEIGHT) * 0.68;
-    this.shieldGraphic = this.add.graphics().setDepth(6).setVisible(false);
-    this.shieldGraphic.fillStyle(0x22d3ee, 0.14);
-    this.shieldGraphic.lineStyle(3, 0x22d3ee, 1);
-    this.shieldGraphic.fillCircle(0, 0, shieldRadius);
-    this.shieldGraphic.strokeCircle(0, 0, shieldRadius);
 
     // Physics overlaps
     this.physics.add.overlap(
-      this.playerBullets,
+      this.playerSystem.bullets,
       this.enemies,
       this.onBulletHitEnemy as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
     this.physics.add.overlap(
-      this.playerSprite,
+      this.playerSystem.sprite,
       this.enemies,
       this.onPlayerHitEnemy as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
     this.physics.add.overlap(
-      this.playerSprite,
+      this.playerSystem.sprite,
       this.enemyBullets,
       this.onPlayerHitEnemyBullet as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
     this.physics.add.overlap(
-      this.playerSprite,
+      this.playerSystem.sprite,
       this.powerUpSystem.group,
       this.onPlayerCollectPowerUp as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
-
-    // Pointer input
-    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (this.ctx.gameState !== "playing") return;
-      this.soundMgr.ensureContext();
-      this.isPointerDown = true;
-      this.movePlayerTo(pointer.x, pointer.y);
-    });
-    this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
-      if (this.ctx.gameState !== "playing" || !this.isPointerDown) return;
-      this.movePlayerTo(pointer.x, pointer.y);
-    });
-    this.input.on("pointerup", () => {
-      this.isPointerDown = false;
-    });
 
     this.ctx.highScore = this.ui.getTopScore();
     this.hud.syncDomHUD(true);
@@ -168,22 +113,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   isAutoFire(): boolean {
-    return this.autoFire;
+    return this.ctx?.autoFire ?? true;
   }
 
   toggleAutoFire(): boolean {
-    this.autoFire = !this.autoFire;
-    return this.autoFire;
+    this.ctx.autoFire = !this.ctx.autoFire;
+    return this.ctx.autoFire;
   }
 
   setInputAction(action: InputAction, active: boolean): void {
-    if (active) this.activeActions.add(action);
-    else this.activeActions.delete(action);
+    this.playerSystem?.setInputAction(action, active);
   }
 
   clearInputs(): void {
-    this.activeActions.clear();
-    this.isPointerDown = false;
+    this.playerSystem?.clearInputs();
   }
 
   startNewGame(): void {
@@ -194,26 +137,9 @@ export class GameScene extends Phaser.Scene {
     c.currentDifficulty = this.ui.getSelectedDifficulty();
     c.currentShip = this.ui.getSelectedShip();
 
-    this.playerSpeed = GAME_CONFIG.PLAYER.SPEED * c.currentShip.speedMul;
-    this.shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS * c.currentShip.cooldownMul;
-    c.playerMaxHp = Math.max(1, c.currentDifficulty.playerMaxHp + c.currentShip.hpBonus);
-    c.playerHp = c.playerMaxHp;
-
-    c.weaponLevel = 1;
-    c.weaponBoostUntil = 0;
-    c.shieldUntil = 0;
-    this.lastShotTime = 0;
-    c.invincibleUntil = 0;
-
     this.clearEntities();
     this.spaceBg.reset();
-
-    const W = this.scale.width;
-    const H = this.scale.height;
-    this.playerSprite.setTexture(shipTextureKey(c.currentShip.id, 1));
-    this.playerSprite.setPosition(W / 2, H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40);
-    this.playerSprite.setVisible(true);
-    (this.playerSprite.body as Phaser.Physics.Arcade.Body).enable = true;
+    this.playerSystem.initRun();
 
     c.bossCount = 0;
     c.nextBossWave = GAME_CONFIG.BOSS.EVERY_WAVES;
@@ -271,7 +197,7 @@ export class GameScene extends Phaser.Scene {
     this.ui.updateSideTelemetry("LV 1", "SẴN SÀNG", "CHỜ KHỞI HÀNH");
 
     this.clearEntities();
-    this.playerSprite.setVisible(false);
+    this.playerSystem.hide();
 
     c.highScore = this.ui.getTopScore();
     c.score = 0;
@@ -294,7 +220,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private clearEntities(): void {
-    this.disableGroupChildren(this.playerBullets);
+    this.playerSystem.reset();
     this.disableGroupChildren(this.enemies);
     this.disableGroupChildren(this.enemyBullets);
     this.powerUpSystem.reset();
@@ -304,9 +230,6 @@ export class GameScene extends Phaser.Scene {
       this.ctx.bossSprite = null;
     }
     this.ctx.bossData = null;
-
-    this.shieldGraphic.setVisible(false);
-    this.shieldWasVisible = false;
 
     this.hud.reset();
     this.effects.reset();
@@ -324,116 +247,13 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.ctx.simTime += clampedDelta;
-    this.updatePlayer(dtFactor);
+    this.playerSystem.update(dtFactor);
     this.updateWavesAndSpawns(dtFactor);
     this.updateBoss(dtFactor);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
     this.hud.updateCanvasOverlays();
     this.hud.syncDomHUD(false);
-  }
-
-  private movePlayerTo(x: number, y: number): void {
-    const hw = GAME_CONFIG.PLAYER.WIDTH / 2;
-    const hh = GAME_CONFIG.PLAYER.HEIGHT / 2;
-    const cx = Phaser.Math.Clamp(x, 12 + hw, this.scale.width - 12 - hw);
-    const cy = Phaser.Math.Clamp(y, 18 + hh, this.scale.height - 16 - hh);
-    this.playerSprite.setPosition(cx, cy);
-  }
-
-  private getInputState(): InputState {
-    return {
-      left: this.activeActions.has("left"),
-      right: this.activeActions.has("right"),
-      up: this.activeActions.has("up"),
-      down: this.activeActions.has("down"),
-      shoot: this.activeActions.has("shoot") || this.isPointerDown
-    };
-  }
-
-  private updatePlayer(dtFactor: number): void {
-    const c = this.ctx;
-    if (c.weaponLevel > 1 && c.simTime >= c.weaponBoostUntil) {
-      c.weaponLevel = 1;
-      this.playerSprite.setTexture(shipTextureKey(c.currentShip.id, 1));
-    }
-
-    const input = this.getInputState();
-    let moveX = 0;
-    let moveY = 0;
-    if (input.left) moveX -= 1;
-    if (input.right) moveX += 1;
-    if (input.up) moveY -= 1;
-    if (input.down) moveY += 1;
-
-    if (moveX !== 0 && moveY !== 0) {
-      const invSqrt2 = 0.7071;
-      moveX *= invSqrt2;
-      moveY *= invSqrt2;
-    }
-
-    if (moveX !== 0 || moveY !== 0) {
-      this.movePlayerTo(
-        this.playerSprite.x + moveX * this.playerSpeed * dtFactor,
-        this.playerSprite.y + moveY * this.playerSpeed * dtFactor
-      );
-    }
-
-    if (this.autoFire || input.shoot) {
-      if (c.simTime - this.lastShotTime >= this.shootCooldown) {
-        this.firePlayerBullets();
-        this.lastShotTime = c.simTime;
-        this.soundMgr.playShoot(c.weaponLevel);
-      }
-    }
-
-    const isBlinkHidden =
-      c.simTime < c.invincibleUntil && Math.floor(c.simTime / 90) % 2 === 0;
-    this.playerSprite.setVisible(!isBlinkHidden);
-
-    const hasShield = c.simTime < c.shieldUntil && !isBlinkHidden;
-    const shieldVisible =
-      hasShield &&
-      (c.shieldUntil - c.simTime > 2000 || Math.floor(c.simTime / 110) % 2 === 0);
-
-    if (shieldVisible) {
-      this.shieldGraphic.setPosition(this.playerSprite.x, this.playerSprite.y);
-      if (!this.shieldWasVisible) {
-        this.shieldGraphic.setVisible(true);
-        this.shieldWasVisible = true;
-      }
-    } else if (this.shieldWasVisible) {
-      this.shieldGraphic.setVisible(false);
-      this.shieldWasVisible = false;
-    }
-  }
-
-  private firePlayerBullets(): void {
-    const cx = this.playerSprite.x;
-    const topY = this.playerSprite.y - GAME_CONFIG.PLAYER.HEIGHT / 2 - 4;
-    const speed = GAME_CONFIG.BULLET.SPEED * 60;
-
-    const spawn = (x: number, y: number, vx: number, vy: number, key: string) => {
-      const bullet = this.playerBullets.get(x, y, key) as Phaser.Physics.Arcade.Sprite | null;
-      if (!bullet) return;
-      bullet.setTexture(key);
-      bullet.enableBody(true, x, y, true, true);
-      bullet.setDepth(4);
-      const body = bullet.body as Phaser.Physics.Arcade.Body;
-      body.setSize(GAME_CONFIG.BULLET.WIDTH, GAME_CONFIG.BULLET.HEIGHT, true);
-      body.setVelocity(vx, vy);
-    };
-
-    if (this.ctx.weaponLevel === 1) {
-      spawn(cx, topY, 0, -speed, "bullet_lv1");
-    } else if (this.ctx.weaponLevel === 2) {
-      spawn(cx - 16, topY + 6, 0, -speed, "bullet_lv2");
-      spawn(cx + 16, topY + 6, 0, -speed, "bullet_lv2");
-    } else {
-      spawn(cx, topY, 0, -speed, "bullet_lv3");
-      spawn(cx - 15, topY + 8, -2.5 * 60, -speed * 0.96, "bullet_lv3");
-      spawn(cx + 15, topY + 8, 2.5 * 60, -speed * 0.96, "bullet_lv3");
-    }
   }
 
   private updateWavesAndSpawns(dtFactor: number): void {
@@ -551,13 +371,13 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.add.overlap(
       c.bossSprite,
-      this.playerBullets,
+      this.playerSystem.bullets,
       this.onBulletHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
     this.physics.add.overlap(
-      this.playerSprite,
+      this.playerSystem.sprite,
       c.bossSprite,
       this.onPlayerHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
@@ -648,8 +468,8 @@ export class GameScene extends Phaser.Scene {
       const baseAngle = Phaser.Math.Angle.Between(
         cx,
         muzzleY,
-        this.playerSprite.x,
-        this.playerSprite.y
+        this.playerSystem.sprite.x,
+        this.playerSystem.sprite.y
       );
       for (const offset of [-0.18, 0, 0.18]) {
         const angle = baseAngle + offset;
@@ -800,43 +620,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handlePlayerHit(): void {
-    const c = this.ctx;
-    if (c.simTime < c.invincibleUntil) return;
-
-    if (c.simTime < c.shieldUntil) {
-      c.shieldUntil = 0;
-      c.invincibleUntil = c.simTime + 650;
-      this.ui.achievements.notify("shield_block");
-      this.effects.triggerShake(3, 160);
-      this.soundMgr.playPlayerHit();
-      this.effects.spawnExplosion(this.playerSprite.x, this.playerSprite.y, "#22d3ee", 14);
-      this.effects.addFloatingText(this.playerSprite.x, this.playerSprite.y - 30, "CHẮN ĐÒN!", "#22d3ee");
-      return;
-    }
-
-    c.playerHp = Math.max(0, c.playerHp - 1);
-    c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;
-    this.ui.achievements.notify("hit");
-    this.effects.triggerShake(c.playerHp <= 0 ? 12 : 7, c.playerHp <= 0 ? 600 : 320);
-
-    if (c.playerHp <= 0) {
-      this.soundMgr.playExplosion(true);
-      this.soundMgr.playGameOver();
-      this.effects.spawnExplosion(this.playerSprite.x, this.playerSprite.y, "#38bdf8", 22);
-      this.triggerGameOver();
-    } else {
-      this.soundMgr.playPlayerHit();
-      this.effects.addFloatingText(this.playerSprite.x, this.playerSprite.y - 30, "-1 MÁU", "#f87171");
-    }
+    this.playerSystem.handleHit({
+      onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
+      onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
+      onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
+      onGameOver: () => this.triggerGameOver()
+    });
   }
 
   private triggerGameOver(): void {
     const c = this.ctx;
     this.setGameState("gameover");
     this.clearInputs();
-    this.playerSprite.setVisible(false);
-    this.shieldGraphic.setVisible(false);
-    this.shieldWasVisible = false;
+    this.playerSystem.hide();
     this.soundMgr.stopMusic();
     this.ui.hideNowPlaying();
     this.ui.updateSideTelemetry("NGỪNG HOẠT ĐỘNG", "HỎNG", "CHỜ KHỞI HÀNH");
@@ -864,12 +660,7 @@ export class GameScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
 
-    for (const child of this.playerBullets.getChildren()) {
-      const s = child as Phaser.Physics.Arcade.Sprite;
-      if (s.active && (s.y < -20 || s.y > H + 20 || s.x < -20 || s.x > W + 20)) {
-        s.disableBody(true, true);
-      }
-    }
+    this.playerSystem.cleanupOffscreen(W, H);
     for (const child of this.enemies.getChildren()) {
       const s = child as Phaser.Physics.Arcade.Sprite;
       if (s.active && s.y > H + 40) {

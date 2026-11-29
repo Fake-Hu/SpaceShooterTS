@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "./config";
+import { STORAGE_KEYS, getString, setString } from "./core/storage";
 import type { MusicTrack, PowerUpType } from "./types";
 
 declare global {
@@ -102,22 +103,14 @@ export class SoundManager {
   }
 
   loadVolumeState(): number {
-    try {
-      const raw = localStorage.getItem(GAME_CONFIG.SOUND_VOLUME_KEY);
-      if (raw === null) return 1;
-      const val = parseFloat(raw);
-      return Number.isFinite(val) ? Math.max(0, Math.min(1, val)) : 1;
-    } catch {
-      return 1;
-    }
+    const raw = getString(STORAGE_KEYS.SOUND_VOLUME);
+    if (raw === null) return 1;
+    const val = parseFloat(raw);
+    return Number.isFinite(val) ? Math.max(0, Math.min(1, val)) : 1;
   }
 
   saveVolumeState(): void {
-    try {
-      localStorage.setItem(GAME_CONFIG.SOUND_VOLUME_KEY, String(this.masterVolume));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
+    setString(STORAGE_KEYS.SOUND_VOLUME, String(this.masterVolume));
   }
 
   setMasterVolume(vol01: number): number {
@@ -264,19 +257,11 @@ export class SoundManager {
   }
 
   loadMutedState(): boolean {
-    try {
-      return localStorage.getItem(GAME_CONFIG.SOUND_MUTED_KEY) === "1";
-    } catch {
-      return false;
-    }
+    return getString(STORAGE_KEYS.SOUND_MUTED) === "1";
   }
 
   saveMutedState(): void {
-    try {
-      localStorage.setItem(GAME_CONFIG.SOUND_MUTED_KEY, this.muted ? "1" : "0");
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
+    setString(STORAGE_KEYS.SOUND_MUTED, this.muted ? "1" : "0");
   }
 
   ensureContext(): AudioContext | null {

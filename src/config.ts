@@ -78,12 +78,7 @@ export const GAME_CONFIG = {
     SHIELD_DURATION_MS: 8000
   },
 
-  HIGH_SCORE_KEY: "space_shooter_cntt_highscore",
-  LEADERBOARD_KEY: "space_shooter_cntt_leaderboard_v2",
   LEADERBOARD_LIMIT: 5,
-  LAST_PLAYER_NAME_KEY: "space_shooter_cntt_last_name",
-  SOUND_MUTED_KEY: "space_shooter_cntt_muted",
-  SOUND_VOLUME_KEY: "space_shooter_cntt_volume",
 
   MUSIC: {
     VOLUME: 0.45,

@@ -1,5 +1,6 @@
 import { GAME_CONFIG } from "./config";
-import { drawShipShape, SHIP_MODELS, SHIP_STORAGE_KEY } from "./ships";
+import { STORAGE_KEYS, getJSON, getString, remove, setJSON, setString } from "./core/storage";
+import { drawShipShape, SHIP_MODELS } from "./ships";
 import type { SoundManager } from "./sound";
 import type {
   Achievement,
@@ -12,10 +13,6 @@ import type {
   ShipId,
   ShipModel
 } from "./types";
-
-const ACH_STORAGE_KEY = "space_shooter_cntt_achievements_v1";
-const ACH_STATS_KEY = "space_shooter_cntt_stats_v1";
-const SHAKE_STORAGE_KEY = "space_shooter_cntt_shake";
 
 export const ACHIEVEMENTS: Achievement[] = [
   { id: "first_kill", icon: "🎯", title: "Phát súng đầu tiên", desc: "Hạ 1 kẻ địch", test: (st) => st.kills >= 1 },
@@ -39,23 +36,18 @@ export class AchievementManager {
 
   constructor(onUnlock: (achievement: Achievement) => void) {
     this.onUnlock = onUnlock;
-    this.unlocked = this.load<Record<string, boolean>>(ACH_STORAGE_KEY, {});
+    this.unlocked = this.load<Record<string, boolean>>(STORAGE_KEYS.ACHIEVEMENTS, {});
     this.stats = Object.assign(
       { kills: 0, bosses: 0, powerups: 0, blocks: 0, games: 0 },
-      this.load<Partial<AchievementStats>>(ACH_STATS_KEY, {})
+      this.load<Partial<AchievementStats>>(STORAGE_KEYS.ACH_STATS, {})
     );
     this.run = { score: 0, wave: 1, hit: false, difficulty: "normal" };
     window.addEventListener("pagehide", () => this.flushSave());
   }
 
   private load<T extends object>(key: string, fallback: T): T {
-    try {
-      const raw = localStorage.getItem(key);
-      const parsed = raw ? JSON.parse(raw) : fallback;
-      return parsed && typeof parsed === "object" ? (parsed as T) : fallback;
-    } catch {
-      return fallback;
-    }
+    const parsed = getJSON<unknown>(key, fallback);
+    return parsed && typeof parsed === "object" ? (parsed as T) : fallback;
   }
 
   save(): void {
@@ -63,12 +55,8 @@ export class AchievementManager {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
-    try {
-      localStorage.setItem(ACH_STORAGE_KEY, JSON.stringify(this.unlocked));
-      localStorage.setItem(ACH_STATS_KEY, JSON.stringify(this.stats));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
+    setJSON(STORAGE_KEYS.ACHIEVEMENTS, this.unlocked);
+    setJSON(STORAGE_KEYS.ACH_STATS, this.stats);
   }
 
   private scheduleSave(): void {
@@ -244,12 +232,8 @@ export class GameUI {
 
   // ----- Chọn phi thuyền -----
   private loadSavedShip(): ShipId {
-    try {
-      const id = localStorage.getItem(SHIP_STORAGE_KEY) as ShipId | null;
-      return id && SHIP_MODELS[id] ? id : "phantom";
-    } catch {
-      return "phantom";
-    }
+    const id = getString(STORAGE_KEYS.SHIP) as ShipId | null;
+    return id && SHIP_MODELS[id] ? id : "phantom";
   }
 
   getSelectedShip(): ShipModel {
@@ -282,11 +266,7 @@ export class GameUI {
       card.append(preview, name, desc);
       card.addEventListener("click", () => {
         this.selectedShipId = ship.id;
-        try {
-          localStorage.setItem(SHIP_STORAGE_KEY, ship.id);
-        } catch {
-          // Bỏ qua nếu trình duyệt chặn localStorage
-        }
+        setString(STORAGE_KEYS.SHIP, ship.id);
         this.refreshShipSelection();
         this.updateSideTelemetry();
         card.blur();
@@ -315,11 +295,7 @@ export class GameUI {
 
   // ----- Rung màn hình -----
   private loadShakeSetting(): boolean {
-    try {
-      return localStorage.getItem(SHAKE_STORAGE_KEY) !== "off";
-    } catch {
-      return true;
-    }
+    return getString(STORAGE_KEYS.SHAKE) !== "off";
   }
 
   shake(intensity = 6, durationMs = 300): void {
@@ -403,14 +379,10 @@ export class GameUI {
   }
 
   resetProgress(): void {
-    try {
-      localStorage.removeItem(GAME_CONFIG.HIGH_SCORE_KEY);
-      localStorage.removeItem(GAME_CONFIG.LEADERBOARD_KEY);
-      localStorage.removeItem(ACH_STORAGE_KEY);
-      localStorage.removeItem(ACH_STATS_KEY);
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
+    remove(STORAGE_KEYS.HIGH_SCORE);
+    remove(STORAGE_KEYS.LEADERBOARD);
+    remove(STORAGE_KEYS.ACHIEVEMENTS);
+    remove(STORAGE_KEYS.ACH_STATS);
     this.achievements.unlocked = {};
     this.achievements.stats = { kills: 0, bosses: 0, powerups: 0, blocks: 0, games: 0 };
     this.achievements.run = { score: 0, wave: 1, hit: false, difficulty: "normal" };
@@ -511,43 +483,25 @@ export class GameUI {
   }
 
   loadHighScore(): number {
-    try {
-      const saved = localStorage.getItem(GAME_CONFIG.HIGH_SCORE_KEY);
-      return saved ? parseInt(saved, 10) || 0 : 0;
-    } catch {
-      return 0;
-    }
+    const saved = getString(STORAGE_KEYS.HIGH_SCORE);
+    return saved ? parseInt(saved, 10) || 0 : 0;
   }
 
   saveHighScore(score: number): void {
-    try {
-      localStorage.setItem(GAME_CONFIG.HIGH_SCORE_KEY, String(score));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
+    setString(STORAGE_KEYS.HIGH_SCORE, String(score));
   }
 
   loadLeaderboard(): LeaderboardEntry[] {
-    try {
-      const raw = localStorage.getItem(GAME_CONFIG.LEADERBOARD_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .filter((item): item is LeaderboardEntry => Boolean(item && typeof item.score === "number" && item.score > 0))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, GAME_CONFIG.LEADERBOARD_LIMIT);
-    } catch {
-      return [];
-    }
+    const parsed = getJSON<unknown>(STORAGE_KEYS.LEADERBOARD, []);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is LeaderboardEntry => Boolean(item && typeof item.score === "number" && item.score > 0))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, GAME_CONFIG.LEADERBOARD_LIMIT);
   }
 
   saveLeaderboard(entries: LeaderboardEntry[]): void {
-    try {
-      localStorage.setItem(GAME_CONFIG.LEADERBOARD_KEY, JSON.stringify(entries));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
+    setJSON(STORAGE_KEYS.LEADERBOARD, entries);
   }
 
   getTopScore(): number {
@@ -564,11 +518,7 @@ export class GameUI {
   }
 
   loadLastPlayerName(): string {
-    try {
-      return localStorage.getItem(GAME_CONFIG.LAST_PLAYER_NAME_KEY) || "";
-    } catch {
-      return "";
-    }
+    return getString(STORAGE_KEYS.LAST_PLAYER_NAME) || "";
   }
 
   addLeaderboardEntry(
@@ -578,11 +528,7 @@ export class GameUI {
     difficultyLabel: string
   ): LeaderboardEntry[] {
     const cleanName = (name || "").trim().slice(0, 16) || "Phi công";
-    try {
-      localStorage.setItem(GAME_CONFIG.LAST_PLAYER_NAME_KEY, cleanName);
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
+    setString(STORAGE_KEYS.LAST_PLAYER_NAME, cleanName);
 
     const board = this.loadLeaderboard();
     board.push({

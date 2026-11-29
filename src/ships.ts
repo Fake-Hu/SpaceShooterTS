@@ -1,7 +1,5 @@
 import type { ShipId, ShipModel } from "./types";
 
-export const SHIP_STORAGE_KEY = "space_shooter_cntt_ship";
-
 export const SHIP_MODELS: Record<ShipId, ShipModel> = {
   phantom: {
     id: "phantom",

@@ -3,7 +3,7 @@ import { STORAGE_KEYS, getJSON, getString, remove, setJSON, setString } from "./
 import { ACHIEVEMENTS } from "./data/achievements";
 import { SHIP_MODELS } from "./data/ships";
 import { drawShipShape } from "./game/shipShape";
-import type { SoundManager } from "./sound";
+import type { SoundManager } from "./audio/sound";
 import type {
   Achievement,
   AchievementRunState,

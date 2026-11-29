@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
-import type { SoundManager } from "../sound";
+import type { SoundManager } from "../audio/sound";
 import type {
   DifficultyConfig,
   EnemyType,

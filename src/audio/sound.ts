@@ -1,6 +1,6 @@
-import { GAME_CONFIG } from "./config";
-import { STORAGE_KEYS, getString, setString } from "./core/storage";
-import type { MusicTrack, PowerUpType } from "./types";
+import { GAME_CONFIG } from "../config";
+import { STORAGE_KEYS, getString, setString } from "../core/storage";
+import type { MusicTrack, PowerUpType } from "../types";
 
 declare global {
   interface Window {

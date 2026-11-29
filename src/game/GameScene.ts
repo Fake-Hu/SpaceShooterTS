@@ -4,8 +4,7 @@ import type { SoundManager } from "../audio/sound";
 import type {
   EnemyType,
   GameState,
-  InputState,
-  PowerUpType
+  InputState
 } from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
@@ -15,10 +14,10 @@ import {
   createInitialGameContext,
   type EnemyData,
   type GameContext,
-  type InputAction,
-  type PowerUpData
+  type InputAction
 } from "./systems/GameContext";
 import { HudOverlay } from "./systems/HudOverlay";
+import { PowerUpSystem } from "./systems/PowerUpSystem";
 
 export type { InputAction } from "./systems/GameContext";
 
@@ -35,6 +34,7 @@ export class GameScene extends Phaser.Scene {
   private ctx!: GameContext;
   private effects!: EffectsSystem;
   private hud!: HudOverlay;
+  private powerUpSystem!: PowerUpSystem;
 
   private spaceBg!: PhaserBackground;
 
@@ -51,7 +51,6 @@ export class GameScene extends Phaser.Scene {
   private playerBullets!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
   private enemyBullets!: Phaser.Physics.Arcade.Group;
-  private powerUps!: Phaser.Physics.Arcade.Group;
 
   private lastEnemySpawnTime = 0;
 
@@ -83,10 +82,15 @@ export class GameScene extends Phaser.Scene {
     this.playerBullets = this.physics.add.group();
     this.enemies = this.physics.add.group();
     this.enemyBullets = this.physics.add.group();
-    this.powerUps = this.physics.add.group();
 
     this.effects = new EffectsSystem(this, this.ctx);
     this.hud = new HudOverlay(this, this.ctx);
+    this.powerUpSystem = new PowerUpSystem(this, this.ctx, {
+      onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
+      onWeaponTextureUpdate: (level) => {
+        this.playerSprite.setTexture(shipTextureKey(this.ctx.currentShip.id, level));
+      }
+    });
 
     // Player
     this.playerSprite = this.physics.add.sprite(
@@ -133,7 +137,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.physics.add.overlap(
       this.playerSprite,
-      this.powerUps,
+      this.powerUpSystem.group,
       this.onPlayerCollectPowerUp as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
@@ -293,7 +297,7 @@ export class GameScene extends Phaser.Scene {
     this.disableGroupChildren(this.playerBullets);
     this.disableGroupChildren(this.enemies);
     this.disableGroupChildren(this.enemyBullets);
-    this.disableGroupChildren(this.powerUps);
+    this.powerUpSystem.reset();
 
     if (this.ctx.bossSprite) {
       this.ctx.bossSprite.destroy();
@@ -470,14 +474,7 @@ export class GameScene extends Phaser.Scene {
       );
     }
 
-    for (const child of this.powerUps.getChildren()) {
-      const item = child as Phaser.Physics.Arcade.Sprite;
-      if (!item.active) continue;
-      const data = item.getData("powerup") as PowerUpData | undefined;
-      if (!data) continue;
-      data.pulse += 0.1 * dtFactor;
-      item.setScale(1 + Math.sin(data.pulse) * 0.08);
-    }
+    this.powerUpSystem.update(dtFactor);
   }
 
   private spawnEnemy(type: EnemyType): void {
@@ -703,7 +700,7 @@ export class GameScene extends Phaser.Scene {
       this.effects.spawnExplosion(ex, ey, color, 12);
       this.soundMgr.playExplosion(false);
       this.effects.addFloatingText(ex, ey - 8, `+${data.scoreValue}`, "#fde047");
-      this.maybeDropPowerUp(ex, ey);
+      this.powerUpSystem.maybeDrop(ex, ey);
     } else {
       enemy.setTexture(data.type === "zigzag" ? "enemy_zigzag_hit" : "enemy_basic_hit");
       this.effects.spawnExplosion(bx, by, "#fde047", 4);
@@ -754,8 +751,8 @@ export class GameScene extends Phaser.Scene {
       this.soundMgr.playExplosion(true);
       this.effects.addFloatingText(bx, by, `BOSS +${reward}`, "#facc15");
 
-      this.spawnPowerUp(bx - 24, by, "heal");
-      this.spawnPowerUp(bx + 24, by, Math.random() < 0.5 ? "weapon" : "shield");
+      this.powerUpSystem.spawn(bx - 24, by, "heal");
+      this.powerUpSystem.spawn(bx + 24, by, Math.random() < 0.5 ? "weapon" : "shield");
       this.soundMgr.setBossMusic(false);
     } else {
       this.effects.spawnExplosion(btx, bty, "#fde047", 3);
@@ -799,32 +796,7 @@ export class GameScene extends Phaser.Scene {
     _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     itemObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
-    const c = this.ctx;
-    const item = itemObj as Phaser.Physics.Arcade.Sprite;
-    if (!item.active || c.gameState !== "playing") return;
-    const data = item.getData("powerup") as PowerUpData | undefined;
-    if (!data) return;
-
-    const ix = item.x;
-    const iy = item.y;
-    item.disableBody(true, true);
-
-    this.soundMgr.playPowerUp(data.type);
-    this.ui.achievements.notify("powerup");
-
-    if (data.type === "heal") {
-      const before = c.playerHp;
-      c.playerHp = Math.min(c.playerMaxHp, c.playerHp + 1);
-      this.effects.addFloatingText(ix, iy, c.playerHp > before ? "+1 MÁU" : "ĐẦY MÁU", "#4ade80");
-    } else if (data.type === "weapon") {
-      c.weaponLevel = Math.min(3, c.weaponLevel + 1);
-      c.weaponBoostUntil = c.simTime + GAME_CONFIG.POWERUP.WEAPON_DURATION_MS;
-      this.playerSprite.setTexture(shipTextureKey(c.currentShip.id, c.weaponLevel));
-      this.effects.addFloatingText(ix, iy, `ĐẠN ${c.weaponLevel} TIA`, "#facc15");
-    } else if (data.type === "shield") {
-      c.shieldUntil = c.simTime + GAME_CONFIG.POWERUP.SHIELD_DURATION_MS;
-      this.effects.addFloatingText(ix, iy, "KHIÊN BẢO VỆ", "#22d3ee");
-    }
+    this.powerUpSystem.collect(itemObj as Phaser.Physics.Arcade.Sprite);
   }
 
   private handlePlayerHit(): void {
@@ -880,40 +852,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  // ===== Helpers: Spawn, Cleanup =====
-  private maybeDropPowerUp(x: number, y: number): void {
-    if (Math.random() > GAME_CONFIG.POWERUP.DROP_CHANCE) return;
-    const roll = Math.random();
-    let type: PowerUpType = "weapon";
-    if (this.ctx.playerHp < this.ctx.playerMaxHp) {
-      if (roll < 0.34) type = "heal";
-      else if (roll < 0.67) type = "weapon";
-      else type = "shield";
-    } else {
-      if (roll < 0.1) type = "heal";
-      else if (roll < 0.55) type = "weapon";
-      else type = "shield";
-    }
-    this.spawnPowerUp(x, y, type);
-  }
-
-  private spawnPowerUp(x: number, y: number, type: PowerUpType): void {
-    const half = GAME_CONFIG.POWERUP.SIZE / 2;
-    const clampedX = Phaser.Math.Clamp(x, 14 + half, this.scale.width - 14 - half);
-    const key = `powerup_${type}`;
-    const item = this.powerUps.get(clampedX, y, key) as Phaser.Physics.Arcade.Sprite | null;
-    if (!item) return;
-
-    item.setTexture(key);
-    item.setScale(1);
-    item.enableBody(true, clampedX, y, true, true);
-    item.setDepth(4);
-    const body = item.body as Phaser.Physics.Arcade.Body;
-    body.setSize(GAME_CONFIG.POWERUP.SIZE, GAME_CONFIG.POWERUP.SIZE, true);
-    body.setVelocity(0, GAME_CONFIG.POWERUP.SPEED_Y * 60);
-    item.setData("powerup", { type, pulse: 0 } satisfies PowerUpData);
-  }
-
+  // ===== Helpers: Cleanup =====
   private updateHighScoreIfNeeded(): void {
     if (this.ctx.score > this.ctx.highScore) {
       this.ctx.highScore = this.ctx.score;
@@ -943,12 +882,7 @@ export class GameScene extends Phaser.Scene {
         s.disableBody(true, true);
       }
     }
-    for (const child of this.powerUps.getChildren()) {
-      const s = child as Phaser.Physics.Arcade.Sprite;
-      if (s.active && s.y > H + 30) {
-        s.disableBody(true, true);
-      }
-    }
+    this.powerUpSystem.cleanupOffscreen(H);
   }
 
   getRunSummary(): { score: number; wave: number; difficultyLabel: string; maxHp: number } {

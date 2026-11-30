@@ -27,6 +27,10 @@ export class PlayerSystem {
 
   private readonly activeActions = new Set<InputAction>();
   private isPointerDown = false;
+  // Kéo tương đối: chỉ di chuyển theo độ lệch của ngón tay/chuột, không "dịch chuyển tức thời" khi chạm.
+  private dragPointerId: number | null = null;
+  private lastPointerX = 0;
+  private lastPointerY = 0;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -62,14 +66,25 @@ export class PlayerSystem {
     scene.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.ctx.gameState !== "playing") return;
       this.ctx.soundMgr.ensureContext();
+      // Chỉ theo dõi một con trỏ; chạm thêm ngón thứ hai không làm tàu nhảy.
+      if (this.dragPointerId !== null) return;
+      this.dragPointerId = pointer.id;
       this.isPointerDown = true;
-      this.moveTo(pointer.x, pointer.y);
+      this.lastPointerX = pointer.x;
+      this.lastPointerY = pointer.y;
     });
     scene.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
-      if (this.ctx.gameState !== "playing" || !this.isPointerDown) return;
-      this.moveTo(pointer.x, pointer.y);
+      if (this.ctx.gameState !== "playing") return;
+      if (this.dragPointerId === null || pointer.id !== this.dragPointerId) return;
+      const dx = pointer.x - this.lastPointerX;
+      const dy = pointer.y - this.lastPointerY;
+      this.lastPointerX = pointer.x;
+      this.lastPointerY = pointer.y;
+      if (dx !== 0 || dy !== 0) this.moveTo(this.sprite.x + dx, this.sprite.y + dy);
     });
-    scene.input.on("pointerup", () => {
+    scene.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+      if (pointer.id !== this.dragPointerId) return;
+      this.dragPointerId = null;
       this.isPointerDown = false;
     });
   }
@@ -82,6 +97,7 @@ export class PlayerSystem {
   clearInputs(): void {
     this.activeActions.clear();
     this.isPointerDown = false;
+    this.dragPointerId = null;
   }
 
   reset(): void {

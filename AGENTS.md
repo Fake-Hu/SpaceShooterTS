@@ -4,44 +4,80 @@
 
 - **Engine**: Phaser `^4.2.1` (`node_modules/phaser`)
 - **Language / Bundler**: TypeScript `^5.7.3` (`strict: true`, `noUnusedLocals`, `noUnusedParameters`) + Vite `^6.2.0`
+- **Tooling**: ESLint, Prettier, Knip (unused files/exports), Vitest (pure logic only).
 - **Phaser 4 Skills**: Registered via `.agents/skills.json` -> `node_modules/phaser/skills`.
   - Consult relevant Phaser 4 skills (`game-setup-and-config`, `scenes`, `sprites-and-images`, `physics-arcade`, `particles`, `tweens`, `scale-and-responsive`, `v4-new-features`, `v3-to-v4-migration`) before writing or refactoring Phaser code.
   - Do **not** use removed Phaser v3 APIs (`preFX`/`postFX`, `Pipeline`, `BitmapMask`, `Point`). Use Phaser 4 equivalents (`Filters`, `RenderNode`, `Vector2`, etc.).
 
 ## Architecture Map
 
-### 1. Bootstrap & DOM Bridge (`src/main.ts`)
-- Instantiates `SoundManager` (`src/sound.ts`) and `GameUI` (`src/ui.ts`).
-- Creates `BootScene` and `GameScene`, injects `{ sound, ui }` via `gameScene.setDependencies(...)`, and mounts `Phaser.Game` inside `#gameMount` (`720x1280`, `Phaser.Scale.FIT`, `Phaser.Scale.CENTER_BOTH`, Arcade Physics).
-- Binds DOM buttons, fullscreen handling, PWA service worker registration, and keyboard listeners (with Vietnamese IME/Unikey fallback) that forward actions to `gameScene.setInputAction(...)`.
+### 1. Bootstrap (`src/main.ts`)
+- Only wires modules together: creates `SoundManager` and `GameUI`, creates `BootScene` and `GameScene`, injects `{ sound, ui }` via `gameScene.setDependencies(...)`, then mounts `Phaser.Game` in `#gameMount` (`720x1280`, `Phaser.Scale.FIT`, `Phaser.Scale.CENTER_BOTH`, Arcade Physics).
+- Keyboard handling lives in `src/input/keyboard.ts` (with Vietnamese IME/Unikey fallback) and forwards actions to `gameScene.setInputAction(...)`. Fullscreen lives in `src/input/fullscreen.ts`.
+- Keep `main.ts` small; do not put gameplay or DOM-screen logic here.
 
-### 2. Phaser Scenes & Rendering (`src/game/`)
-- `src/game/BootScene.ts`: Runs `generateGameTextures(this)` then transitions to `GameScene`.
-- `src/game/textures.ts`: Procedurally generates all textures at boot via `scene.textures.createCanvas(...)` (ships per level via `drawShipShape`, bullets, enemies, boss, power-ups, particles). No external sprite sheets are used.
-- `src/game/GameScene.ts`: Core gameplay loop (`update`), game state machine (`start` | `playing` | `paused` | `gameover`), wave/boss progression, Arcade Physics groups (`playerBullets`, `enemies`, `enemyBullets`, `powerUps`), pooled `explosionEmitter`, pooled `floatingTextPool`, persistent Canvas HUD overlays, and dirty-checked DOM HUD syncing.
-- `src/game/PhaserBackground.ts`: Animated space/starfield background managed by `GameScene`.
+### 2. Shared Domain & Data
+- `src/config.ts`: central `GAME_CONFIG` (canvas, player/bullet/enemy/boss/power-up tuning, HUD layout), `DIFFICULTIES`, `MUSIC.TRACKS`. Put new tuning numbers here, not inline.
+- `src/types.ts`: shared types (`DifficultyId`, `ShipId`, `GameState`, `ScreenState`, `InputState`, `Achievement`, `LeaderboardEntry`, ...).
+- `src/data/ships.ts`: `SHIP_MODELS` (`phantom`, `falcon`, `titan`) — data only.
+- `src/data/achievements.ts`: `ACHIEVEMENTS` — data only.
+- `src/core/storage.ts`: the **only** place allowed to touch `localStorage`. All keys live in `STORAGE_KEYS`. **Never rename an existing key** (it would wipe players' saved scores and achievements).
 
-### 3. Shared Domain, Config, UI & Audio (`src/`)
-- `src/config.ts`: Central `GAME_CONFIG` constants (canvas dimensions, player/bullet/enemy/boss/power-up tuning, `DIFFICULTIES`, storage keys, `MUSIC.TRACKS`).
-- `src/types.ts`: Shared types (`DifficultyId`, `ShipId`, `GameState`, `ScreenState`, `InputState`, `Achievement`, `LeaderboardEntry`, etc.).
-- `src/ships.ts`: `SHIP_MODELS` (`phantom`, `falcon`, `titan`) and `drawShipShape` Canvas2D helper shared by `textures.ts` and `ui.ts`.
-- `src/ui.ts`: `GameUI` and `AchievementManager` — owns DOM screens, HUD elements, leaderboard, achievements, and `localStorage` persistence.
-- `src/sound.ts`: `SoundManager` — music tracks (`normal`/`underscore` crossfade) and sound effects.
+### 3. Phaser Layer (`src/game/`)
+- `BootScene.ts`: runs `generateGameTextures(this)` then starts `GameScene`.
+- `textures.ts`: generates every texture procedurally at boot (`scene.textures.createCanvas`); `shipShape.ts` holds `drawShipShape`, shared with the ship preview in `ui/`. No external sprite sheets.
+- `PhaserBackground.ts`: animated multi-layer starfield.
+- `formulas.ts`: pure functions (wave from score, player/boss HP, enemy stats). Add unit tests in `formulas.test.ts` when you change or add formulas.
+- `GameScene.ts`: **orchestrator only** (~300 lines): scene lifecycle (`create`, `update`), game state machine (`start` | `playing` | `paused` | `gameover`), and the public API used by `main.ts` and the UI (`startNewGame`, `pauseGame`, `resumeGame`, `returnToMainMenu`, `setInputAction`, `clearInputs`, `toggleAutoFire`, `getGameState`, `getRunSummary`). It creates the systems and calls their `update`/`reset`.
+- `systems/GameContext.ts`: shared mutable run state (`gameState`, `simTime`, `score`, `wave`, HP, buffs, current difficulty/ship, `autoFire`, ...) passed to every system.
+- `systems/` — one responsibility per file:
+  - `PlayerSystem.ts`: player sprite, movement, shooting, shield, invincibility blink, pointer drag.
+  - `EnemySystem.ts`: wave-based spawning of basic and zigzag enemies.
+  - `BossSystem.ts`: boss spawn, movement, bullet patterns, enrage phase.
+  - `PowerUpSystem.ts`: drops, pickup, weapon/shield effects.
+  - `CollisionSystem.ts`: registers all Arcade overlaps and their callbacks; tracks and destroys boss colliders when the boss dies or the run resets.
+  - `EffectsSystem.ts`: pooled explosion emitter, pooled floating text, camera shake.
+  - `HudOverlay.ts`: canvas HUD (boss HP, warnings, buff badges) and dirty-checked DOM HUD sync.
 
-### 4. Legacy / Unused Modules
-- `src/player.ts`, `src/enemy.ts`, and `src/background.ts` are pre-Phaser Canvas2D files not imported by `src/main.ts` or `src/game/*`. Do not edit them expecting live gameplay changes.
+### 4. DOM UI (`src/ui/`)
+- `GameUI.ts` is the facade used by the scene (`getTopScore`, `getSelectedDifficulty`, `getSelectedShip`, `updateHUD`, `updateSideTelemetry`, `showScreen`, `showNowPlaying`, `hideNowPlaying`, `qualifiesForLeaderboard`, `achievements`).
+- Split by concern: `screens.ts`, `controls.ts`, `leaderboard.ts`, `shipSelector.ts`, `achievementsPanel.ts`, `AchievementManager.ts`, `dom.ts` (element lookup helpers).
+- UI never contains simulation logic; persistence goes through `core/storage.ts`.
+
+### 5. Audio (`src/audio/sound.ts`)
+- `SoundManager`: music tracks with `normal`/`underscore` crossfade, plus sound effects.
+
+## Input Behavior
+
+- **Touch / mouse drag is relative.** Pressing the screen must not move the ship. The ship moves only by the pointer's delta while dragging (`PlayerSystem`: `dragPointerId`, `lastPointerX/Y`). Only one pointer is tracked at a time.
+- Holding the pointer also counts as "shoot" (`isPointerDown`); auto-fire can be toggled in settings.
+- Keyboard: WASD / arrows to move, Space to shoot.
 
 ## Coding & Performance Conventions
 
-- **Zero per-frame allocation in `GameScene.update`**: Reuse pooled Arcade `Group` sprites, `explosionEmitter`, `floatingTextPool`, and persistent `Graphics`/`Text` instances instead of creating/destroying objects or tweens every hit/frame.
-- **Dirty-checked DOM updates**: Only update `GameUI` DOM elements when rendered values change (see `lastDomScore`, `lastDomWave`, `lastSideWeapon`, etc. in `GameScene.ts`).
-- **Scene vs. DOM separation**: Keep physics, collisions, spawning, and simulation in `GameScene`; keep menus, modals, and `localStorage` in `GameUI`.
-- **TypeScript strictness**: Avoid unused locals/parameters and verify all changes cleanly against `tsconfig.json`.
+- **Zero per-frame allocation in `update` paths**: reuse pooled Arcade `Group` sprites (`Group.get()` + `enableBody(...)` / `disableBody(true, true)`), the pooled explosion emitter and floating-text pool, and persistent `Graphics`/`Text`. Do not create/destroy objects or tweens per hit or per frame.
+- **Time**: every cooldown, buff, warning and blink uses `ctx.simTime` (advances only while `playing`), never Phaser's raw `time`, so pausing does not drift timers.
+- **Speed convention**: Arcade velocity = `speed * 60`; manual movement is scaled by `dtFactor = min(50, delta) / 16.67`.
+- **Dirty-checked DOM updates**: only write DOM when a displayed value changes (see `HudOverlay.syncDomHUD`).
+- **Colliders**: register overlaps once; if you must create them per spawn, keep the reference and `destroy()` it on cleanup (see boss colliders in `CollisionSystem`).
+- **Separation of concerns**: simulation in `game/systems`, screens/modals in `ui/`, persistence in `core/storage.ts`, constants in `config.ts`, pure math in `game/formulas.ts`. Avoid circular imports between systems; share state through `GameContext` or callbacks.
+- **File size**: keep files focused (aim for under ~400 lines). If `GameScene.ts` starts growing, move logic into a system.
+- **TypeScript strictness**: no unused locals/parameters; no `any` without a reason.
+
+## Adding a Feature (checklist)
+
+1. Put tunable numbers in `config.ts` and types in `types.ts`.
+2. Put static content (ships, achievements, ...) in `src/data/`.
+3. Implement behavior in the matching system (or a new system under `game/systems/`), and wire it in `GameScene.ts`. Give every new system a `reset()` and call it from the run-reset paths.
+4. Extend `GameContext` only for state that must be shared.
+5. Add a unit test for any new pure formula.
+6. Update `README.md` (structure) and this file if the architecture changes.
 
 ## Verification
 
 After making code changes, run:
 ```bash
-npm run typecheck
+npm run check   # typecheck + lint + knip + test
 npm run build
 ```
+Then play a run manually: start with each difficulty, reach a boss wave, pause/resume, return to the menu, and confirm there are no new console errors.

@@ -1,12 +1,9 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
-import { SHIP_MODELS } from "../data/ships";
 import { drawShipShape } from "./shipShape";
-import type { ShipId } from "../types";
 
-export function shipTextureKey(shipId: ShipId, weaponLevel: number): string {
-  return `ship_${shipId}_lv${weaponLevel}`;
-}
+export const PLAYER_TEXTURE_KEY = "ship_player";
+export const BULLET_TEXTURE_KEY = "bullet_player";
 
 function createCanvasTexture(
   scene: Phaser.Scene,
@@ -25,43 +22,26 @@ function createCanvasTexture(
 }
 
 export function generateGameTextures(scene: Phaser.Scene): void {
-  // 1. Phi thuyền theo từng mẫu và cấp vũ khí (1, 2, 3)
+  // 1. Phi thuyền người chơi (một mẫu duy nhất; hệ thống chọn tàu sẽ thêm lại sau cùng)
   const w = GAME_CONFIG.PLAYER.WIDTH;
   const h = GAME_CONFIG.PLAYER.HEIGHT;
-  for (const ship of Object.values(SHIP_MODELS)) {
-    for (const lv of [1, 2, 3]) {
-      const wingColor = lv === 3 ? "#db2777" : lv === 2 ? "#ca8a04" : ship.wing;
-      const bodyColor = lv === 3 ? "#f472b6" : lv === 2 ? "#facc15" : ship.body;
-      createCanvasTexture(scene, shipTextureKey(ship.id, lv), w, h + 22, (ctx) => {
-        drawShipShape(ctx, ship, 0, 0, w, h, {
-          wing: wingColor,
-          body: bodyColor,
-          flameLen: 16
-        });
-      });
-    }
-  }
+  createCanvasTexture(scene, PLAYER_TEXTURE_KEY, w, h + 22, (ctx) => {
+    drawShipShape(ctx, 0, 0, w, h, 16);
+  });
 
-  // 2. Đạn người chơi (3 màu theo cấp vũ khí)
-  const bulletColors: Array<{ key: string; color: string }> = [
-    { key: "bullet_lv1", color: "#38bdf8" },
-    { key: "bullet_lv2", color: "#facc15" },
-    { key: "bullet_lv3", color: "#f472b6" }
-  ];
+  // 2. Đạn người chơi
   const bw = GAME_CONFIG.BULLET.WIDTH;
   const bh = GAME_CONFIG.BULLET.HEIGHT;
-  for (const b of bulletColors) {
-    createCanvasTexture(scene, b.key, bw + 6, bh + 6, (ctx) => {
-      ctx.save();
-      ctx.fillStyle = b.color;
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 5;
-      ctx.fillRect(3, 3, bw, bh);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(4, 5, bw - 2, bh - 4);
-      ctx.restore();
-    });
-  }
+  createCanvasTexture(scene, BULLET_TEXTURE_KEY, bw + 6, bh + 6, (ctx) => {
+    ctx.save();
+    ctx.fillStyle = "#38bdf8";
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 5;
+    ctx.fillRect(3, 3, bw, bh);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(4, 5, bw - 2, bh - 4);
+    ctx.restore();
+  });
 
   // 3. Địch Basic (bình thường & bị thương)
   const drawBasicEnemy = (key: string, bodyColor: string) => {
@@ -178,37 +158,7 @@ export function generateGameTextures(scene: Phaser.Scene): void {
   drawBoss("boss_enraged", "#991b1b", "#ef4444", "#fde047");
   drawBoss("boss_flash", "#fde047", "#ffffff", "#fde047");
 
-  // 7. Power-up (heal, weapon, shield)
-  const pSize = GAME_CONFIG.POWERUP.SIZE + 10;
-  const drawPowerUp = (key: string, color: string, label: string) => {
-    createCanvasTexture(scene, key, pSize, pSize, (ctx) => {
-      const c = pSize / 2;
-      const r = GAME_CONFIG.POWERUP.SIZE / 2;
-      ctx.save();
-      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 6;
-      ctx.beginPath();
-      ctx.arc(c, c, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = color;
-      ctx.font = "bold 20px Orbitron, 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, c, c + 1);
-      ctx.restore();
-    });
-  };
-  drawPowerUp("powerup_heal", "#22c55e", "+");
-  drawPowerUp("powerup_weapon", "#facc15", "W");
-  drawPowerUp("powerup_shield", "#22d3ee", "S");
-
-  // 8. Hạt nổ & ngôi sao nền
+  // 7. Hạt nổ & ngôi sao nền
   createCanvasTexture(scene, "particle_dot", 8, 8, (ctx) => {
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();

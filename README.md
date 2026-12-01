@@ -29,7 +29,6 @@ src/
   core/
     storage.ts             # Gom toàn bộ localStorage & storage keys
   data/
-    ships.ts               # Dữ liệu các mẫu phi thuyền (SHIP_MODELS)
     achievements.ts        # Danh sách thành tựu (ACHIEVEMENTS)
   input/
     keyboard.ts            # Điều khiển bàn phím (hỗ trợ Unikey/EVKey)
@@ -37,11 +36,9 @@ src/
   audio/
     sound.ts               # Quản lý nhạc nền crossfade và hiệu ứng âm thanh
   ui/
-    GameUI.ts              # Điều phối DOM UI & telemetry
+    GameUI.ts              # Điều phối DOM UI (thanh giáp, thông báo nhạc, thành tựu)
     screens.ts             # Chuyển đổi các màn hình & intro splash
-    controls.ts            # Gắn sự kiện nút menu, cài đặt, lưu điểm
-    leaderboard.ts         # Bảng xếp hạng & điểm cao
-    shipSelector.ts        # Giao diện chọn phi thuyền
+    controls.ts            # Gắn sự kiện nút menu, cài đặt
     achievementsPanel.ts   # Danh sách & thông báo thành tựu
     AchievementManager.ts  # Logic theo dõi & mở khóa thành tựu
     dom.ts                 # Tiện ích truy xuất phần tử DOM
@@ -51,13 +48,12 @@ src/
     PhaserBackground.ts    # Nền không gian nhiều lớp
     textures.ts            # Sinh texture bằng Canvas2D
     shipShape.ts           # Hàm vẽ hình dáng tàu dùng chung
-    formulas.ts            # Công thức thuần (wave, HP, điểm)
+    formulas.ts            # Công thức thuần (HP Boss, chỉ số quái)
     systems/
       GameContext.ts       # Trạng thái dùng chung giữa các system
       EffectsSystem.ts     # Emitter nổ, chữ bay pooled, rung camera
-      HudOverlay.ts        # HUD canvas (boss HP, cảnh báo, buff) & DOM dirty-check
-      PowerUpSystem.ts     # Rơi, nhặt và hiệu lực vật phẩm
-      PlayerSystem.ts      # Di chuyển, bắn, khiên, nhấp nháy bất tử
+      HudOverlay.ts        # HUD canvas (boss HP, cảnh báo) & DOM dirty-check thanh giáp
+      PlayerSystem.ts      # Di chuyển, bắn, nhấp nháy bất tử
       EnemySystem.ts       # Spawn đợt địch thường & zigzag
       BossSystem.ts        # Spawn, di chuyển, pattern đạn của Boss
       CollisionSystem.ts   # Quản lý Arcade overlap & gỡ collider boss
@@ -67,4 +63,5 @@ src/
 
 - **Zero per-frame allocation**: Đạn, địch, vật phẩm, hạt nổ và chữ bay dùng object pool (`Group.get()` / `enableBody()` / `disableBody(true, true)`).
 - **Thời gian mô phỏng (`simTime`)**: Mọi cooldown, buff, cảnh báo và nhấp nháy chạy theo `simTime` (chỉ tăng khi `gameState === "playing"`), đảm bảo tạm dừng (`paused`) không làm trôi bộ đếm.
-- **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi điểm, đợt, máu hoặc trạng thái buff thay đổi.
+- **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi máu thay đổi.
+- **Đang chuyển sang roguelite**: lõi cũ (điểm/wave, chọn tàu, bảng xếp hạng, power-up) đã bị gỡ ở GĐ0. Đặc tả và lộ trình nằm trong `ROGUELITE_PLAN.md`.

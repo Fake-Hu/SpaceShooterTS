@@ -29,18 +29,6 @@
           <span class="panel-dot"></span>
           <span>HỆ THỐNG LÁI</span>
         </div>
-        <div class="telemetry-grid">
-          <div class="telemetry-cell">
-            <span class="t-label">CHIẾN CƠ</span>
-            <strong id="sideShipName" class="t-val">PHANTOM</strong>
-          </div>
-          <div class="telemetry-cell">
-            <span class="t-label">ĐỘ KHÓ</span>
-            <strong id="sideDiffLabel" class="t-val">THƯỜNG</strong>
-          </div>
-        </div>
-
-        <div class="panel-divider"></div>
         <div class="panel-subtitle">PHÍM TẮT CHIẾN ĐẤU</div>
         <ul class="keybind-list">
           <li><kbd>WASD</kbd> / <kbd>↑↓←→</kbd><span>Điều hướng</span></li>
@@ -65,18 +53,6 @@
 
         <!-- Thanh thông tin phía trên bên trong màn hình game -->
         <header class="hud">
-          <div class="hud-item">
-            <span class="label">ĐIỂM</span>
-            <span id="scoreDisplay" class="value">0</span>
-          </div>
-          <div class="hud-item">
-            <span class="label">KỶ LỤC</span>
-            <span id="highScoreDisplay" class="value">0</span>
-          </div>
-          <div class="hud-item">
-            <span class="label">ĐỢT</span>
-            <span id="waveDisplay" class="value">1</span>
-          </div>
           <div class="hud-actions">
             <button id="fullscreenBtn" class="btn-hud btn-icon" type="button" title="Toàn màn hình">⛶</button>
             <button id="pauseMenuBtn" class="btn-hud" type="button" title="Phím P hoặc Esc để mở Menu">
@@ -88,7 +64,7 @@
             <div class="hp-bar-bg">
               <div id="hpBarFill" class="hp-bar-fill"></div>
             </div>
-            <span id="hpText" class="hp-text">3/3</span>
+            <span id="hpText" class="hp-text">100/100</span>
           </div>
         </header>
 
@@ -108,7 +84,7 @@
           <div class="reset-prompt-card sci-panel">
             <div class="intro-badge">💾 DỮ LIỆU ĐÃ LƯU</div>
             <h2>TIẾN ĐỘ LẦN CHƠI TRƯỚC</h2>
-            <p class="subtitle">Bạn có muốn reset kỷ lục và thành tựu từ các phiên chơi trước không?</p>
+            <p class="subtitle">Bạn có muốn reset thành tựu từ các phiên chơi trước không?</p>
             <p id="resetPromptSummary" class="reset-summary"></p>
             <div class="menu-stack">
               <button id="keepProgressBtn" class="btn-primary" type="button">GIỮ NGUYÊN</button>
@@ -121,39 +97,15 @@
         <div id="startScreen" class="overlay">
           <div class="title-badge">SECTOR-09 // ARCADE EDITION</div>
           <h1 class="game-title">CHIẾN CƠ VŨ TRỤ</h1>
-          <p class="subtitle">Boss &bull; Power-up &bull; Dynamic Music &bull; Top 5</p>
-
-          <div class="difficulty-box sci-box">
-            <span class="section-label">CHỌN ĐỘ KHÓ</span>
-            <div id="difficultyGroup" class="difficulty-selector">
-              <button class="btn-diff" type="button" data-difficulty="easy">Dễ</button>
-              <button class="btn-diff active" type="button" data-difficulty="normal">Thường</button>
-              <button class="btn-diff" type="button" data-difficulty="hard">Khó</button>
-            </div>
-          </div>
-
-          <div class="difficulty-box sci-box">
-            <span class="section-label">CHỌN PHI THUYỀN</span>
-            <div id="shipGroup" class="ship-selector"></div>
-          </div>
+          <p class="subtitle">Roguelite &bull; Boss &bull; Dynamic Music</p>
 
           <div class="menu-actions">
             <button id="achOpenBtn" class="btn-secondary btn-compact" type="button">🏆 Thành tựu</button>
-            <button id="leaderboardOpenBtn" class="btn-secondary btn-compact" type="button">🏅 Xếp hạng</button>
             <button id="guideOpenBtn" class="btn-secondary btn-compact" type="button">❔ Hướng dẫn</button>
-            <button id="resetProgressBtn" class="btn-secondary btn-compact btn-danger-outline" type="button">🗑️ Reset kỷ lục</button>
+            <button id="resetProgressBtn" class="btn-secondary btn-compact btn-danger-outline" type="button">🗑️ Reset thành tựu</button>
           </div>
 
           <button id="startBtn" class="btn-primary btn-start-main" type="button">KHỞI HÀNH NGAY</button>
-        </div>
-
-        <!-- Màn hình Bảng xếp hạng -->
-        <div id="leaderboardScreen" class="overlay">
-          <h2 class="ach-title">🏅 BẢNG XẾP HẠNG TOP 5</h2>
-          <div class="leaderboard-box sci-box">
-            <ol id="startLeaderboardList" class="leaderboard-list"></ol>
-          </div>
-          <button id="leaderboardCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
         </div>
 
         <!-- Màn hình Hướng dẫn -->
@@ -162,7 +114,6 @@
           <div class="controls-guide sci-box">
             <p><strong>Di chuyển:</strong> Kéo tay trên màn hình / Chuột / W A S D / Mũi tên</p>
             <p><strong>Bắn &amp; Tiếng:</strong> Tự bắn (<code>F</code>), Âm thanh (<code>M</code>), Tạm dừng (<code>P</code>)</p>
-            <p><strong>Vật phẩm:</strong> <code>+</code> Hồi máu &bull; <code>W</code> Đạn đa tia &bull; <code>S</code> Khiên</p>
           </div>
           <button id="guideCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
         </div>
@@ -217,23 +168,6 @@
         <!-- Màn hình Kết thúc (Game Over) -->
         <div id="gameOverScreen" class="overlay">
           <h2 class="gameover-title">TRÒ CHƠI KẾT THÚC</h2>
-          <div class="summary-stats sci-box">
-            <p class="final-score">Điểm: <strong id="finalScoreText">0</strong></p>
-            <p class="final-wave">Đợt: <strong id="finalWaveText">1</strong> &bull; <strong id="finalDifficultyText">Thường</strong></p>
-          </div>
-
-          <div id="nameEntryBox" class="name-entry-box sci-box">
-            <p class="name-entry-hint">Bạn lọt Top 5! Nhập tên để lưu kỷ lục:</p>
-            <div class="name-entry-row">
-              <input id="playerNameInput" type="text" maxlength="16" placeholder="Nhập tên của bạn..." />
-              <button id="saveScoreBtn" class="btn-secondary btn-compact" type="button">LƯU ĐIỂM</button>
-            </div>
-          </div>
-
-          <div class="leaderboard-box sci-box">
-            <h3>BẢNG XẾP HẠNG TOP 5</h3>
-            <ol id="gameOverLeaderboardList" class="leaderboard-list"></ol>
-          </div>
 
           <div class="gameover-actions">
             <button id="restartBtn" class="btn-primary" type="button">CHƠI LẠI</button>
@@ -248,29 +182,11 @@
           <span class="panel-dot pulse"></span>
           <span>TRẠNG THÁI CHIẾN ĐẤU</span>
         </div>
-        <div class="telemetry-grid">
-          <div class="telemetry-cell">
-            <span class="t-label">VŨ KHÍ</span>
-            <strong id="sideWeaponStatus" class="t-val accent-amber">LV 1</strong>
-          </div>
-          <div class="telemetry-cell">
-            <span class="t-label">KHIÊN</span>
-            <strong id="sideShieldStatus" class="t-val accent-cyan">SẴN SÀNG</strong>
-          </div>
-        </div>
 
         <div class="telemetry-cell full">
           <span class="t-label">NHẠC NỀN</span>
           <strong id="sideTrackName" class="t-val">CHỜ KHỞI HÀNH</strong>
         </div>
-
-        <div class="panel-divider"></div>
-        <div class="panel-subtitle">VẬT PHẨM HỖ TRỢ</div>
-        <ul class="powerup-legend">
-          <li><span class="orb heal">+</span><span>Hồi +1 giáp phi thuyền</span></li>
-          <li><span class="orb weapon">W</span><span>Nâng cấp đạn đa tia (10s)</span></li>
-          <li><span class="orb shield">S</span><span>Khiên năng lượng (8s)</span></li>
-        </ul>
       </aside>
     </div>
   </div>

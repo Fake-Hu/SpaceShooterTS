@@ -1,3 +1,5 @@
+// Các key HIGH_SCORE, LEADERBOARD, LAST_PLAYER_NAME, SHIP đã ngừng dùng từ GĐ0 (roguelite) nhưng
+// GIỮ NGUYÊN tên và dữ liệu cũ trong localStorage. Không đổi tên, không xóa; có thể dùng lại sau.
 export const STORAGE_KEYS = {
   HIGH_SCORE: "space_shooter_cntt_highscore",
   LEADERBOARD: "space_shooter_cntt_leaderboard_v2",

@@ -15,7 +15,6 @@ import {
 } from "./systems/GameContext";
 import { HudOverlay } from "./systems/HudOverlay";
 import { PlayerSystem } from "./systems/PlayerSystem";
-import { PowerUpSystem } from "./systems/PowerUpSystem";
 
 export type { InputAction } from "./systems/GameContext";
 
@@ -34,7 +33,6 @@ export class GameScene extends Phaser.Scene {
   private spaceBg!: PhaserBackground;
   private effects!: EffectsSystem;
   private hud!: HudOverlay;
-  private powerUpSystem!: PowerUpSystem;
   private playerSystem!: PlayerSystem;
   private enemySystem!: EnemySystem;
   private bossSystem!: BossSystem;
@@ -67,10 +65,6 @@ export class GameScene extends Phaser.Scene {
     this.hud = new HudOverlay(this, this.ctx);
     this.playerSystem = new PlayerSystem(this, this.ctx);
     this.enemySystem = new EnemySystem(this, this.ctx);
-    this.powerUpSystem = new PowerUpSystem(this, this.ctx, {
-      onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
-      onWeaponTextureUpdate: (level) => this.playerSystem.setWeaponTexture(level)
-    });
     this.bossSystem = new BossSystem(this, this.ctx, this.enemyBullets, {
       onInvalidateBossHp: () => this.hud.invalidateBossHp(),
       onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
@@ -83,23 +77,17 @@ export class GameScene extends Phaser.Scene {
         playerSprite: this.playerSystem.sprite,
         playerBullets: this.playerSystem.bullets,
         enemies: this.enemySystem.group,
-        enemyBullets: this.enemyBullets,
-        powerUps: this.powerUpSystem.group
+        enemyBullets: this.enemyBullets
       },
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
         onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
         onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
-        onAddScore: (points) => this.addScore(points),
-        onMaybeDropPowerUp: (x, y) => this.powerUpSystem.maybeDrop(x, y),
-        onSpawnPowerUp: (x, y, type) => this.powerUpSystem.spawn(x, y, type),
-        onCollectPowerUp: (item) => this.powerUpSystem.collect(item),
         onPlayerHit: () => this.handlePlayerHit(),
         onBossKilled: () => this.bossSystem.reset()
       }
     );
 
-    this.ctx.highScore = this.ui.getTopScore();
     this.hud.syncDomHUD(true);
   }
 
@@ -130,33 +118,25 @@ export class GameScene extends Phaser.Scene {
     this.clearInputs();
     this.soundMgr.ensureContext();
 
-    c.currentDifficulty = this.ui.getSelectedDifficulty();
-    c.currentShip = this.ui.getSelectedShip();
-
     this.clearEntities();
     this.spaceBg.reset();
     this.playerSystem.initRun();
 
     c.bossCount = 0;
-    c.nextBossWave = GAME_CONFIG.BOSS.EVERY_WAVES;
+    c.nextBossAt = GAME_CONFIG.BOSS.TEMP_FIRST_AT_MS;
     c.bossWarningUntil = 0;
-    c.score = 0;
-    c.wave = 1;
-    c.highScore = this.ui.getTopScore();
     c.simTime = 0;
 
     this.physics.world.resume();
     this.tweens.resumeAll();
     this.setGameState("playing");
 
-    this.ui.achievements.notify("run_start", { difficulty: c.currentDifficulty.id });
+    this.ui.achievements.notify("run_start");
     this.hud.syncDomHUD(true);
     this.ui.showScreen("playing");
 
     const track = this.soundMgr.startMusic(false);
-    this.ui.updateSideTelemetry("LV 1", "CHỜ", track?.title);
-    this.hud.setSideTelemetryCache("LV 1", "CHỜ");
-    if (track?.title) {
+    if (track.title) {
       this.ui.showNowPlaying(track.title, GAME_CONFIG.MUSIC.NOW_PLAYING_DURATION_MS || 3000);
     }
   }
@@ -189,14 +169,10 @@ export class GameScene extends Phaser.Scene {
     this.tweens.resumeAll();
     this.soundMgr.stopMusic();
     this.ui.hideNowPlaying();
-    this.ui.updateSideTelemetry("LV 1", "SẴN SÀNG", "CHỜ KHỞI HÀNH");
 
     this.clearEntities();
     this.playerSystem.hide();
 
-    c.highScore = this.ui.getTopScore();
-    c.score = 0;
-    c.wave = 1;
     c.playerHp = c.playerMaxHp;
     this.hud.syncDomHUD(true);
     this.ui.showScreen("start");
@@ -214,7 +190,6 @@ export class GameScene extends Phaser.Scene {
       const s = child as Phaser.Physics.Arcade.Sprite;
       if (s.active) s.disableBody(true, true);
     }
-    this.powerUpSystem.reset();
     this.collisionSystem.detachBoss();
     this.bossSystem.reset();
     this.hud.reset();
@@ -235,17 +210,11 @@ export class GameScene extends Phaser.Scene {
     this.ctx.simTime += clampedDelta;
     this.playerSystem.update(dtFactor);
     this.enemySystem.update(dtFactor, () => this.bossSystem.spawn());
-    this.powerUpSystem.update(dtFactor);
     this.bossSystem.update(dtFactor, this.playerSystem.sprite.x, this.playerSystem.sprite.y);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
     this.hud.updateCanvasOverlays();
     this.hud.syncDomHUD(false);
-  }
-
-  private addScore(points: number): void {
-    this.ctx.score += points;
-    this.updateHighScoreIfNeeded();
   }
 
   private handlePlayerHit(): void {
@@ -258,30 +227,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private triggerGameOver(): void {
-    const c = this.ctx;
     this.setGameState("gameover");
     this.clearInputs();
     this.playerSystem.hide();
     this.soundMgr.stopMusic();
     this.ui.hideNowPlaying();
-    this.ui.updateSideTelemetry("NGỪNG HOẠT ĐỘNG", "HỎNG", "CHỜ KHỞI HÀNH");
 
-    this.updateHighScoreIfNeeded();
     this.ui.achievements.flushSave();
     this.hud.syncDomHUD(true);
-    this.ui.showScreen("gameover", {
-      score: c.score,
-      wave: c.wave,
-      difficultyLabel: c.currentDifficulty.label,
-      canSaveLeaderboard: this.ui.qualifiesForLeaderboard(c.score)
-    });
-  }
-
-  private updateHighScoreIfNeeded(): void {
-    if (this.ctx.score > this.ctx.highScore) {
-      this.ctx.highScore = this.ctx.score;
-      this.ui.saveHighScore(this.ctx.highScore);
-    }
+    this.ui.showScreen("gameover");
   }
 
   private cleanupOffscreen(): void {
@@ -296,15 +250,5 @@ export class GameScene extends Phaser.Scene {
         s.disableBody(true, true);
       }
     }
-    this.powerUpSystem.cleanupOffscreen(H);
-  }
-
-  getRunSummary(): { score: number; wave: number; difficultyLabel: string; maxHp: number } {
-    return {
-      score: this.ctx.score,
-      wave: this.ctx.wave,
-      difficultyLabel: this.ctx.currentDifficulty.label,
-      maxHp: this.ctx.playerMaxHp
-    };
   }
 }

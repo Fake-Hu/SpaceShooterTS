@@ -1,26 +1,17 @@
-import type { ShipModel } from "../types";
-
-export interface DrawShipOptions {
-  wing?: string;
-  body?: string;
-  flameLen?: number;
-}
+const WING_COLOR = "#0284c7";
+const BODY_COLOR = "#38bdf8";
 
 export function drawShipShape(
   ctx: CanvasRenderingContext2D,
-  ship: ShipModel,
   x: number,
   y: number,
   w: number,
   h: number,
-  opts: DrawShipOptions = {}
+  flameLen: number
 ): void {
   const cx = x + w / 2;
   const top = y;
   const bottom = y + h;
-  const wing = opts.wing ?? ship.wing;
-  const body = opts.body ?? ship.body;
-  const flameLen = opts.flameLen !== undefined ? opts.flameLen : 10 + Math.random() * 8;
 
   // Ngọn lửa động cơ
   ctx.fillStyle = "#f97316";
@@ -32,50 +23,22 @@ export function drawShipShape(
   ctx.fill();
 
   // Cánh
-  ctx.fillStyle = wing;
+  ctx.fillStyle = WING_COLOR;
   ctx.beginPath();
-  if (ship.id === "falcon") {
-    ctx.moveTo(cx, top + 8);
-    ctx.lineTo(x + w, bottom);
-    ctx.lineTo(cx + 5, bottom - 12);
-    ctx.lineTo(cx - 5, bottom - 12);
-    ctx.lineTo(x, bottom);
-  } else if (ship.id === "titan") {
-    ctx.moveTo(cx - 10, top + 14);
-    ctx.lineTo(cx + 10, top + 14);
-    ctx.lineTo(x + w, bottom - 14);
-    ctx.lineTo(x + w - 4, bottom);
-    ctx.lineTo(cx + 10, bottom - 8);
-    ctx.lineTo(cx - 10, bottom - 8);
-    ctx.lineTo(x + 4, bottom);
-    ctx.lineTo(x, bottom - 14);
-  } else {
-    ctx.moveTo(cx, top + 10);
-    ctx.lineTo(x + w, bottom - 4);
-    ctx.lineTo(cx + 8, bottom - 10);
-    ctx.lineTo(cx - 8, bottom - 10);
-    ctx.lineTo(x, bottom - 4);
-  }
+  ctx.moveTo(cx, top + 10);
+  ctx.lineTo(x + w, bottom - 4);
+  ctx.lineTo(cx + 8, bottom - 10);
+  ctx.lineTo(cx - 8, bottom - 10);
+  ctx.lineTo(x, bottom - 4);
   ctx.closePath();
   ctx.fill();
 
   // Thân
-  ctx.fillStyle = body;
+  ctx.fillStyle = BODY_COLOR;
   ctx.beginPath();
-  if (ship.id === "falcon") {
-    ctx.moveTo(cx, top);
-    ctx.lineTo(cx + 7, bottom - 6);
-    ctx.lineTo(cx - 7, bottom - 6);
-  } else if (ship.id === "titan") {
-    ctx.moveTo(cx - 5, top + 2);
-    ctx.lineTo(cx + 5, top + 2);
-    ctx.lineTo(cx + 13, bottom - 6);
-    ctx.lineTo(cx - 13, bottom - 6);
-  } else {
-    ctx.moveTo(cx, top);
-    ctx.lineTo(cx + 10, bottom - 6);
-    ctx.lineTo(cx - 10, bottom - 6);
-  }
+  ctx.moveTo(cx, top);
+  ctx.lineTo(cx + 10, bottom - 6);
+  ctx.lineTo(cx - 10, bottom - 6);
   ctx.closePath();
   ctx.fill();
 

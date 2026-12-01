@@ -1,4 +1,4 @@
-import type { DifficultyConfig, DifficultyId, MusicTrack } from "./types";
+import type { MusicTrack } from "./types";
 
 export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
@@ -14,12 +14,11 @@ export const GAME_CONFIG = {
     WIDTH: 64,
     HEIGHT: 70,
     SPEED: 7.5,
-    MAX_HP: 3,
+    MAX_HP: 100,
+    // Tạm thời (GĐ0): sát thương cố định mỗi đòn. GĐ1 thay bằng công thức §6.3 trong ROGUELITE_PLAN.md.
+    HIT_DAMAGE: 15,
     SHOOT_COOLDOWN_MS: 180,
-    INVINCIBLE_MS: 1200,
-    SHIELD_BLOCK_INVINCIBLE_MS: 650,
-    SHIELD_BLINK_THRESHOLD_MS: 2000,
-    SHIELD_RADIUS_MUL: 0.68
+    INVINCIBLE_MS: 1200
   },
 
   BULLET: {
@@ -28,70 +27,30 @@ export const GAME_CONFIG = {
     SPEED: 14
   },
 
+  // Tạm thời (GĐ0): quái cũ (basic/zigzag) sinh theo nhịp cố định. GĐ2/GĐ3 thay bằng quái mới + Spawner.
   ENEMY: {
-    BASE_SPAWN_MS: 1100,
-    MIN_SPAWN_MS: 380,
-    SCORE_PER_KILL: 10,
-    SCORE_PER_WAVE: 100,
-    SPAWN_DECAY_PER_WAVE_MS: 85,
-    WAVE_SPEED_BONUS_PER_WAVE: 0.28,
-    WAVE_SPEED_BONUS_MAX: 3.2,
-    ZIGZAG_CHANCE_BASE: 0.12,
-    ZIGZAG_CHANCE_PER_WAVE: 0.05,
-    ZIGZAG_CHANCE_MAX: 0.45,
+    SPAWN_MS: 1100,
+    ZIGZAG_CHANCE: 0.25,
     ZIGZAG_AMPLITUDE: 68,
     ZIGZAG_ANGULAR_SPEED: 0.06,
     BASIC: {
       WIDTH: 52,
       HEIGHT: 50,
       SPEED_Y: 4.4,
-      HP: 1,
-      SCORE: 10
+      HP: 1
     },
     ZIGZAG: {
       WIDTH: 58,
       HEIGHT: 56,
       SPEED_Y: 3.8,
-      HP: 2,
-      SCORE: 20
+      HP: 2
     }
   },
 
-  DIFFICULTIES: {
-    easy: {
-      id: "easy",
-      label: "Dễ",
-      playerMaxHp: 5,
-      enemySpeedMul: 0.8,
-      spawnRateMul: 1.25,
-      enemyHpMul: 1.0,
-      bossHpMul: 0.75,
-      scoreMul: 0.8
-    },
-    normal: {
-      id: "normal",
-      label: "Thường",
-      playerMaxHp: 3,
-      enemySpeedMul: 1.0,
-      spawnRateMul: 1.0,
-      enemyHpMul: 1.0,
-      bossHpMul: 1.0,
-      scoreMul: 1.0
-    },
-    hard: {
-      id: "hard",
-      label: "Khó",
-      playerMaxHp: 2,
-      enemySpeedMul: 1.25,
-      spawnRateMul: 0.8,
-      enemyHpMul: 1.5,
-      bossHpMul: 1.35,
-      scoreMul: 1.5
-    }
-  } satisfies Record<DifficultyId, DifficultyConfig>,
-
   BOSS: {
-    EVERY_WAVES: 5,
+    // Tạm thời (GĐ0): Boss xuất hiện theo thời gian chơi. GĐ3 thay bằng Boss Wave (phút 4, 7, 10).
+    TEMP_FIRST_AT_MS: 60000,
+    TEMP_INTERVAL_MS: 60000,
     WIDTH: 164,
     HEIGHT: 112,
     BASE_HP: 36,
@@ -108,8 +67,7 @@ export const GAME_CONFIG = {
     HIT_FLASH_MS: 70,
     WARNING_DURATION_MS: 2200,
     SHOOT_INTERVAL_MS: 1150,
-    BULLET_SPEED: 6.4,
-    SCORE_REWARD: 150
+    BULLET_SPEED: 6.4
   },
 
   HUD: {
@@ -119,20 +77,8 @@ export const GAME_CONFIG = {
     BOSS_BAR_HEIGHT: 16,
     WARNING_MARGIN_X: 48,
     WARNING_TOP_RATIO: 0.28,
-    WARNING_HEIGHT: 68,
-    BADGE_LEFT_X: 24,
-    BADGE_BOTTOM_MARGIN: 20
+    WARNING_HEIGHT: 68
   },
-
-  POWERUP: {
-    SIZE: 40,
-    SPEED_Y: 3.2,
-    DROP_CHANCE: 0.22,
-    WEAPON_DURATION_MS: 10000,
-    SHIELD_DURATION_MS: 8000
-  },
-
-  LEADERBOARD_LIMIT: 5,
 
   MUSIC: {
     VOLUME: 0.45,

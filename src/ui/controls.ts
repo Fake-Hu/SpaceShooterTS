@@ -24,10 +24,6 @@ export function setupMenuControls(
   const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
   const settingsAutoFireBtn = getOptionalElement<HTMLButtonElement>("settingsAutoFireBtn");
   const settingsBackBtn = requireElement<HTMLButtonElement>("settingsBackBtn");
-  const saveScoreBtn = requireElement<HTMLButtonElement>("saveScoreBtn");
-  const playerNameInput = requireElement<HTMLInputElement>("playerNameInput");
-
-  let scoreSavedForCurrentRun = false;
 
   function syncSettingsUI(): void {
     const volPercent = sound.muted ? 0 : Math.round(sound.masterVolume * 100);
@@ -70,28 +66,7 @@ export function setupMenuControls(
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    scoreSavedForCurrentRun = false;
     gameScene.startNewGame();
-  }
-
-  function handleSaveLeaderboardScore(): void {
-    if (scoreSavedForCurrentRun) return;
-    scoreSavedForCurrentRun = true;
-
-    const summary = gameScene.getRunSummary();
-    ui.addLeaderboardEntry(
-      playerNameInput.value,
-      summary.score,
-      summary.wave,
-      summary.difficultyLabel
-    );
-    const topScore = ui.getTopScore();
-    ui.updateHUD(summary.score, topScore, summary.wave, 0, summary.maxHp);
-    ui.renderLeaderboard(ui.gameOverLeaderboardList);
-    ui.renderLeaderboard(ui.startLeaderboardList);
-
-    saveScoreBtn.disabled = true;
-    saveScoreBtn.textContent = "ĐÃ LƯU";
   }
 
   pauseMenuBtn.addEventListener("click", () => {
@@ -130,13 +105,6 @@ export function setupMenuControls(
   });
   mainMenuFromPauseBtn.addEventListener("click", () => gameScene.returnToMainMenu());
   mainMenuFromGameOverBtn.addEventListener("click", () => gameScene.returnToMainMenu());
-  saveScoreBtn.addEventListener("click", handleSaveLeaderboardScore);
-  playerNameInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleSaveLeaderboardScore();
-    }
-  });
 
   document.getElementById("startBtn")?.addEventListener("click", startNewGame);
   document.getElementById("resumeBtn")?.addEventListener("click", togglePause);

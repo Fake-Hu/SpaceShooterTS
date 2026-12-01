@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import type { EnemyType } from "../../types";
-import { calculateEnemyStats, calculateWaveFromScore } from "../formulas";
+import { calculateEnemyStats } from "../formulas";
 import type { EnemyData, GameContext } from "./GameContext";
 
 export class EnemySystem {
@@ -27,28 +27,15 @@ export class EnemySystem {
   update(dtFactor: number, onSpawnBoss: () => void): void {
     const c = this.ctx;
     const cfg = GAME_CONFIG.ENEMY;
-    c.wave = calculateWaveFromScore(c.score);
 
-    if (c.wave >= c.nextBossWave && !c.bossSprite) {
+    if (c.simTime >= c.nextBossAt && !c.bossSprite) {
       onSpawnBoss();
     }
 
-    if (!c.bossSprite) {
-      const baseInterval = Math.max(
-        cfg.MIN_SPAWN_MS,
-        cfg.BASE_SPAWN_MS - (c.wave - 1) * cfg.SPAWN_DECAY_PER_WAVE_MS
-      );
-      const spawnInterval = baseInterval * c.currentDifficulty.spawnRateMul;
-
-      if (c.simTime - this.lastSpawnTime >= spawnInterval) {
-        const zigzagChance = Math.min(
-          cfg.ZIGZAG_CHANCE_MAX,
-          cfg.ZIGZAG_CHANCE_BASE + (c.wave - 1) * cfg.ZIGZAG_CHANCE_PER_WAVE
-        );
-        const type: EnemyType = Math.random() < zigzagChance ? "zigzag" : "basic";
-        this.spawn(type);
-        this.lastSpawnTime = c.simTime;
-      }
+    if (!c.bossSprite && c.simTime - this.lastSpawnTime >= cfg.SPAWN_MS) {
+      const type: EnemyType = Math.random() < cfg.ZIGZAG_CHANCE ? "zigzag" : "basic";
+      this.spawn(type);
+      this.lastSpawnTime = c.simTime;
     }
 
     for (const child of this.group.getChildren()) {
@@ -68,8 +55,7 @@ export class EnemySystem {
   }
 
   spawn(type: EnemyType): void {
-    const c = this.ctx;
-    const stats = calculateEnemyStats(type, c.wave, c.currentDifficulty);
+    const stats = calculateEnemyStats(type);
     const x = 20 + stats.width / 2 + Math.random() * (this.scene.scale.width - stats.width - 40);
     const y = -stats.height / 2;
 
@@ -89,7 +75,6 @@ export class EnemySystem {
       hp: stats.hp,
       maxHp: stats.hp,
       speedY: stats.speedY,
-      scoreValue: stats.scoreValue,
       baseX: x,
       angle: Math.random() * Math.PI * 2
     };

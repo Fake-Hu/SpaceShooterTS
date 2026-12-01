@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from "../config";
 import { STORAGE_KEYS, getString, setString } from "../core/storage";
-import type { MusicTrack, PowerUpType } from "../types";
+import type { MusicTrack } from "../types";
 
 declare global {
   interface Window {
@@ -343,14 +343,8 @@ export class SoundManager {
     this.playTone("triangle", 540, 340, 0.06, 0.045);
   }
 
-  playShoot(weaponLevel = 1): void {
-    if (weaponLevel >= 3) {
-      this.playTone("triangle", 880, 260, 0.08, 0.07);
-    } else if (weaponLevel === 2) {
-      this.playTone("triangle", 760, 240, 0.075, 0.065);
-    } else {
-      this.playTone("square", 660, 220, 0.065, 0.05);
-    }
+  playShoot(): void {
+    this.playTone("square", 660, 220, 0.065, 0.05);
   }
 
   playHit(): void {
@@ -413,20 +407,6 @@ export class SoundManager {
       this.playTone("sawtooth", isBig ? 140 : 180, 40, duration, volume * 0.65);
     } catch {
       // Bỏ qua nếu context chưa sẵn sàng
-    }
-  }
-
-  playPowerUp(type: PowerUpType): void {
-    if (type === "weapon") {
-      this.playTone("sine", 523, 659, 0.08, 0.09, 0);
-      this.playTone("sine", 659, 880, 0.1, 0.09, 0.07);
-      this.playTone("sine", 880, 1175, 0.12, 0.09, 0.14);
-    } else if (type === "shield") {
-      this.playTone("triangle", 440, 660, 0.1, 0.08, 0);
-      this.playTone("triangle", 660, 990, 0.14, 0.08, 0.08);
-    } else {
-      this.playTone("sine", 494, 740, 0.09, 0.09, 0);
-      this.playTone("sine", 740, 988, 0.13, 0.09, 0.08);
     }
   }
 

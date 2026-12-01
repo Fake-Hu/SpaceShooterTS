@@ -3,8 +3,7 @@ import { ACHIEVEMENTS } from "../data/achievements";
 import type {
   Achievement,
   AchievementRunState,
-  AchievementStats,
-  DifficultyId
+  AchievementStats
 } from "../types";
 
 export type AchievementEvent = "run_start" | "kill" | "boss_kill" | "powerup" | "shield_block" | "hit";
@@ -67,10 +66,10 @@ export class AchievementManager {
     }
   }
 
-  notify(event: AchievementEvent, data: { difficulty?: DifficultyId } = {}): void {
+  notify(event: AchievementEvent): void {
     if (event === "run_start") {
       this.stats.games += 1;
-      this.run = { score: 0, wave: 1, hit: false, difficulty: data.difficulty || "normal" };
+      this.run = { score: 0, wave: 1, hit: false, difficulty: "normal" };
     } else if (event === "kill") {
       this.stats.kills += 1;
     } else if (event === "boss_kill") {
@@ -83,12 +82,6 @@ export class AchievementManager {
       this.run.hit = true;
     }
     this.evaluate(true);
-  }
-
-  trackProgress(score: number, wave: number): void {
-    this.run.score = score;
-    this.run.wave = wave;
-    this.evaluate(false);
   }
 
   private evaluate(persist: boolean): void {

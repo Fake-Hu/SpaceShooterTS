@@ -1,28 +1,5 @@
-export type DifficultyId = "easy" | "normal" | "hard";
-
-export interface DifficultyConfig {
-  id: DifficultyId;
-  label: string;
-  playerMaxHp: number;
-  enemySpeedMul: number;
-  spawnRateMul: number;
-  enemyHpMul: number;
-  bossHpMul: number;
-  scoreMul: number;
-}
-
-export type ShipId = "phantom" | "falcon" | "titan";
-
-export interface ShipModel {
-  id: ShipId;
-  name: string;
-  desc: string;
-  speedMul: number;
-  hpBonus: number;
-  cooldownMul: number;
-  body: string;
-  wing: string;
-}
+// Chỉ còn dùng cho AchievementRunState (thành tựu "hard_300"). Selector độ khó đã bỏ ở GĐ0.
+type DifficultyId = "easy" | "normal" | "hard";
 
 export interface MusicTrack {
   id: string;
@@ -31,7 +8,6 @@ export interface MusicTrack {
   underscoreSrc: string;
 }
 
-export type PowerUpType = "heal" | "weapon" | "shield";
 export type EnemyType = "basic" | "zigzag";
 export type GameState = "start" | "playing" | "paused" | "gameover";
 export type ScreenState = "resetPrompt" | "start" | "playing" | "paused" | "settings" | "gameover";
@@ -42,13 +18,6 @@ export interface InputState {
   up: boolean;
   down: boolean;
   shoot: boolean;
-}
-
-export interface LeaderboardEntry {
-  name: string;
-  score: number;
-  wave: number;
-  difficulty: string;
 }
 
 export interface AchievementStats {

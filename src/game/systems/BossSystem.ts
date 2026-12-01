@@ -39,19 +39,17 @@ export class BossSystem {
     const c = this.ctx;
     const cfg = GAME_CONFIG.BOSS;
     c.bossCount += 1;
-    const maxHp = calculateBossMaxHp(c.bossCount, c.currentDifficulty.bossHpMul);
+    const maxHp = calculateBossMaxHp(c.bossCount);
 
     c.bossData = {
-      wave: c.wave,
       bossIndex: c.bossCount,
       state: "entering",
       dirX: Math.random() < 0.5 ? -1 : 1,
-      speedX: cfg.SPEED_X * c.currentDifficulty.enemySpeedMul,
+      speedX: cfg.SPEED_X,
       targetY: cfg.TARGET_TOP_OFFSET + cfg.HEIGHT / 2,
       hoverPhase: 0,
       maxHp,
       hp: maxHp,
-      scoreValue: Math.round(cfg.SCORE_REWARD * c.currentDifficulty.scoreMul),
       lastShotTime: 0,
       shotCounter: 0,
       hitFlashUntil: 0

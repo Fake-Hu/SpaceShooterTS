@@ -1,14 +1,13 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import type { InputState } from "../../types";
-import { calculatePlayerMaxHp } from "../formulas";
-import { shipTextureKey } from "../textures";
+import { BULLET_TEXTURE_KEY, PLAYER_TEXTURE_KEY } from "../textures";
 import type { GameContext, InputAction } from "./GameContext";
 
 export interface PlayerHitCallbacks {
+  onShake: (intensity: number, durationMs: number) => void;
   onExplosion: (x: number, y: number, color: string, count: number) => void;
   onFloatingText: (x: number, y: number, text: string, color: string) => void;
-  onShake: (intensity: number, durationMs: number) => void;
   onGameOver: () => void;
 }
 
@@ -18,11 +17,7 @@ export class PlayerSystem {
 
   readonly sprite: Phaser.Physics.Arcade.Sprite;
   readonly bullets: Phaser.Physics.Arcade.Group;
-  private readonly shieldGraphic: Phaser.GameObjects.Graphics;
-  private shieldWasVisible = false;
 
-  private playerSpeed = GAME_CONFIG.PLAYER.SPEED;
-  private shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS;
   private lastShotTime = 0;
 
   private readonly activeActions = new Set<InputAction>();
@@ -44,7 +39,7 @@ export class PlayerSystem {
     this.sprite = scene.physics.add.sprite(
       W / 2,
       H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40,
-      shipTextureKey(ctx.currentShip.id, 1)
+      PLAYER_TEXTURE_KEY
     );
     this.sprite.setOrigin(0.5, 0.375);
     this.sprite.setDepth(5);
@@ -52,16 +47,6 @@ export class PlayerSystem {
     pBody.setSize(GAME_CONFIG.PLAYER.WIDTH - 14, GAME_CONFIG.PLAYER.HEIGHT - 14);
     pBody.setOffset(7, 7);
     this.sprite.setVisible(false);
-
-    // Vẽ vòng tròn khiên 1 lần tại local origin 0,0
-    const shieldRadius =
-      Math.max(GAME_CONFIG.PLAYER.WIDTH, GAME_CONFIG.PLAYER.HEIGHT) *
-      GAME_CONFIG.PLAYER.SHIELD_RADIUS_MUL;
-    this.shieldGraphic = scene.add.graphics().setDepth(6).setVisible(false);
-    this.shieldGraphic.fillStyle(0x22d3ee, 0.14);
-    this.shieldGraphic.lineStyle(3, 0x22d3ee, 1);
-    this.shieldGraphic.fillCircle(0, 0, shieldRadius);
-    this.shieldGraphic.strokeCircle(0, 0, shieldRadius);
 
     scene.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.ctx.gameState !== "playing") return;
@@ -105,39 +90,24 @@ export class PlayerSystem {
       const s = child as Phaser.Physics.Arcade.Sprite;
       if (s.active) s.disableBody(true, true);
     }
-    this.shieldGraphic.setVisible(false);
-    this.shieldWasVisible = false;
   }
 
   hide(): void {
     this.sprite.setVisible(false);
-    this.shieldGraphic.setVisible(false);
-    this.shieldWasVisible = false;
   }
 
   initRun(): void {
     const c = this.ctx;
-    this.playerSpeed = GAME_CONFIG.PLAYER.SPEED * c.currentShip.speedMul;
-    this.shootCooldown = GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS * c.currentShip.cooldownMul;
-    c.playerMaxHp = calculatePlayerMaxHp(c.currentDifficulty, c.currentShip);
+    c.playerMaxHp = GAME_CONFIG.PLAYER.MAX_HP;
     c.playerHp = c.playerMaxHp;
-
-    c.weaponLevel = 1;
-    c.weaponBoostUntil = 0;
-    c.shieldUntil = 0;
     this.lastShotTime = 0;
     c.invincibleUntil = 0;
 
     const W = this.scene.scale.width;
     const H = this.scene.scale.height;
-    this.sprite.setTexture(shipTextureKey(c.currentShip.id, 1));
     this.sprite.setPosition(W / 2, H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40);
     this.sprite.setVisible(true);
     (this.sprite.body as Phaser.Physics.Arcade.Body).enable = true;
-  }
-
-  setWeaponTexture(level: number): void {
-    this.sprite.setTexture(shipTextureKey(this.ctx.currentShip.id, level));
   }
 
   moveTo(x: number, y: number): void {
@@ -160,10 +130,6 @@ export class PlayerSystem {
 
   update(dtFactor: number): void {
     const c = this.ctx;
-    if (c.weaponLevel > 1 && c.simTime >= c.weaponBoostUntil) {
-      c.weaponLevel = 1;
-      this.setWeaponTexture(1);
-    }
 
     const input = this.getInputState();
     let moveX = 0;
@@ -180,87 +146,47 @@ export class PlayerSystem {
     }
 
     if (moveX !== 0 || moveY !== 0) {
+      const speed = GAME_CONFIG.PLAYER.SPEED;
       this.moveTo(
-        this.sprite.x + moveX * this.playerSpeed * dtFactor,
-        this.sprite.y + moveY * this.playerSpeed * dtFactor
+        this.sprite.x + moveX * speed * dtFactor,
+        this.sprite.y + moveY * speed * dtFactor
       );
     }
 
     if (c.autoFire || input.shoot) {
-      if (c.simTime - this.lastShotTime >= this.shootCooldown) {
-        this.fireBullets();
+      if (c.simTime - this.lastShotTime >= GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS) {
+        this.fireBullet();
         this.lastShotTime = c.simTime;
-        c.soundMgr.playShoot(c.weaponLevel);
+        c.soundMgr.playShoot();
       }
     }
 
     const isBlinkHidden =
       c.simTime < c.invincibleUntil && Math.floor(c.simTime / 90) % 2 === 0;
     this.sprite.setVisible(!isBlinkHidden);
-
-    const hasShield = c.simTime < c.shieldUntil && !isBlinkHidden;
-    const shieldVisible =
-      hasShield &&
-      (c.shieldUntil - c.simTime > GAME_CONFIG.PLAYER.SHIELD_BLINK_THRESHOLD_MS ||
-        Math.floor(c.simTime / 110) % 2 === 0);
-
-    if (shieldVisible) {
-      this.shieldGraphic.setPosition(this.sprite.x, this.sprite.y);
-      if (!this.shieldWasVisible) {
-        this.shieldGraphic.setVisible(true);
-        this.shieldWasVisible = true;
-      }
-    } else if (this.shieldWasVisible) {
-      this.shieldGraphic.setVisible(false);
-      this.shieldWasVisible = false;
-    }
   }
 
-  private fireBullets(): void {
-    const cx = this.sprite.x;
-    const topY = this.sprite.y - GAME_CONFIG.PLAYER.HEIGHT / 2 - 4;
-    const fpsScale = GAME_CONFIG.PHYSICS.FPS_SCALE;
-    const speed = GAME_CONFIG.BULLET.SPEED * fpsScale;
+  // Tạm thời (GĐ0): một viên đạn thẳng. GĐ5 thay bằng Đạn Năng Lượng trong SkillSystem.
+  private fireBullet(): void {
+    const x = this.sprite.x;
+    const y = this.sprite.y - GAME_CONFIG.PLAYER.HEIGHT / 2 - 4;
+    const speed = GAME_CONFIG.BULLET.SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE;
 
-    const spawn = (x: number, y: number, vx: number, vy: number, key: string) => {
-      const bullet = this.bullets.get(x, y, key) as Phaser.Physics.Arcade.Sprite | null;
-      if (!bullet) return;
-      bullet.setTexture(key);
-      bullet.enableBody(true, x, y, true, true);
-      bullet.setDepth(4);
-      const body = bullet.body as Phaser.Physics.Arcade.Body;
-      body.setSize(GAME_CONFIG.BULLET.WIDTH, GAME_CONFIG.BULLET.HEIGHT, true);
-      body.setVelocity(vx, vy);
-    };
-
-    if (this.ctx.weaponLevel === 1) {
-      spawn(cx, topY, 0, -speed, "bullet_lv1");
-    } else if (this.ctx.weaponLevel === 2) {
-      spawn(cx - 16, topY + 6, 0, -speed, "bullet_lv2");
-      spawn(cx + 16, topY + 6, 0, -speed, "bullet_lv2");
-    } else {
-      spawn(cx, topY, 0, -speed, "bullet_lv3");
-      spawn(cx - 15, topY + 8, -2.5 * fpsScale, -speed * 0.96, "bullet_lv3");
-      spawn(cx + 15, topY + 8, 2.5 * fpsScale, -speed * 0.96, "bullet_lv3");
-    }
+    const bullet = this.bullets.get(x, y, BULLET_TEXTURE_KEY) as Phaser.Physics.Arcade.Sprite | null;
+    if (!bullet) return;
+    bullet.setTexture(BULLET_TEXTURE_KEY);
+    bullet.enableBody(true, x, y, true, true);
+    bullet.setDepth(4);
+    const body = bullet.body as Phaser.Physics.Arcade.Body;
+    body.setSize(GAME_CONFIG.BULLET.WIDTH, GAME_CONFIG.BULLET.HEIGHT, true);
+    body.setVelocity(0, -speed);
   }
 
   handleHit(callbacks: PlayerHitCallbacks): void {
     const c = this.ctx;
     if (c.simTime < c.invincibleUntil) return;
 
-    if (c.simTime < c.shieldUntil) {
-      c.shieldUntil = 0;
-      c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.SHIELD_BLOCK_INVINCIBLE_MS;
-      c.ui.achievements.notify("shield_block");
-      callbacks.onShake(3, 160);
-      c.soundMgr.playPlayerHit();
-      callbacks.onExplosion(this.sprite.x, this.sprite.y, "#22d3ee", 14);
-      callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, "CHẮN ĐÒN!", "#22d3ee");
-      return;
-    }
-
-    c.playerHp = Math.max(0, c.playerHp - 1);
+    c.playerHp = Math.max(0, c.playerHp - GAME_CONFIG.PLAYER.HIT_DAMAGE);
     c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;
     c.ui.achievements.notify("hit");
     callbacks.onShake(c.playerHp <= 0 ? 12 : 7, c.playerHp <= 0 ? 600 : 320);
@@ -272,7 +198,12 @@ export class PlayerSystem {
       callbacks.onGameOver();
     } else {
       c.soundMgr.playPlayerHit();
-      callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, "-1 MÁU", "#f87171");
+      callbacks.onFloatingText(
+        this.sprite.x,
+        this.sprite.y - 30,
+        `-${GAME_CONFIG.PLAYER.HIT_DAMAGE} HP`,
+        "#f87171"
+      );
     }
   }
 

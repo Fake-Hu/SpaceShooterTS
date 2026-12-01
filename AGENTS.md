@@ -30,7 +30,7 @@ The game is being migrated from the old score/wave arcade shooter to a **rogueli
 - Before any gameplay work, read `ROGUELITE_PLAN.md`. Work on **one phase at a time**, in the order given there.
 - When a phase (or part of it) is done, tick its box in the *Trạng thái* section of `ROGUELITE_PLAN.md` and add a Handoff Log entry below (mark `untested` until the owner confirms).
 - Design decisions in `ROGUELITE_PLAN.md` are the owner's. Do not change them on your own; ask. Items marked ⚠ there must be confirmed with the owner before coding that part.
-- The *Architecture Map* below still describes the **pre-migration code**. Update it (and `README.md`) as each phase lands, as required by the *Adding a Feature* checklist.
+- The *Architecture Map* below describes the code **as of GĐ0** (old core removed). Update it (and `README.md`) as each later phase lands, as required by the *Adding a Feature* checklist.
 
 ## Tech Stack & Phaser 4 Skills
 
@@ -49,31 +49,29 @@ The game is being migrated from the old score/wave arcade shooter to a **rogueli
 - Keep `main.ts` small; do not put gameplay or DOM-screen logic here.
 
 ### 2. Shared Domain & Data
-- `src/config.ts`: central `GAME_CONFIG` (canvas, player/bullet/enemy/boss/power-up tuning, HUD layout), `DIFFICULTIES`, `MUSIC.TRACKS`. Put new tuning numbers here, not inline.
-- `src/types.ts`: shared types (`DifficultyId`, `ShipId`, `GameState`, `ScreenState`, `InputState`, `Achievement`, `LeaderboardEntry`, ...).
-- `src/data/ships.ts`: `SHIP_MODELS` (`phantom`, `falcon`, `titan`) — data only.
-- `src/data/achievements.ts`: `ACHIEVEMENTS` — data only.
-- `src/core/storage.ts`: the **only** place allowed to touch `localStorage`. All keys live in `STORAGE_KEYS`. **Never rename an existing key** (it would wipe players' saved scores and achievements).
+- `src/config.ts`: central `GAME_CONFIG` (canvas, player/bullet/enemy/boss tuning, HUD layout), `MUSIC.TRACKS`. Put new tuning numbers here, not inline. Entries marked `TEMP`/"Tạm thời" are GĐ0 placeholders replaced by later phases.
+- `src/types.ts`: shared types (`GameState`, `ScreenState`, `InputState`, `EnemyType`, `Achievement`, ...).
+- `src/data/achievements.ts`: `ACHIEVEMENTS` — data only. Some tests still read `score`/`wave`/`difficulty` from the run state, which GĐ0 no longer updates (see Handoff Log); do not change them without the owner.
+- `src/core/storage.ts`: the **only** place allowed to touch `localStorage`. All keys live in `STORAGE_KEYS`. **Never rename an existing key** (it would wipe players' saved data). Keys for high score, leaderboard, last name and ship are kept but unused since GĐ0.
 
 ### 3. Phaser Layer (`src/game/`)
 - `BootScene.ts`: runs `generateGameTextures(this)` then starts `GameScene`.
-- `textures.ts`: generates every texture procedurally at boot (`scene.textures.createCanvas`); `shipShape.ts` holds `drawShipShape`, shared with the ship preview in `ui/`. No external sprite sheets.
+- `textures.ts`: generates every texture procedurally at boot (`scene.textures.createCanvas`); `shipShape.ts` holds `drawShipShape` (single player ship). No external sprite sheets.
 - `PhaserBackground.ts`: animated multi-layer starfield.
-- `formulas.ts`: pure functions (wave from score, player/boss HP, enemy stats). Add unit tests in `formulas.test.ts` when you change or add formulas.
-- `GameScene.ts`: **orchestrator only** (~300 lines): scene lifecycle (`create`, `update`), game state machine (`start` | `playing` | `paused` | `gameover`), and the public API used by `main.ts` and the UI (`startNewGame`, `pauseGame`, `resumeGame`, `returnToMainMenu`, `setInputAction`, `clearInputs`, `toggleAutoFire`, `getGameState`, `getRunSummary`). It creates the systems and calls their `update`/`reset`.
-- `systems/GameContext.ts`: shared mutable run state (`gameState`, `simTime`, `score`, `wave`, HP, buffs, current difficulty/ship, `autoFire`, ...) passed to every system.
+- `formulas.ts`: pure functions (Boss HP, enemy stats — GĐ0 placeholders). Add unit tests in `formulas.test.ts` when you change or add formulas.
+- `GameScene.ts`: **orchestrator only** (~250 lines): scene lifecycle (`create`, `update`), game state machine (`start` | `playing` | `paused` | `gameover`), and the public API used by `main.ts` and the UI (`startNewGame`, `pauseGame`, `resumeGame`, `returnToMainMenu`, `setInputAction`, `clearInputs`, `toggleAutoFire`, `getGameState`). It creates the systems and calls their `update`/`reset`.
+- `systems/GameContext.ts`: shared mutable run state (`gameState`, `simTime`, player HP, `autoFire`, boss state, ...) passed to every system.
 - `systems/` — one responsibility per file:
-  - `PlayerSystem.ts`: player sprite, movement, shooting, shield, invincibility blink, pointer drag.
-  - `EnemySystem.ts`: wave-based spawning of basic and zigzag enemies.
+  - `PlayerSystem.ts`: player sprite, movement, shooting (single straight bullet for now), invincibility blink, pointer drag, damage on hit.
+  - `EnemySystem.ts`: fixed-rhythm spawning of basic and zigzag enemies; temporary time-based Boss trigger (`ctx.nextBossAt`).
   - `BossSystem.ts`: boss spawn, movement, bullet patterns, enrage phase.
-  - `PowerUpSystem.ts`: drops, pickup, weapon/shield effects.
   - `CollisionSystem.ts`: registers all Arcade overlaps and their callbacks; tracks and destroys boss colliders when the boss dies or the run resets.
   - `EffectsSystem.ts`: pooled explosion emitter, pooled floating text, camera shake.
-  - `HudOverlay.ts`: canvas HUD (boss HP, warnings, buff badges) and dirty-checked DOM HUD sync.
+  - `HudOverlay.ts`: canvas HUD (boss HP, warnings) and dirty-checked DOM HUD sync (player HP bar).
 
 ### 4. DOM UI (`src/ui/`)
-- `GameUI.ts` is the facade used by the scene (`getTopScore`, `getSelectedDifficulty`, `getSelectedShip`, `updateHUD`, `updateSideTelemetry`, `showScreen`, `showNowPlaying`, `hideNowPlaying`, `qualifiesForLeaderboard`, `achievements`).
-- Split by concern: `screens.ts`, `controls.ts`, `leaderboard.ts`, `shipSelector.ts`, `achievementsPanel.ts`, `AchievementManager.ts`, `dom.ts` (element lookup helpers).
+- `GameUI.ts` is the facade used by the scene (`updateHUD`, `showScreen`, `showNowPlaying`, `hideNowPlaying`, `achievements`).
+- Split by concern: `screens.ts`, `controls.ts`, `achievementsPanel.ts`, `AchievementManager.ts`, `dom.ts` (element lookup helpers).
 - UI never contains simulation logic; persistence goes through `core/storage.ts`.
 
 ### 5. Audio (`src/audio/sound.ts`)
@@ -123,4 +121,5 @@ Short notes so the next agent or session knows the current state. Add an entry o
 
 Format: `- YYYY-MM-DD [Claude|Antigravity] what changed / what is pending / what the owner must test`
 
+- 2026-12-01 [Claude] GĐ0 (dọn lõi cũ) `untested`: đã sửa code (config/types/formulas/systems/UI/index.html/README/AGENTS). **Chủ dự án cần xóa 4 file thừa** (Claude không xóa được): `src/data/ships.ts`, `src/ui/shipSelector.ts`, `src/ui/leaderboard.ts`, `src/game/systems/PowerUpSystem.ts`; chưa xóa thì `npm run check` sẽ lỗi. Tạm thời: HP 100, mỗi đòn trừ 15 (`PLAYER.HIT_DAMAGE`), 1 viên đạn thẳng, Boss ra mỗi 60s (`BOSS.TEMP_*`), chưa có điểm/EXP. Thành tựu `score_500`, `untouchable`, `hard_300`, `shield_master`, `collector` hiện không thể mở (chờ chủ dự án định nghĩa lại, §10). `style.css` còn CSS mồ côi (ship-card, leaderboard, difficulty...), chưa dọn.
 - 2026-12-01 [Claude] Added `ROGUELITE_PLAN.md` (roguelite migration spec and roadmap) and the *Current Roadmap* section above. No code changed; no phase started. Owner is committing a baseline checkpoint before GĐ0.

@@ -15,19 +15,9 @@ export class HudOverlay {
   private readonly bossWarningText: Phaser.GameObjects.Text;
   private lastWarningVisible = false;
 
-  private readonly powerUpHudGraphics: Phaser.GameObjects.Graphics;
-  private readonly weaponBadgeText: Phaser.GameObjects.Text;
-  private readonly shieldBadgeText: Phaser.GameObjects.Text;
-  private lastBadgesSignature = "";
-
   // DOM HUD dirty-check cache (avoid mutating DOM 60x/s when unchanged)
-  private lastDomScore = -1;
-  private lastDomHighScore = -1;
-  private lastDomWave = -1;
   private lastDomHp = -1;
   private lastDomMaxHp = -1;
-  private lastSideWeapon = "";
-  private lastSideShield = "";
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -67,29 +57,6 @@ export class HudOverlay {
       .setOrigin(0.5)
       .setDepth(26)
       .setVisible(false);
-
-    this.powerUpHudGraphics = scene.add.graphics().setDepth(20);
-    this.weaponBadgeText = scene.add
-      .text(hud.BADGE_LEFT_X, H - hud.BADGE_BOTTOM_MARGIN, "", {
-        fontFamily: GAME_CANVAS_FONT,
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#facc15"
-      })
-      .setOrigin(0, 1)
-      .setDepth(21)
-      .setVisible(false);
-
-    this.shieldBadgeText = scene.add
-      .text(hud.BADGE_LEFT_X, H - hud.BADGE_BOTTOM_MARGIN, "", {
-        fontFamily: GAME_CANVAS_FONT,
-        fontSize: "15px",
-        fontStyle: "bold",
-        color: "#22d3ee"
-      })
-      .setOrigin(0, 1)
-      .setDepth(21)
-      .setVisible(false);
   }
 
   reset(): void {
@@ -100,55 +67,23 @@ export class HudOverlay {
     this.bossWarningGraphics.setVisible(false);
     this.bossWarningText.setVisible(false);
     this.lastWarningVisible = false;
-
-    this.powerUpHudGraphics.clear();
-    this.weaponBadgeText.setVisible(false);
-    this.shieldBadgeText.setVisible(false);
-    this.lastBadgesSignature = "";
   }
 
   invalidateBossHp(): void {
     this.lastBossHpRendered = -1;
   }
 
-  setSideTelemetryCache(weapon: string, shield: string): void {
-    this.lastSideWeapon = weapon;
-    this.lastSideShield = shield;
-  }
-
   syncDomHUD(force: boolean): void {
     const c = this.ctx;
-    if (
-      force ||
-      c.score !== this.lastDomScore ||
-      c.highScore !== this.lastDomHighScore ||
-      c.wave !== this.lastDomWave ||
-      c.playerHp !== this.lastDomHp ||
-      c.playerMaxHp !== this.lastDomMaxHp
-    ) {
-      this.lastDomScore = c.score;
-      this.lastDomHighScore = c.highScore;
-      this.lastDomWave = c.wave;
+    if (force || c.playerHp !== this.lastDomHp || c.playerMaxHp !== this.lastDomMaxHp) {
       this.lastDomHp = c.playerHp;
       this.lastDomMaxHp = c.playerMaxHp;
-      c.ui.updateHUD(c.score, c.highScore, c.wave, c.playerHp, c.playerMaxHp);
-    }
-
-    const shieldActive = c.simTime < c.shieldUntil;
-    const shieldSec = shieldActive ? Math.ceil((c.shieldUntil - c.simTime) / 1000) : 0;
-    const weaponStr = `TIA ${c.weaponLevel}`;
-    const shieldStr = shieldActive ? `BẬT (${shieldSec}s)` : "CHỜ";
-
-    if (force || weaponStr !== this.lastSideWeapon || shieldStr !== this.lastSideShield) {
-      this.lastSideWeapon = weaponStr;
-      this.lastSideShield = shieldStr;
-      c.ui.updateSideTelemetry(weaponStr, shieldStr);
+      c.ui.updateHUD(c.playerHp, c.playerMaxHp);
     }
   }
 
   updateCanvasOverlays(): void {
     const W = this.scene.scale.width;
-    const H = this.scene.scale.height;
     const c = this.ctx;
     const hud = GAME_CONFIG.HUD;
 
@@ -175,7 +110,7 @@ export class HudOverlay {
         this.bossHpGraphics.fillStyle(enraged ? 0xef4444 : 0xf97316, 1);
         this.bossHpGraphics.fillRect(barX, barY + 15, barW * ratio, barH - 4);
 
-        this.bossHpText.setText(`BOSS ĐỢT ${b.wave} (${b.hp}/${b.maxHp})`);
+        this.bossHpText.setText(`BOSS ${b.bossIndex} (${b.hp}/${b.maxHp})`);
         this.bossHpText.setPosition(W / 2, barY + 13);
         this.bossHpText.setVisible(true);
       }
@@ -192,47 +127,6 @@ export class HudOverlay {
       this.lastWarningVisible = warningVisible;
       this.bossWarningGraphics.setVisible(warningVisible);
       this.bossWarningText.setVisible(warningVisible);
-    }
-
-    // 3. Chỉ báo Power-up (chỉ cập nhật khi số giây còn lại thay đổi — ~1 lần/giây)
-    const weaponSec =
-      c.weaponLevel > 1 && c.simTime < c.weaponBoostUntil
-        ? Math.ceil((c.weaponBoostUntil - c.simTime) / 1000)
-        : 0;
-    const shieldSec =
-      c.simTime < c.shieldUntil ? Math.ceil((c.shieldUntil - c.simTime) / 1000) : 0;
-    const signature = `${weaponSec > 0 ? `${c.weaponLevel}:${weaponSec}` : ""}|${shieldSec}`;
-
-    if (signature !== this.lastBadgesSignature) {
-      this.lastBadgesSignature = signature;
-      this.powerUpHudGraphics.clear();
-      this.weaponBadgeText.setVisible(false);
-      this.shieldBadgeText.setVisible(false);
-
-      let y = H - hud.BADGE_BOTTOM_MARGIN;
-      if (shieldSec > 0) {
-        this.shieldBadgeText
-          .setText(`Khiên: ${shieldSec}s`)
-          .setPosition(hud.BADGE_LEFT_X, y)
-          .setVisible(true);
-        const boxW = this.shieldBadgeText.width + 18;
-        this.powerUpHudGraphics.fillStyle(0x020617, 0.84);
-        this.powerUpHudGraphics.fillRect(15, y - 22, boxW, 26);
-        this.powerUpHudGraphics.lineStyle(1.5, 0x22d3ee, 1);
-        this.powerUpHudGraphics.strokeRect(15, y - 22, boxW, 26);
-        y -= 32;
-      }
-      if (weaponSec > 0) {
-        this.weaponBadgeText
-          .setText(`Đạn ${c.weaponLevel} tia: ${weaponSec}s`)
-          .setPosition(hud.BADGE_LEFT_X, y)
-          .setVisible(true);
-        const boxW = this.weaponBadgeText.width + 18;
-        this.powerUpHudGraphics.fillStyle(0x020617, 0.84);
-        this.powerUpHudGraphics.fillRect(15, y - 22, boxW, 26);
-        this.powerUpHudGraphics.lineStyle(1.5, 0xfacc15, 1);
-        this.powerUpHudGraphics.strokeRect(15, y - 22, boxW, 26);
-      }
     }
   }
 }

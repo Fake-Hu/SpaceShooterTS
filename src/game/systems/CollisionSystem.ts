@@ -1,6 +1,5 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
-import type { PowerUpType } from "../../types";
 import type { EnemyData, GameContext } from "./GameContext";
 
 export interface CollisionTargets {
@@ -8,17 +7,12 @@ export interface CollisionTargets {
   playerBullets: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
   enemyBullets: Phaser.Physics.Arcade.Group;
-  powerUps: Phaser.Physics.Arcade.Group;
 }
 
 export interface CollisionCallbacks {
   onExplosion: (x: number, y: number, color: string, count: number) => void;
   onFloatingText: (x: number, y: number, text: string, color: string) => void;
   onShake: (intensity: number, durationMs: number) => void;
-  onAddScore: (points: number) => void;
-  onMaybeDropPowerUp: (x: number, y: number) => void;
-  onSpawnPowerUp: (x: number, y: number, type: PowerUpType) => void;
-  onCollectPowerUp: (item: Phaser.Physics.Arcade.Sprite) => void;
   onPlayerHit: () => void;
   onBossKilled: () => void;
 }
@@ -59,13 +53,6 @@ export class CollisionSystem {
       targets.playerSprite,
       targets.enemyBullets,
       this.onPlayerHitEnemyBullet as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
-      undefined,
-      this
-    );
-    scene.physics.add.overlap(
-      targets.playerSprite,
-      targets.powerUps,
-      this.onPlayerCollectPowerUp as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
@@ -120,13 +107,10 @@ export class CollisionSystem {
       enemy.disableBody(true, true);
 
       this.ctx.ui.achievements.notify("kill");
-      this.callbacks.onAddScore(data.scoreValue);
 
       const color = data.type === "zigzag" ? "#c084fc" : "#f97316";
       this.callbacks.onExplosion(ex, ey, color, 12);
       this.ctx.soundMgr.playExplosion(false);
-      this.callbacks.onFloatingText(ex, ey - 8, `+${data.scoreValue}`, "#fde047");
-      this.callbacks.onMaybeDropPowerUp(ex, ey);
     } else {
       enemy.setTexture(data.type === "zigzag" ? "enemy_zigzag_hit" : "enemy_basic_hit");
       this.callbacks.onExplosion(bx, by, "#fde047", 4);
@@ -160,23 +144,18 @@ export class CollisionSystem {
     if (c.bossData.hp <= 0) {
       const bx = boss.x;
       const by = boss.y;
-      const reward = c.bossData.scoreValue;
 
       this.detachBoss();
       this.callbacks.onBossKilled();
 
       c.ui.achievements.notify("boss_kill");
       this.callbacks.onShake(9, 500);
-      this.callbacks.onAddScore(reward);
-      c.nextBossWave += GAME_CONFIG.BOSS.EVERY_WAVES;
+      c.nextBossAt = c.simTime + GAME_CONFIG.BOSS.TEMP_INTERVAL_MS;
 
       this.callbacks.onExplosion(bx, by, "#f97316", 28);
       this.callbacks.onExplosion(bx, by, "#fde047", 18);
       c.soundMgr.playExplosion(true);
-      this.callbacks.onFloatingText(bx, by, `BOSS +${reward}`, "#facc15");
-
-      this.callbacks.onSpawnPowerUp(bx - 24, by, "heal");
-      this.callbacks.onSpawnPowerUp(bx + 24, by, Math.random() < 0.5 ? "weapon" : "shield");
+      this.callbacks.onFloatingText(bx, by, "BOSS BỊ HẠ!", "#facc15");
       c.soundMgr.setBossMusic(false);
     } else {
       this.callbacks.onExplosion(btx, bty, "#fde047", 3);
@@ -214,12 +193,5 @@ export class CollisionSystem {
   private onPlayerHitBoss(): void {
     if (this.ctx.gameState !== "playing" || !this.ctx.bossSprite) return;
     this.callbacks.onPlayerHit();
-  }
-
-  private onPlayerCollectPowerUp(
-    _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
-    itemObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
-  ): void {
-    this.callbacks.onCollectPowerUp(itemObj as Phaser.Physics.Arcade.Sprite);
   }
 }

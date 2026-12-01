@@ -213,7 +213,12 @@ export class GameScene extends Phaser.Scene {
 
     this.ctx.simTime += clampedDelta;
     this.playerSystem.update(dtFactor);
-    this.enemySystem.update(() => this.bossSystem.spawn());
+    this.enemySystem.update(
+      () => this.bossSystem.spawn(),
+      this.playerSystem.sprite.x,
+      this.playerSystem.sprite.y,
+      clampedDelta
+    );
     this.bossSystem.update(dtFactor, this.playerSystem.sprite.x, this.playerSystem.sprite.y);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
@@ -247,7 +252,6 @@ export class GameScene extends Phaser.Scene {
     const H = this.scale.height;
 
     this.playerSystem.cleanupOffscreen(W, H);
-    this.enemySystem.cleanupOffscreen(H);
     for (const child of this.enemyBullets.getChildren()) {
       const s = child as Phaser.Physics.Arcade.Sprite;
       if (s.active && (s.y > H + 24 || s.y < -24 || s.x < -24 || s.x > W + 24)) {

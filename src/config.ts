@@ -1,9 +1,10 @@
 import type { EnemyShape, EnemyTier, MusicTrack } from "./types";
 
-// Hệ số phóng kích cỡ hình ảnh (chủ dự án chốt 2026-12-01, giảm lại cùng ngày): quái x1,4 và người chơi x1,1 so với kích cỡ gốc.
+// Hệ số phóng kích cỡ hình ảnh (chủ dự án chốt 2026-12-01): quái x1,6, người chơi x1,15, Boss x1,3 so với kích cỡ gốc.
 // Đổi số ở đây là đủ: kích cỡ sprite, hitbox và texture đều theo.
-const PLAYER_SCALE = 1.1;
-const ENEMY_SCALE = 1.4;
+const PLAYER_SCALE = 1.15;
+const ENEMY_SCALE = 1.6;
+const BOSS_SCALE = 1.3;
 
 function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT: number } {
   return { WIDTH: Math.round(width * ENEMY_SCALE), HEIGHT: Math.round(height * ENEMY_SCALE) };
@@ -109,10 +110,45 @@ export const GAME_CONFIG = {
   },
 
   ENEMY: {
-    // Tạm thời (GĐ2a): sinh theo nhịp cố định, bốc theo trọng số, rơi thẳng xuống. GĐ2b thêm hành vi,
-    // GĐ3 thay bằng Spawner.
+    // Tạm thời (GĐ2b): sinh theo nhịp cố định, bốc theo trọng số. GĐ3 thay bằng Spawner.
     SPAWN_MS: 1100,
-    TEMP_SPEED_Y: 4,
+    // Tạm thời: quái có screen wrap nên không tự rơi khỏi màn hình; chặn số quái cùng lúc cho tới khi GĐ3 có Spawner.
+    TEMP_MAX_ALIVE: 14,
+    // Hành vi (GĐ2b, ROGUELITE_PLAN §6.1). Tốc độ tính theo "px mỗi khung 60 FPS" (nhân PHYSICS.FPS_SCALE ra px/giây).
+    // Giá trị tạm, chủ dự án chỉnh sau.
+    BEHAVIOR: {
+      // Quái trượt vào từ mép trên rồi dừng ở hàng chờ (y ngẫu nhiên trong [HOLD_Y_MIN, HOLD_Y_MAX]).
+      ENTER_SPEED: 5,
+      HOLD_Y_MIN: 120,
+      HOLD_Y_MAX: 300,
+      // Tốc độ gốc: Tam giác, Vuông, Tròn là tốc độ lao; Máy bay giấy là tốc độ bám đuổi.
+      MOVE_SPEED: {
+        triangle: 7,
+        square: 6,
+        circle: 7,
+        paperPlane: 3.8
+      } satisfies Record<EnemyShape, number>,
+      // Telegraph: khựng, đổi màu và phát sáng viền (nhấp nháy giữa texture thường và texture cảnh báo).
+      TELEGRAPH_MS: 800,
+      TELEGRAPH_BLINK_MS: 110,
+      TELEGRAPH_COLOR: "#ff3b30",
+      // Độ mờ glow viền bản cảnh báo (tối đa bằng TEXTURE_PAD, lớn hơn sẽ bị cắt ở mép texture).
+      TELEGRAPH_GLOW_BLUR: 10,
+      // Tròn lảng vảng phía trên HOVER_MS + ngẫu nhiên [0, HOVER_JITTER_MS] rồi telegraph và lao vào vị trí người chơi.
+      HOVER_MS: 2400,
+      HOVER_JITTER_MS: 1000,
+      HOVER_SPEED_X: 2.2,
+      HOVER_EDGE_MARGIN: 90,
+      // Vuông lao zic-zac: đổi hướng ngang mỗi ZIGZAG_HALF_PERIOD_MS.
+      ZIGZAG_SPEED_X: 3.2,
+      ZIGZAG_HALF_PERIOD_MS: 450,
+      // Máy bay giấy: tốc độ quay tối đa về phía người chơi (radian mỗi giây). Nhỏ hơn thì lao đảo rộng hơn, dễ né hơn.
+      CHASE_TURN_RATE: 2.6,
+      // Tăng tốc khi lao trật: cộng tuyến tính theo số lần trật, trần MISS_SPEED_CAP lần tốc độ gốc (§6.1).
+      MISS_SPEED_STEP_AIMED: 0.5,
+      MISS_SPEED_STEP_UNAIMED: 0.25,
+      MISS_SPEED_CAP: 3.5
+    },
     TEMP_SPAWN_WEIGHTS: {
       circle: 3,
       triangle: 2,
@@ -120,9 +156,14 @@ export const GAME_CONFIG = {
       paperPlane: 1
     } satisfies Record<EnemyShape, number>,
     HIT_FLASH_MS: 70,
+    // Độ đậm lớp trắng phủ lên quái khi nháy (0 = không nháy, 1 = trắng xóa). Chỉnh thấp nếu vẫn chói mắt.
+    HIT_FLASH_STRENGTH: 0.35,
+    // Hit punch: trúng đạn thì quái phình thêm HIT_PUNCH_SCALE (0,14 = +14%) rồi thu về cỡ gốc trong HIT_PUNCH_MS.
+    HIT_PUNCH_SCALE: 0.14,
+    HIT_PUNCH_MS: 140,
     // Lề texture để chừa chỗ cho glow viền neon.
     TEXTURE_PAD: 10,
-    // Quái nhỏ lại (x1,4) nên chữ HP nhỏ theo để vừa lòng hình.
+    // Chữ HP (26px) cần chỉnh lại nếu đổi ENEMY_SCALE nhiều: quái to hơn thì có thể tăng.
     HP_LABEL_FONT_PX: 26,
     // Dịch nhãn HP lên (px, âm = lên) để nằm ở phần rộng của hình: tam giác mũi xuống và máy bay giấy hẹp ở giữa.
     // Tấm nền tối vẽ trong texture quái cũng dùng đúng độ lệch này (xem enemyShape.ts).
@@ -145,8 +186,12 @@ export const GAME_CONFIG = {
     // Tạm thời (GĐ0): Boss xuất hiện theo thời gian chơi. GĐ3 thay bằng Boss Wave (phút 4, 7, 10).
     TEMP_FIRST_AT_MS: 60000,
     TEMP_INTERVAL_MS: 60000,
-    WIDTH: 164,
-    HEIGHT: 112,
+    // Kích cỡ gốc 164x112 (các số đo trong textures.ts tính theo kích cỡ này), nhân với BOSS_SCALE.
+    SCALE: BOSS_SCALE,
+    BASE_WIDTH: 164,
+    BASE_HEIGHT: 112,
+    WIDTH: Math.round(164 * BOSS_SCALE),
+    HEIGHT: Math.round(112 * BOSS_SCALE),
     SPEED_X: 3.2,
     ENTER_SPEED_Y: 2.2,
     TARGET_TOP_OFFSET: 120,
@@ -156,6 +201,8 @@ export const GAME_CONFIG = {
     ENRAGED_SPEED_MUL: 1.25,
     ENRAGED_SHOOT_INTERVAL_MUL: 0.75,
     HIT_FLASH_MS: 70,
+    // Độ đậm lớp trắng phủ lên Boss khi nháy (0 = không nháy, 1 = trắng xóa). Boss to nên để thấp hơn quái.
+    HIT_FLASH_STRENGTH: 0.3,
     WARNING_DURATION_MS: 2200,
     SHOOT_INTERVAL_MS: 1150,
     BULLET_SPEED: 6.4

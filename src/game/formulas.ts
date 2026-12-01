@@ -123,6 +123,22 @@ export function calculateEnemyHitDamage(
   return Math.min(cap, Math.max(1, Math.round(raw)));
 }
 
+// §6.1: hệ số tốc độ sau `misses` lần lao trật. Cộng tuyến tính (không nhân lũy tiến), trần `cap` lần tốc độ gốc.
+// perMiss: 0.5 cho quái có nhắm (đạt trần 3.5 ở lần 5), 0.25 cho quái không nhắm (đạt trần ở lần 10).
+export function calculateEnemySpeedMultiplier(misses: number, perMiss: number, cap: number): number {
+  return Math.min(cap, 1 + perMiss * Math.max(0, misses));
+}
+
+// Quay góc `current` về phía `target` (radian) tối đa `maxStep`, đi theo chiều ngắn nhất qua mốc ±PI.
+// Dùng cho Máy bay giấy bám đuổi. Kết quả không được chuẩn hóa về [-PI, PI].
+export function turnToward(current: number, target: number, maxStep: number): number {
+  const twoPi = Math.PI * 2;
+  let diff = (target - current) % twoPi;
+  if (diff > Math.PI) diff -= twoPi;
+  else if (diff < -Math.PI) diff += twoPi;
+  return current + clamp(diff, -maxStep, maxStep);
+}
+
 // §4: rút gọn số hiển thị tối đa 4 ký tự, dấu phẩy thập phân: 850, 4k, 8,5k, 12k, 1M.
 // Làm tròn xuống phần rút gọn (không hiển thị nhiều hơn giá trị thật). Trên 999T hiển thị "999T".
 const COMPACT_SUFFIXES = ["k", "M", "B", "T"];

@@ -6,11 +6,13 @@ export const ENEMY_SHAPES: readonly EnemyShape[] = ["triangle", "square", "circl
 interface EnemySpec {
   // Màu viền neon và mảnh vỡ khi quái chết.
   color: string;
+  // Có nhắm mục tiêu (§6.1): quy định mức tăng tốc mỗi lần lao trật (nhắm +50%, không nhắm +25%).
+  aimed: boolean;
 }
 
 export const ENEMY_SPECS: Record<EnemyShape, EnemySpec> = {
-  triangle: { color: "#fb7185" },
-  square: { color: "#facc15" },
-  circle: { color: "#c084fc" },
-  paperPlane: { color: "#4ade80" }
+  triangle: { color: "#fb7185", aimed: false },
+  square: { color: "#facc15", aimed: false },
+  circle: { color: "#c084fc", aimed: true },
+  paperPlane: { color: "#4ade80", aimed: true }
 };

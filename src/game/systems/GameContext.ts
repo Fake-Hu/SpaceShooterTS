@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { SoundManager } from "../../audio/sound";
 import { GAME_CONFIG } from "../../config";
-import type { EnemyShape, EnemyTier, GameState } from "../../types";
+import type { EnemyPhase, EnemyShape, EnemyTier, GameState } from "../../types";
 import type { GameUI } from "../../ui/GameUI";
 import { StatsSystem } from "./StatsSystem";
 
@@ -14,8 +14,29 @@ export interface EnemyData {
   maxHp: number;
   // Thời điểm (simTime) hết nháy trắng khi trúng đạn; 0 nếu không nháy.
   hitFlashUntil: number;
+  // Thời điểm (simTime) bắt đầu hiệu ứng phình nhẹ rồi thu về khi trúng đạn (hit punch); 0 nếu không đang phình.
+  hitPunchStart: number;
   // HP đang hiển thị trên nhãn (dirty-check, tránh dựng lại text mỗi frame).
   shownHp: number;
+  // Hành vi (GĐ2b, §6.1). phaseStart và mọi mốc thời gian dùng ctx.simTime.
+  phase: EnemyPhase;
+  phaseStart: number;
+  // Thời lượng pha có giới hạn (hover, telegraph); 0 với pha khác.
+  phaseMs: number;
+  // Y dừng của hàng chờ (pha enter kết thúc khi quái xuống tới đây).
+  holdY: number;
+  // Số lần lao trật (mỗi lần vòng qua mép màn hình khi đang lao/bám đuổi), quy định hệ số tăng tốc.
+  misses: number;
+  // Hướng lao (vector đơn vị) của Tam giác, Tròn; Vuông dùng zigzagDir cho phần ngang.
+  dirX: number;
+  dirY: number;
+  // Hướng bay (radian, 0 = sang phải, PI/2 = xuống) của Máy bay giấy.
+  heading: number;
+  zigzagDir: 1 | -1;
+  nextZigzagAt: number;
+  hoverDir: 1 | -1;
+  // Đang hiển thị texture cảnh báo (nhấp nháy lúc telegraph); dirty-check để không setTexture mỗi frame.
+  warnShown: boolean;
 }
 
 interface BossData {

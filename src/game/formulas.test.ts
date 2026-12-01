@@ -5,12 +5,14 @@ import {
   calculateEffectiveAtk,
   calculateEnemyHitDamage,
   calculateEnemyHp,
+  calculateEnemySpeedMultiplier,
   calculateRunDifficulty,
   calculateSkillMultiplier,
   cdrFromRaw,
   clamp,
   expToNextLevel,
-  formatCompactNumber
+  formatCompactNumber,
+  turnToward
 } from "./formulas";
 
 describe("clamp", () => {
@@ -198,6 +200,47 @@ describe("calculateEnemyHitDamage (§6.3)", () => {
   it("never exceeds 49% of max HP in a single hit and is at least 1", () => {
     expect(calculateEnemyHitDamage(4, 2, true, 0, 100)).toBe(49);
     expect(calculateEnemyHitDamage(4, 2, true, 0, 1)).toBe(1);
+  });
+});
+
+describe("calculateEnemySpeedMultiplier (§6.1)", () => {
+  it("adds 50% per miss for aimed enemies and caps at x3.5 on the 5th miss", () => {
+    expect(calculateEnemySpeedMultiplier(0, 0.5, 3.5)).toBe(1);
+    expect(calculateEnemySpeedMultiplier(1, 0.5, 3.5)).toBeCloseTo(1.5, 6);
+    expect(calculateEnemySpeedMultiplier(3, 0.5, 3.5)).toBeCloseTo(2.5, 6);
+    expect(calculateEnemySpeedMultiplier(5, 0.5, 3.5)).toBeCloseTo(3.5, 6);
+    expect(calculateEnemySpeedMultiplier(9, 0.5, 3.5)).toBeCloseTo(3.5, 6);
+  });
+
+  it("adds 25% per miss for unaimed enemies and caps at x3.5 on the 10th miss", () => {
+    expect(calculateEnemySpeedMultiplier(4, 0.25, 3.5)).toBeCloseTo(2, 6);
+    expect(calculateEnemySpeedMultiplier(9, 0.25, 3.5)).toBeCloseTo(3.25, 6);
+    expect(calculateEnemySpeedMultiplier(10, 0.25, 3.5)).toBeCloseTo(3.5, 6);
+    expect(calculateEnemySpeedMultiplier(20, 0.25, 3.5)).toBeCloseTo(3.5, 6);
+  });
+
+  it("treats a negative miss count as zero", () => {
+    expect(calculateEnemySpeedMultiplier(-2, 0.5, 3.5)).toBe(1);
+  });
+});
+
+describe("turnToward", () => {
+  it("reaches the target when it is within one step", () => {
+    expect(turnToward(0, 0.1, 0.5)).toBeCloseTo(0.1, 6);
+  });
+
+  it("turns at most maxStep towards the target in either direction", () => {
+    expect(turnToward(0, 2, 0.5)).toBeCloseTo(0.5, 6);
+    expect(turnToward(0, -2, 0.5)).toBeCloseTo(-0.5, 6);
+  });
+
+  it("takes the short way around the +-PI boundary", () => {
+    expect(turnToward(3, -3, 0.1)).toBeCloseTo(3.1, 6);
+    expect(turnToward(-3, 3, 0.1)).toBeCloseTo(-3.1, 6);
+  });
+
+  it("does not move when already facing the target", () => {
+    expect(turnToward(1.2, 1.2, 0.5)).toBeCloseTo(1.2, 6);
   });
 });
 

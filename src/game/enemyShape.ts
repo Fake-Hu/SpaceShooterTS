@@ -5,6 +5,13 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+// Pha màu hex với trắng (k = 0 giữ nguyên, k = 1 trắng hoàn toàn).
+function lighten(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * k);
+  return `rgb(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
+
 // Dựng đường viền của một hình trong khung [left, left + width] x [top, top + height] (chưa fill/stroke).
 // Tam giác và Máy bay giấy hướng mũi xuống.
 function tracePath(
@@ -153,7 +160,9 @@ function drawDetails(
 // Vẽ một hình quái kiểu neon (viền sáng + glow) vào canvas. `pad` là lề chừa cho glow:
 // hình chiếm vùng [pad, pad + width] x [pad, pad + height].
 // Bản thường: nền tối + lớp màu chuyển sắc + chi tiết + tấm nền tối ở nơi nhãn HP (`labelOffsetY` lệch so với tâm)
-// để số luôn đọc được. Bản `flash` (nháy trắng khi trúng đạn): tô đặc một màu, không chi tiết.
+// để số luôn đọc được. Bản nháy khi trúng đạn (`flashStrength` > 0, thường 0,3-0,5): vẽ y như bản thường nhưng
+// phủ thêm lớp trắng mờ và viền sáng hơn, nên vẫn thấy màu và chi tiết (không trắng xóa); tấm nền tối vẽ sau lớp
+// trắng nên số vẫn đọc được.
 export function drawEnemyShape(
   ctx: CanvasRenderingContext2D,
   shape: EnemyShape,
@@ -163,7 +172,8 @@ export function drawEnemyShape(
   strokeColor: string,
   fillColor: string,
   labelOffsetY: number,
-  flash = false
+  flashStrength = 0,
+  glowBlur?: number
 ): void {
   const left = pad;
   const top = pad;
@@ -176,36 +186,41 @@ export function drawEnemyShape(
   ctx.fillStyle = fillColor;
   ctx.fill();
 
-  if (!flash) {
-    ctx.clip();
+  ctx.clip();
 
-    const tint = ctx.createLinearGradient(0, top, 0, bottom);
-    tint.addColorStop(0, hexToRgba(strokeColor, 0.7));
-    tint.addColorStop(1, hexToRgba(strokeColor, 0.22));
-    ctx.fillStyle = tint;
-    ctx.fillRect(left, top, width, height);
+  const tint = ctx.createLinearGradient(0, top, 0, bottom);
+  tint.addColorStop(0, hexToRgba(strokeColor, 0.7));
+  tint.addColorStop(1, hexToRgba(strokeColor, 0.22));
+  ctx.fillStyle = tint;
+  ctx.fillRect(left, top, width, height);
 
-    drawDetails(ctx, shape, left, top, width, height, strokeColor);
+  drawDetails(ctx, shape, left, top, width, height, strokeColor);
 
-    const plateY = cy + labelOffsetY;
-    const plateR = Math.min(width, height) * 0.42;
-    const plate = ctx.createRadialGradient(cx, plateY, 0, cx, plateY, plateR);
-    plate.addColorStop(0, "rgba(2, 6, 23, 0.8)");
-    plate.addColorStop(0.65, "rgba(2, 6, 23, 0.55)");
-    plate.addColorStop(1, "rgba(2, 6, 23, 0)");
-    ctx.fillStyle = plate;
+  const flashing = flashStrength > 0;
+  if (flashing) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${flashStrength})`;
     ctx.fillRect(left, top, width, height);
   }
+
+  const plateY = cy + labelOffsetY;
+  const plateR = Math.min(width, height) * 0.42;
+  const plate = ctx.createRadialGradient(cx, plateY, 0, cx, plateY, plateR);
+  plate.addColorStop(0, "rgba(2, 6, 23, 0.8)");
+  plate.addColorStop(0.65, "rgba(2, 6, 23, 0.55)");
+  plate.addColorStop(1, "rgba(2, 6, 23, 0)");
+  ctx.fillStyle = plate;
+  ctx.fillRect(left, top, width, height);
   ctx.restore();
 
-  // Viền neon vẽ sau cùng, không clip để glow tràn ra ngoài.
+  // Viền neon vẽ sau cùng, không clip để glow tràn ra ngoài. Bản nháy: viền sáng hơn và glow rộng hơn (tối đa bằng lề texture).
+  const edge = flashing ? lighten(strokeColor, 0.6) : strokeColor;
   ctx.save();
   tracePath(ctx, shape, left, top, width, height);
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
-  ctx.strokeStyle = strokeColor;
-  ctx.shadowColor = strokeColor;
-  ctx.shadowBlur = 8;
+  ctx.strokeStyle = edge;
+  ctx.shadowColor = edge;
+  ctx.shadowBlur = glowBlur ?? (flashing ? 10 : 8);
   ctx.stroke();
   ctx.restore();
 }

@@ -12,6 +12,10 @@ export interface MusicTrack {
 export type EnemyShape = "triangle" | "square" | "circle" | "paperPlane";
 export type EnemyTier = "normal" | "elite" | "super" | "boss";
 
+// Pha hành vi của quái (§6.1): enter = trượt vào hàng chờ phía trên, hover = Tròn bay lảng vảng,
+// telegraph = khựng báo hiệu, dive = lao xuống, chase = Máy bay giấy bám đuổi người chơi.
+export type EnemyPhase = "enter" | "hover" | "telegraph" | "dive" | "chase";
+
 // Đầu vào công thức HP quái (§6.2). Tỉ lệ dùng phân số: 0.1 = 10%.
 export interface EnemyHpInput {
   shape: EnemyShape;

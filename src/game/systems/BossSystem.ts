@@ -114,7 +114,14 @@ export class BossSystem {
     c.bossSprite.y = b.targetY + Math.sin(b.hoverPhase) * cfg.HOVER_AMPLITUDE;
 
     const isFlashing = c.simTime < b.hitFlashUntil;
-    const desiredKey = isFlashing ? "boss_flash" : enraged ? "boss_enraged" : "boss_normal";
+    // Nháy giữ đúng màu hiện tại (thường hoặc cuồng nộ) nên Boss không đổi màu đột ngột khi trúng đạn.
+    const desiredKey = isFlashing
+      ? enraged
+        ? "boss_enraged_flash"
+        : "boss_flash"
+      : enraged
+        ? "boss_enraged"
+        : "boss_normal";
     if (c.bossSprite.texture.key !== desiredKey) {
       c.bossSprite.setTexture(desiredKey);
     }
@@ -176,8 +183,10 @@ export class BossSystem {
         );
       }
     } else {
-      const leftX = bossSprite.x - cfg.WIDTH / 2 + 32;
-      const rightX = bossSprite.x + cfg.WIDTH / 2 - 32;
+      // 32 là khoảng cách nòng pháo tới mép boss theo kích cỡ gốc (khớp hai khối pháo trong texture).
+      const cannonInset = 32 * cfg.SCALE;
+      const leftX = bossSprite.x - cfg.WIDTH / 2 + cannonInset;
+      const rightX = bossSprite.x + cfg.WIDTH / 2 - cannonInset;
       spawnBullet(leftX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", 7);
       spawnBullet(rightX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", 7);
     }

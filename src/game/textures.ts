@@ -12,6 +12,11 @@ export function enemyTextureKey(shape: EnemyShape, hit = false): string {
   return hit ? `enemy_${shape}_hit` : `enemy_${shape}`;
 }
 
+// Bản cảnh báo telegraph (đổi màu + glow viền), nhấp nháy xen kẽ với bản thường.
+export function enemyWarnTextureKey(shape: EnemyShape): string {
+  return `enemy_${shape}_warn`;
+}
+
 const ENEMY_FILL = "rgba(2, 6, 23, 0.85)";
 
 function createCanvasTexture(
@@ -59,7 +64,7 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.restore();
   });
 
-  // 3. Quái (4 hình neon; mỗi hình có bản bình thường và bản nháy trắng khi trúng đạn)
+  // 3. Quái (4 hình neon; mỗi hình có bản bình thường, bản nháy trắng khi trúng đạn và bản cảnh báo telegraph)
   const enemyPad = GAME_CONFIG.ENEMY.TEXTURE_PAD;
   for (const shape of ENEMY_SHAPES) {
     const { WIDTH, HEIGHT } = GAME_CONFIG.ENEMY.SIZE[shape];
@@ -70,7 +75,31 @@ export function generateGameTextures(scene: Phaser.Scene): void {
       drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, ENEMY_SPECS[shape].color, ENEMY_FILL, labelOffsetY);
     });
     createCanvasTexture(scene, enemyTextureKey(shape, true), texW, texH, (ctx) => {
-      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, "#ffffff", "#ffffff", labelOffsetY, true);
+      drawEnemyShape(
+        ctx,
+        shape,
+        WIDTH,
+        HEIGHT,
+        enemyPad,
+        ENEMY_SPECS[shape].color,
+        ENEMY_FILL,
+        labelOffsetY,
+        GAME_CONFIG.ENEMY.HIT_FLASH_STRENGTH
+      );
+    });
+    createCanvasTexture(scene, enemyWarnTextureKey(shape), texW, texH, (ctx) => {
+      drawEnemyShape(
+        ctx,
+        shape,
+        WIDTH,
+        HEIGHT,
+        enemyPad,
+        GAME_CONFIG.ENEMY.BEHAVIOR.TELEGRAPH_COLOR,
+        ENEMY_FILL,
+        labelOffsetY,
+        0,
+        GAME_CONFIG.ENEMY.BEHAVIOR.TELEGRAPH_GLOW_BLUR
+      );
     });
   }
 
@@ -97,11 +126,14 @@ export function generateGameTextures(scene: Phaser.Scene): void {
   drawEnemyBullet("ebullet_pink", "#fb7185", 7);
   drawEnemyBullet("ebullet_orange", "#f97316", 9);
 
-  // 6. Boss (thường, cuồng nộ, nháy trúng đạn)
-  const bossW = GAME_CONFIG.BOSS.WIDTH;
-  const bossH = GAME_CONFIG.BOSS.HEIGHT;
-  const drawBoss = (key: string, outer: string, inner: string, core: string) => {
-    createCanvasTexture(scene, key, bossW, bossH, (ctx) => {
+  // 6. Boss (thường, cuồng nộ và hai bản nháy tương ứng). Các số đo bên dưới tính theo kích cỡ gốc nên scale cả canvas.
+  // Bản nháy (flashStrength > 0) vẽ y như bản gốc rồi phủ lớp trắng mờ chỉ lên phần đã vẽ, nên không trắng xóa.
+  const boss = GAME_CONFIG.BOSS;
+  const bossW = boss.BASE_WIDTH;
+  const bossH = boss.BASE_HEIGHT;
+  const drawBoss = (key: string, outer: string, inner: string, core: string, flashStrength = 0) => {
+    createCanvasTexture(scene, key, boss.WIDTH, boss.HEIGHT, (ctx) => {
+      ctx.scale(boss.SCALE, boss.SCALE);
       const cx = bossW / 2;
       const cy = bossH / 2;
 
@@ -137,11 +169,22 @@ export function generateGameTextures(scene: Phaser.Scene): void {
       ctx.arc(cx, cy - 3, 16, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+
+      if (flashStrength > 0) {
+        // source-atop: chỉ tô lên pixel đã có, không tràn ra nền trong suốt quanh Boss.
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = "source-atop";
+        ctx.fillStyle = `rgba(255, 255, 255, ${flashStrength})`;
+        ctx.fillRect(0, 0, boss.WIDTH, boss.HEIGHT);
+        ctx.restore();
+      }
     });
   };
   drawBoss("boss_normal", "#7e22ce", "#a855f7", "#38bdf8");
   drawBoss("boss_enraged", "#991b1b", "#ef4444", "#fde047");
-  drawBoss("boss_flash", "#fde047", "#ffffff", "#fde047");
+  drawBoss("boss_flash", "#7e22ce", "#a855f7", "#38bdf8", boss.HIT_FLASH_STRENGTH);
+  drawBoss("boss_enraged_flash", "#991b1b", "#ef4444", "#fde047", boss.HIT_FLASH_STRENGTH);
 
   // 7. Hạt nổ & ngôi sao nền
   createCanvasTexture(scene, "particle_dot", 8, 8, (ctx) => {

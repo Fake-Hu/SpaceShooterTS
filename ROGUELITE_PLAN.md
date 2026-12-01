@@ -42,6 +42,7 @@
 | 21 | Thuộc tính ghi "Hồi chiêu +X%" (làm chậm) = **X âm** trong điểm hồi chiêu thô, không qua soft lock. |
 | 22 | **Mỗi "xN lần sát thương" trong một nâng cấp chỉ là MỘT thừa số duy nhất** trong Bội số thực tế, không nhân dồn lũy thừa. Với dạng "×1,15 mỗi số lượng" (Bom nhiệt hạch) thì thừa số = `1 + 0,15 × n` (tuyến tính), không phải `1,15^n`. Áp dụng cho mọi nâng cấp có "x lần sát thương". |
 | 23 | **Font chữ** (thay quyết định cũ Bebas Neue/ExcelsiorSans/Mikodacs, chủ dự án đổi 2026-12-01 để theo phong cách Honkai Star Rail): **D-DIN** (Regular, Bold, Condensed Bold) **chỉ cho số** (số sát thương, HP trên khối, HP/chỉ số trong HUD); **Barlow** (Medium, SemiBold, Bold) cho mọi chữ còn lại, vì D-DIN không có dấu tiếng Việt (xem §11b). Cả hai giấy phép OFL, file ở `public/fonts/`. |
+| 24 | **Thêm bước "Juice" (cảm giác đã tay)**, chia hai đợt: **Juice-1 sau GĐ2c** (hiệu ứng lúc bắn trúng, lúc quái chết, tàu và đạn) và **Juice-2 sau GĐ5** (bloom/glow, âm thanh, tinh chỉnh theo kỹ năng thật). Chủ dự án duyệt 2026-12-01. Các hiệu ứng nằm sẵn trong GĐ2b và GĐ4 (telegraph, hạt EXP, âm "tink"...) không đưa vào Juice. |
 
 **Chưa chốt (dùng giá trị tạm, người dùng chỉnh sau):**
 - Base HP riêng của Boss: tạm dùng Base HP của Tròn (200 × 2 = 400), nhân bậc Boss x25.
@@ -384,10 +385,12 @@ Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp ch
 ### Trạng thái
 - [x] **GĐ0**: Dọn lõi cũ (xong và đã test 2026-12-01)
 - [x] **GĐ1**: Chỉ số và công thức thuần (có unit test) (xong và đã test 2026-12-01)
-- [ ] **GĐ2**: Quái mới, HP, hiển thị số
+- [ ] **GĐ2**: Quái mới, HP, hiển thị số (2a nền/HP/số xong và đã test 2026-12-01; 2b hành vi đã code 2026-12-01, `untested`; còn 2c va chạm/sát thương nhận)
+- [ ] **Juice-1**: Cảm giác đã tay, đợt 1 (sau GĐ2c)
 - [ ] **GĐ3**: Spawner 3 tầng và Boss Wave
 - [ ] **GĐ4**: EXP, cấp độ, màn chọn thẻ (khung)
 - [ ] **GĐ5**: Kỹ năng thật (từng kỹ năng một)
+- [ ] **Juice-2**: Cảm giác đã tay, đợt 2 (sau GĐ5)
 - [ ] **GĐ6**: Power-up mới, menu tạm dừng, Dev Mode, màn kết thúc, tài liệu
 - [ ] **Sau cùng**: Endless Mode, Overlevel Lv100+, Chúc phúc, Di vật, bỏ `LEVEL_CAP_TEMP`
 
@@ -407,6 +410,17 @@ Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp ch
 - **File dự kiến:** `EnemySystem.ts`, `data/enemies.ts` (mới), `textures` (vẽ procedural), `CollisionSystem.ts`, `EffectsSystem.ts`, `formulas.ts`.
 - **Xong khi:** 4 loại quái chạy đúng hành vi, sát thương/HP hiển thị đúng định dạng.
 
+### Juice-1: Cảm giác đã tay, đợt 1 (làm sau GĐ2c)
+- **Mục tiêu:** làm mỗi phát bắn trúng và mỗi con quái chết "đã tay". Không phụ thuộc kỹ năng nên làm sớm được.
+- **Đã xong trước (2026-12-01):** số sát thương pop, quái có màu + chi tiết, hit punch cho quái (phình nhẹ rồi thu về), nháy dịu khi trúng đạn (quái và Boss).
+- **Nhóm A, lúc bắn trúng:** hit-stop (khựng 30-60 ms khi quái chết, 80-100 ms khi chí mạng và hạ Boss), rung camera theo cỡ sát thương (hiện chỉ có rung ở Boss), hit punch nhẹ cho Boss (khoảng 3-4%), số sát thương to và đậm hơn theo mốc sát thương.
+- **Nhóm B, lúc quái chết:** mảnh vỡ hình khối đúng hình của quái (thay hạt tròn hiện tại), vòng sóng xung kích nở nhanh rồi mờ kèm tia chớp trắng rất ngắn, bậc cao (Tinh anh, Siêu cấp, Boss) nổ lớn và rung mạnh hơn.
+- **Nhóm C, tàu và đạn:** ánh lóe ở nòng súng, lửa đẩy sau tàu, vệt đuôi đạn mờ dần, tàu nghiêng nhẹ theo hướng di chuyển, viền tàu nháy khi nhận sát thương, viền đỏ nhạt khi HP thấp.
+- **File dự kiến:** `EffectsSystem.ts`, `PlayerSystem.ts`, `EnemySystem.ts`, `BossSystem.ts`, `CollisionSystem.ts`, `textures.ts`, `config.ts` (nhóm hằng số mới cho từng hiệu ứng).
+- **Quy ước:** dùng pool, không tạo tween theo từng va chạm, mọi thời gian theo `ctx.simTime`; mỗi hiệu ứng có hệ số trong `config.ts` để chỉnh hoặc tắt; rung màn hình tôn trọng cài đặt `shakeEnabled` sẵn có.
+- **Đã chốt (2026-12-01):** hit-stop **chỉ khựng hình ảnh** (không dừng `simTime`, nên cooldown và nhịp sinh quái không lệch). Mọi đợt vẫn lập kế hoạch chi tiết, chờ duyệt rồi mới sửa code.
+- **Xong khi:** từng hiệu ứng chạy được, không có cấp phát mới trong `update`, bật/tắt hoặc chỉnh được bằng hằng số, chủ dự án thấy bắn trúng và hạ quái "đã" hơn mà không chói mắt.
+
 ### GĐ3: Spawner và Boss Wave
 - **Làm:** `SpawnSystem.ts`: Túi ngẫu nhiên (Bộ 1 đã có số liệu, Bộ khác đề xuất), Format Wave, Boss Wave (đồng hồ dừng, cận vệ, điều kiện qua, thắng ở phút 10). `BossSystem` tái dùng với HP theo công thức.
 - **Xong khi:** đồng hồ trận, 3 mốc Boss ở phút 4/7/10, Format Wave thả đội hình, thắng trận hiển thị màn Chiến thắng (khung).
@@ -419,6 +433,14 @@ Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp ch
 - **Làm:** `SkillSystem.ts` + `data/skills.ts`; mỗi kỹ năng một lượt, **thứ tự đề xuất:** Đạn Năng Lượng → Đạn bắn tỉa → Sốc Điện → Bom lửa → Trợ thủ → Hạt năng lượng. Mỗi kỹ năng: khai báo dữ liệu (gốc, từng cấp, thuộc tính), hành vi, hồi chiêu riêng theo X, `damageBonus`, hiệu ứng.
 - **Quan trọng:** trước khi code mỗi kỹ năng, hỏi người dùng các điểm ⚠ trong §9.
 - **Xong khi:** từng kỹ năng chạy từ Lv1 đến cấp thuộc tính, mỗi lựa chọn thuộc tính test được.
+
+### Juice-2: Cảm giác đã tay, đợt 2 (làm sau GĐ5)
+- **Mục tiêu:** hoàn thiện hình ảnh và âm thanh khi đã có kỹ năng thật để cân chỉnh.
+- **Nhóm D, hình ảnh tổng thể:** bloom/glow toàn màn hình qua `Filters` của Phaser 4 (cần công tắc trong Cài đặt, đo hiệu năng trên máy yếu; đọc skill `filters-and-postfx` trước khi viết), quang sai màu rất nhẹ lúc rung mạnh (tùy chọn).
+- **Nhóm E, âm thanh:** âm khác nhau theo cỡ sát thương, âm riêng cho chí mạng, biến thiên cao độ nhẹ để bắn dồn không đơn điệu.
+- **Tinh chỉnh:** cân lại độ rung, hit-stop, bloom, cỡ số sát thương theo từng kỹ năng thật (Đạn Năng Lượng, Sốc Điện, Bom lửa...).
+- **Rủi ro:** bloom tốn GPU; cần phương án tắt và kiểm tra FPS. Âm thanh phụ thuộc file âm mới (hỏi chủ dự án nguồn âm).
+- **Xong khi:** bloom bật/tắt được và không tụt FPS đáng kể, âm thanh theo cỡ sát thương hoạt động, chủ dự án xác nhận.
 
 ### GĐ6: Hoàn thiện
 - **Làm:** 3 power-up mới (§8.3), menu tạm dừng (liệt kê chỉ số + danh sách nâng cấp, bấm Atk để xem số cộng thêm), Dev Mode (§11), màn kết thúc (thắng/thua, §2 mục 10), định nghĩa lại thành tựu theo hướng dẫn của người dùng, cập nhật `README.md` + `AGENTS.md`.

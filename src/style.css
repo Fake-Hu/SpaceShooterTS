@@ -1,6 +1,95 @@
+/* ===== Font (file ở public/fonts/, giấy phép OFL) =====
+   DDIN / DDINCondensed: D-DIN, chỉ dùng cho số.
+   GameText: font ghép. Chữ số và % + × / lấy từ D-DIN (unicode-range), mọi ký tự còn lại lấy từ Barlow
+   vì D-DIN không có dấu tiếng Việt. Khi đổi font, nhớ cập nhật GAME_CONFIG.FONT trong config.ts. */
+@font-face {
+  font-family: "DDIN";
+  src: url("/fonts/D-DIN.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DDIN";
+  src: url("/fonts/D-DIN-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DDINCondensed";
+  src: url("/fonts/D-DINCondensed-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* GameText: mỗi weight gồm Barlow (khai báo trước, phủ mọi ký tự) rồi D-DIN chỉ phần số (khai báo sau).
+   Trình duyệt chọn weight trước rồi mới xét unicode-range, nên mọi weight dùng trong game (400-700) đều phải có
+   cả hai face; face khai báo sau thắng khi trùng ký tự. Weight 400 dùng chung file Barlow Medium. */
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/Barlow-Medium.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/D-DIN.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0025, U+002B, U+002F, U+0030-0039, U+00D7;
+}
+
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/Barlow-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/D-DIN.otf") format("opentype");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0025, U+002B, U+002F, U+0030-0039, U+00D7;
+}
+
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/Barlow-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/D-DIN-Bold.otf") format("opentype");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0025, U+002B, U+002F, U+0030-0039, U+00D7;
+}
+
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/Barlow-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "GameText";
+  src: url("/fonts/D-DIN-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0025, U+002B, U+002F, U+0030-0039, U+00D7;
+}
+
 :root {
-  --font-display: "Orbitron", "Chakra Petch", sans-serif;
-  --font-ui: "Chakra Petch", "Segoe UI", sans-serif;
+  --font-display: "GameText", "Segoe UI", sans-serif;
+  --font-ui: "GameText", "Segoe UI", sans-serif;
+  --font-number: "DDIN", "GameText", sans-serif;
   --cyan: #38bdf8;
   --cyan-bright: #22d3ee;
   --amber: #facc15;
@@ -372,8 +461,9 @@ body {
 }
 
 .hp-text {
-  font-family: var(--font-display);
+  font-family: var(--font-number);
   font-size: 10px;
+  font-weight: 700;
   color: #cbd5e1;
   text-align: right;
 }

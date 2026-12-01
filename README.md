@@ -43,7 +43,7 @@ src/
     AchievementManager.ts  # Logic theo dõi & mở khóa thành tựu
     dom.ts                 # Tiện ích truy xuất phần tử DOM
   game/
-    BootScene.ts           # Sinh texture tại lúc khởi động
+    BootScene.ts           # Nạp font, sinh texture tại lúc khởi động
     GameScene.ts           # Điều phối vòng lặp game & trạng thái
     PhaserBackground.ts    # Nền không gian nhiều lớp
     textures.ts            # Sinh texture bằng Canvas2D
@@ -59,6 +59,8 @@ src/
       BossSystem.ts        # Spawn, di chuyển, pattern đạn của Boss
       CollisionSystem.ts   # Quản lý Arcade overlap & gỡ collider boss
 ```
+
+`public/fonts/` chứa font (D-DIN chỉ cho số, Barlow cho mọi chữ còn lại, giấy phép OFL kèm theo); `@font-face` nằm trong `src/style.css`, chuỗi font và danh sách nạp trước ở `GAME_CONFIG.FONT`.
 
 ## Ghi chú kiến trúc
 

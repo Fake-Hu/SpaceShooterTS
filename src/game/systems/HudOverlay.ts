@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
-import { GAME_CANVAS_FONT, type GameContext } from "./GameContext";
+import type { GameContext } from "./GameContext";
 
 export class HudOverlay {
   private readonly scene: Phaser.Scene;
@@ -30,7 +30,7 @@ export class HudOverlay {
     this.bossHpGraphics = scene.add.graphics().setDepth(20);
     this.bossHpText = scene.add
       .text(W / 2, hud.BOSS_BAR_Y + 13, "", {
-        fontFamily: GAME_CANVAS_FONT,
+        fontFamily: GAME_CONFIG.FONT.TEXT,
         fontSize: "15px",
         fontStyle: "bold",
         color: "#fca5a5"
@@ -49,7 +49,7 @@ export class HudOverlay {
 
     this.bossWarningText = scene.add
       .text(W / 2, warnY + hud.WARNING_HEIGHT / 2, "CẢNH BÁO: BOSS SẮP XUẤT HIỆN!", {
-        fontFamily: GAME_CANVAS_FONT,
+        fontFamily: GAME_CONFIG.FONT.TEXT,
         fontSize: "21px",
         fontStyle: "bold",
         color: "#fef08a"

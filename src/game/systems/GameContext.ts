@@ -5,8 +5,6 @@ import type { EnemyShape, EnemyTier, GameState } from "../../types";
 import type { GameUI } from "../../ui/GameUI";
 import { StatsSystem } from "./StatsSystem";
 
-export const GAME_CANVAS_FONT = "Orbitron, Rajdhani, 'Segoe UI', sans-serif";
-
 export type InputAction = "left" | "right" | "up" | "down" | "shoot";
 
 export interface EnemyData {

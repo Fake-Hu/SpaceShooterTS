@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { formatCompactNumber } from "../formulas";
-import { GAME_CANVAS_FONT, type GameContext } from "./GameContext";
+import type { GameContext } from "./GameContext";
 
 interface FloatingTextItem {
   obj: Phaser.GameObjects.Text;
@@ -10,12 +10,18 @@ interface FloatingTextItem {
   startY: number;
 }
 
+interface DamageNumberItem extends FloatingTextItem {
+  // Cỡ chữ cuối cùng và cỡ lúc vừa bật ra (pop), đặt lại mỗi lần dùng slot.
+  baseScale: number;
+  peakScale: number;
+}
+
 export class EffectsSystem {
   private readonly scene: Phaser.Scene;
   private readonly ctx: GameContext;
   private readonly explosionEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly floatingTextPool: FloatingTextItem[] = [];
-  private readonly damageNumberPool: FloatingTextItem[] = [];
+  private readonly damageNumberPool: DamageNumberItem[] = [];
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -36,7 +42,7 @@ export class EffectsSystem {
     for (let i = 0; i < 16; i++) {
       const obj = scene.add
         .text(0, 0, "", {
-          fontFamily: GAME_CANVAS_FONT,
+          fontFamily: GAME_CONFIG.FONT.TEXT,
           fontSize: "18px",
           fontStyle: "bold",
           color: "#ffffff"
@@ -57,12 +63,12 @@ export class EffectsSystem {
           fontStyle: "bold",
           color: dn.COLOR,
           stroke: "#020617",
-          strokeThickness: 3
+          strokeThickness: dn.STROKE_PX
         })
         .setOrigin(0.5)
         .setDepth(16)
         .setVisible(false);
-      this.damageNumberPool.push({ obj, active: false, elapsed: 0, startY: 0 });
+      this.damageNumberPool.push({ obj, active: false, elapsed: 0, startY: 0, baseScale: 1, peakScale: 1 });
     }
   }
 
@@ -101,13 +107,13 @@ export class EffectsSystem {
     slot.obj.setVisible(true);
   }
 
-  // Số sát thương nhảy lên, tối đa 4 ký tự (850, 4k, 8,5k, 12k). Chí mạng: màu vàng, phóng to.
+  // Số sát thương bật lên (pop), tối đa 4 ký tự (850, 4k, 8,5k, 12k). Chí mạng: màu vàng, to hơn, viền dày, bật mạnh hơn.
   addDamageNumber(x: number, y: number, damage: number, isCrit: boolean): void {
     const dn = GAME_CONFIG.DAMAGE_NUMBER;
     const pool = this.damageNumberPool;
     if (pool.length === 0) return;
 
-    let slot: FloatingTextItem | undefined;
+    let slot: DamageNumberItem | undefined;
     let oldest = pool[0];
     for (const item of pool) {
       if (!item.active) {
@@ -118,14 +124,18 @@ export class EffectsSystem {
     }
     slot ??= oldest;
 
-    const startX = x + (Math.random() - 0.5) * dn.JITTER_X;
+    const startX = x + (Math.random() - 0.5) * (isCrit ? dn.CRIT_JITTER_X : dn.JITTER_X);
     const color = isCrit ? dn.CRIT_COLOR : dn.COLOR;
+    const stroke = isCrit ? dn.CRIT_STROKE_PX : dn.STROKE_PX;
     slot.active = true;
     slot.elapsed = 0;
     slot.startY = y;
+    slot.baseScale = isCrit ? dn.CRIT_SCALE : 1;
+    slot.peakScale = slot.baseScale * (isCrit ? dn.CRIT_POP_SCALE : dn.POP_SCALE);
     slot.obj.setText(formatCompactNumber(damage));
     if (slot.obj.style.color !== color) slot.obj.setColor(color);
-    slot.obj.setScale(isCrit ? dn.CRIT_SCALE : 1);
+    if (slot.obj.style.strokeThickness !== stroke) slot.obj.setStroke("#020617", stroke);
+    slot.obj.setScale(slot.peakScale);
     slot.obj.setPosition(startX, y);
     slot.obj.setAlpha(1);
     slot.obj.setVisible(true);
@@ -133,12 +143,29 @@ export class EffectsSystem {
 
   updateFloatingTexts(deltaMs: number): void {
     this.stepPool(this.floatingTextPool, deltaMs, 750, 60);
-    this.stepPool(
-      this.damageNumberPool,
-      deltaMs,
-      GAME_CONFIG.DAMAGE_NUMBER.DURATION_MS,
-      GAME_CONFIG.DAMAGE_NUMBER.RISE_PX
-    );
+    this.stepDamageNumbers(deltaMs);
+  }
+
+  // Bật to rồi thu về (bình phương, nhanh rồi chậm), bay lên giảm tốc, chỉ mờ ở đoạn cuối.
+  private stepDamageNumbers(deltaMs: number): void {
+    const dn = GAME_CONFIG.DAMAGE_NUMBER;
+    for (const item of this.damageNumberPool) {
+      if (!item.active) continue;
+      item.elapsed += deltaMs;
+      const t = item.elapsed / dn.DURATION_MS;
+      if (t >= 1) {
+        item.active = false;
+        item.obj.setVisible(false);
+        continue;
+      }
+      const inv = 1 - t;
+      item.obj.y = item.startY - dn.RISE_PX * (1 - inv * inv * inv);
+
+      const popLeft = 1 - Math.min(1, item.elapsed / dn.POP_MS);
+      item.obj.setScale(item.baseScale + (item.peakScale - item.baseScale) * popLeft * popLeft);
+
+      item.obj.alpha = t < dn.FADE_START ? 1 : 1 - (t - dn.FADE_START) / (1 - dn.FADE_START);
+    }
   }
 
   private stepPool(pool: FloatingTextItem[], deltaMs: number, duration: number, rise: number): void {

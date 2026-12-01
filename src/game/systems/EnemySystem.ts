@@ -57,7 +57,7 @@ export class EnemySystem {
         enemy.setTexture(enemyTextureKey(data.shape));
       }
 
-      label.setPosition(enemy.x, enemy.y);
+      label.setPosition(enemy.x, enemy.y + GAME_CONFIG.ENEMY.HP_LABEL_OFFSET_Y[data.shape]);
       if (data.shownHp !== data.hp) {
         data.shownHp = data.hp;
         label.setText(formatCompactNumber(data.hp));
@@ -89,7 +89,7 @@ export class EnemySystem {
   cleanupOffscreen(height: number): void {
     for (const child of this.group.getChildren()) {
       const s = child as Phaser.Physics.Arcade.Sprite;
-      if (s.active && s.y > height + 40) {
+      if (s.active && s.y - s.displayHeight / 2 > height) {
         this.release(s);
       }
     }
@@ -149,7 +149,7 @@ export class EnemySystem {
     if (!label) {
       label = this.scene.add
         .text(x, y, "", {
-          fontFamily: GAME_CONFIG.FONT.NUMBER,
+          fontFamily: GAME_CONFIG.FONT.NUMBER_CONDENSED,
           fontSize: `${cfg.HP_LABEL_FONT_PX}px`,
           fontStyle: "bold",
           color: "#ffffff",
@@ -161,7 +161,7 @@ export class EnemySystem {
       this.hpLabels.set(enemy, label);
     }
     label.setText(formatCompactNumber(hp));
-    label.setPosition(x, y);
+    label.setPosition(x, y + cfg.HP_LABEL_OFFSET_Y[shape]);
     label.setVisible(true);
   }
 }

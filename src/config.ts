@@ -1,5 +1,14 @@
 import type { EnemyShape, EnemyTier, MusicTrack } from "./types";
 
+// Hệ số phóng kích cỡ hình ảnh (chủ dự án chốt 2026-12-01, giảm lại cùng ngày): quái x1,4 và người chơi x1,1 so với kích cỡ gốc.
+// Đổi số ở đây là đủ: kích cỡ sprite, hitbox và texture đều theo.
+const PLAYER_SCALE = 1.1;
+const ENEMY_SCALE = 1.4;
+
+function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT: number } {
+  return { WIDTH: Math.round(width * ENEMY_SCALE), HEIGHT: Math.round(height * ENEMY_SCALE) };
+}
+
 export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
   CANVAS_HEIGHT: 1280,
@@ -11,8 +20,12 @@ export const GAME_CONFIG = {
   },
 
   PLAYER: {
-    WIDTH: 64,
-    HEIGHT: 70,
+    // Kích cỡ gốc 64x70 (các số đo trong shipShape.ts tính theo kích cỡ này), nhân với PLAYER_SCALE.
+    SCALE: PLAYER_SCALE,
+    BASE_WIDTH: 64,
+    BASE_HEIGHT: 70,
+    WIDTH: Math.round(64 * PLAYER_SCALE),
+    HEIGHT: Math.round(70 * PLAYER_SCALE),
     SPEED: 7.5,
     MAX_HP: 100,
     // Tạm thời (GĐ0): sát thương cố định mỗi đòn. GĐ1 thay bằng công thức §6.3 trong ROGUELITE_PLAN.md.
@@ -109,12 +122,22 @@ export const GAME_CONFIG = {
     HIT_FLASH_MS: 70,
     // Lề texture để chừa chỗ cho glow viền neon.
     TEXTURE_PAD: 10,
-    HP_LABEL_FONT_PX: 18,
+    // Quái nhỏ lại (x1,4) nên chữ HP nhỏ theo để vừa lòng hình.
+    HP_LABEL_FONT_PX: 26,
+    // Dịch nhãn HP lên (px, âm = lên) để nằm ở phần rộng của hình: tam giác mũi xuống và máy bay giấy hẹp ở giữa.
+    // Tấm nền tối vẽ trong texture quái cũng dùng đúng độ lệch này (xem enemyShape.ts).
+    HP_LABEL_OFFSET_Y: {
+      triangle: Math.round(-9 * ENEMY_SCALE),
+      square: 0,
+      circle: 0,
+      paperPlane: Math.round(-6 * ENEMY_SCALE)
+    } satisfies Record<EnemyShape, number>,
+    // Kích cỡ gốc (60x56, 56x56, 64x64, 56x60) nhân với ENEMY_SCALE.
     SIZE: {
-      triangle: { WIDTH: 60, HEIGHT: 56 },
-      square: { WIDTH: 56, HEIGHT: 56 },
-      circle: { WIDTH: 64, HEIGHT: 64 },
-      paperPlane: { WIDTH: 56, HEIGHT: 60 }
+      triangle: scaledEnemySize(60, 56),
+      square: scaledEnemySize(56, 56),
+      circle: scaledEnemySize(64, 64),
+      paperPlane: scaledEnemySize(56, 60)
     } satisfies Record<EnemyShape, { WIDTH: number; HEIGHT: number }>
   },
 
@@ -138,19 +161,34 @@ export const GAME_CONFIG = {
     BULLET_SPEED: 6.4
   },
 
-  // Font số (sát thương, HP trên khối). ExcelsiorSans (§11b) chưa có file trong repo nên tạm rơi về font dự phòng.
+  // Font (§11b). Các family khai báo bằng @font-face trong style.css (file ở public/fonts/).
+  // DDIN / DDINCondensed = D-DIN (chỉ dùng cho số). GameText = font ghép: chữ số và % + × / lấy từ D-DIN,
+  // các ký tự còn lại lấy từ Barlow (đủ dấu tiếng Việt; D-DIN không có).
   FONT: {
-    NUMBER: "ExcelsiorSans, Orbitron, 'Segoe UI', sans-serif"
+    NUMBER: "DDIN, GameText, sans-serif",
+    NUMBER_CONDENSED: "DDINCondensed, DDIN, sans-serif",
+    TEXT: "GameText, 'Segoe UI', sans-serif",
+    // Thời gian tối đa BootScene chờ nạp font (mọi @font-face trong style.css được nạp trước khi tạo scene).
+    LOAD_TIMEOUT_MS: 3000
   },
 
   // Số sát thương nhảy lên (pool cố định, không tạo/hủy theo từng lần trúng).
   DAMAGE_NUMBER: {
     POOL_SIZE: 24,
-    FONT_PX: 22,
+    FONT_PX: 34,
     DURATION_MS: 600,
     RISE_PX: 50,
     JITTER_X: 24,
+    CRIT_JITTER_X: 44,
     CRIT_SCALE: 1.3,
+    // Hiệu ứng bật (pop): số xuất hiện ở cỡ gốc x POP_SCALE rồi thu về cỡ gốc trong POP_MS (chí mạng bật mạnh hơn).
+    POP_SCALE: 1.6,
+    CRIT_POP_SCALE: 1.5,
+    POP_MS: 140,
+    // Số giữ nguyên độ rõ đến mốc này (phần trăm thời gian sống) rồi mới mờ dần.
+    FADE_START: 0.6,
+    STROKE_PX: 3,
+    CRIT_STROKE_PX: 5,
     COLOR: "#ffffff",
     CRIT_COLOR: "#fde047"
   },

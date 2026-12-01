@@ -32,11 +32,18 @@ function createCanvasTexture(
 
 export function generateGameTextures(scene: Phaser.Scene): void {
   // 1. Phi thuyền người chơi (một mẫu duy nhất; hệ thống chọn tàu sẽ thêm lại sau cùng)
-  const w = GAME_CONFIG.PLAYER.WIDTH;
-  const h = GAME_CONFIG.PLAYER.HEIGHT;
-  createCanvasTexture(scene, PLAYER_TEXTURE_KEY, w, h + 22, (ctx) => {
-    drawShipShape(ctx, 0, 0, w, h, 16);
-  });
+  const player = GAME_CONFIG.PLAYER;
+  createCanvasTexture(
+    scene,
+    PLAYER_TEXTURE_KEY,
+    player.WIDTH,
+    player.HEIGHT + Math.round(22 * player.SCALE),
+    (ctx) => {
+      // Các số đo trong drawShipShape tính theo kích cỡ gốc, nên scale cả canvas thay vì chỉ đổi w/h.
+      ctx.scale(player.SCALE, player.SCALE);
+      drawShipShape(ctx, 0, 0, player.BASE_WIDTH, player.BASE_HEIGHT, 16);
+    }
+  );
 
   // 2. Đạn người chơi
   const bw = GAME_CONFIG.BULLET.WIDTH;
@@ -58,11 +65,12 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     const { WIDTH, HEIGHT } = GAME_CONFIG.ENEMY.SIZE[shape];
     const texW = WIDTH + enemyPad * 2;
     const texH = HEIGHT + enemyPad * 2;
+    const labelOffsetY = GAME_CONFIG.ENEMY.HP_LABEL_OFFSET_Y[shape];
     createCanvasTexture(scene, enemyTextureKey(shape), texW, texH, (ctx) => {
-      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, ENEMY_SPECS[shape].color, ENEMY_FILL);
+      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, ENEMY_SPECS[shape].color, ENEMY_FILL, labelOffsetY);
     });
     createCanvasTexture(scene, enemyTextureKey(shape, true), texW, texH, (ctx) => {
-      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, "#ffffff", "#ffffff");
+      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, "#ffffff", "#ffffff", labelOffsetY, true);
     });
   }
 

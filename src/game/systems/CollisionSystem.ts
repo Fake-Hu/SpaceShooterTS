@@ -1,8 +1,10 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { ENEMY_SPECS } from "../../data/enemies";
+import type { EnemyShape, EnemyTier } from "../../types";
 import type { EnemySystem } from "./EnemySystem";
 import type { EnemyData, GameContext } from "./GameContext";
+import type { PlayerHitResult, PlayerHitSource } from "./PlayerSystem";
 
 export interface CollisionTargets {
   playerSprite: Phaser.Physics.Arcade.Sprite;
@@ -15,9 +17,20 @@ export interface CollisionTargets {
 export interface CollisionCallbacks {
   onExplosion: (x: number, y: number, color: string, count: number) => void;
   onFloatingText: (x: number, y: number, text: string, color: string) => void;
-  onDamageNumber: (x: number, y: number, damage: number, isCrit: boolean) => void;
-  onShake: (intensity: number, durationMs: number) => void;
-  onPlayerHit: () => void;
+  // damageRatio = sát thương / Atk thực tế (chọn cỡ số theo mốc, Juice-1).
+  onDamageNumber: (
+    x: number,
+    y: number,
+    damage: number,
+    isCrit: boolean,
+    damageRatio: number
+  ) => void;
+  // Khựng hình ảnh `ms` mili giây thời gian thật (Juice-1).
+  onHitStop: (ms: number) => void;
+  // Hiệu ứng khi quái / Boss chết (Juice-1): mảnh vỡ đúng hình, vòng sóng, chớp, rung theo bậc.
+  onEnemyDeath: (shape: EnemyShape, tier: EnemyTier, x: number, y: number) => void;
+  onBossDeath: (x: number, y: number) => void;
+  onPlayerHit: (source: PlayerHitSource) => PlayerHitResult;
   onBossKilled: () => void;
 }
 
@@ -27,6 +40,19 @@ export class CollisionSystem {
   private readonly targets: CollisionTargets;
   private readonly callbacks: CollisionCallbacks;
   private bossColliders: Phaser.Physics.Arcade.Collider[] = [];
+  // Nguồn đòn đánh dùng lại (overlap gọi callback mỗi frame khi đang chạm nhau, không tạo object mới mỗi lần).
+  private readonly enemyContactSource: PlayerHitSource = {
+    damageMul: 1,
+    isBossWaveCollision: false
+  };
+  private readonly bossContactSource: PlayerHitSource = {
+    damageMul: GAME_CONFIG.ENEMY_DAMAGE.BOSS_DAMAGE_MUL,
+    isBossWaveCollision: true
+  };
+  private readonly bossBulletSource: PlayerHitSource = {
+    damageMul: GAME_CONFIG.ENEMY_DAMAGE.BOSS_DAMAGE_MUL,
+    isBossWaveCollision: false
+  };
 
   constructor(
     scene: Phaser.Scene,
@@ -106,14 +132,15 @@ export class CollisionSystem {
 
     const stats = this.ctx.stats;
     const damage = stats.rollDamage(GAME_CONFIG.BULLET.TEMP_SKILL_MULTIPLIER, Math.random());
-    this.callbacks.onDamageNumber(bx, by, damage, stats.lastRollWasCrit);
+    const isCrit = stats.lastRollWasCrit;
+    this.callbacks.onDamageNumber(bx, by, damage, isCrit, damage / stats.getEffectiveAtk());
 
     const ex = enemy.x;
     const ey = enemy.y;
     if (this.targets.enemySystem.damage(enemy, damage)) {
       this.ctx.ui.achievements.notify("kill");
 
-      this.callbacks.onExplosion(ex, ey, ENEMY_SPECS[data.shape].color, 16);
+      this.callbacks.onEnemyDeath(data.shape, data.tier, ex, ey);
       this.ctx.soundMgr.playExplosion(false);
     } else {
       this.callbacks.onExplosion(bx, by, "#fde047", 4);
@@ -142,9 +169,11 @@ export class CollisionSystem {
     const bty = bullet.y;
     bullet.disableBody(true, true);
     const damage = c.stats.rollDamage(GAME_CONFIG.BULLET.TEMP_SKILL_MULTIPLIER, Math.random());
-    this.callbacks.onDamageNumber(btx, bty, damage, c.stats.lastRollWasCrit);
+    const isCrit = c.stats.lastRollWasCrit;
+    this.callbacks.onDamageNumber(btx, bty, damage, isCrit, damage / c.stats.getEffectiveAtk());
     c.bossData.hp = Math.max(0, c.bossData.hp - damage);
     c.bossData.hitFlashUntil = c.simTime + GAME_CONFIG.BOSS.HIT_FLASH_MS;
+    c.bossData.hitPunchStart = c.simTime;
 
     if (c.bossData.hp <= 0) {
       const bx = boss.x;
@@ -154,11 +183,10 @@ export class CollisionSystem {
       this.callbacks.onBossKilled();
 
       c.ui.achievements.notify("boss_kill");
-      this.callbacks.onShake(9, 500);
+      this.callbacks.onHitStop(GAME_CONFIG.JUICE.HIT_STOP.BOSS_KILL_MS);
       c.nextBossAt = c.simTime + GAME_CONFIG.BOSS.TEMP_INTERVAL_MS;
 
-      this.callbacks.onExplosion(bx, by, "#f97316", 28);
-      this.callbacks.onExplosion(bx, by, "#fde047", 18);
+      this.callbacks.onBossDeath(bx, by);
       c.soundMgr.playExplosion(true);
       this.callbacks.onFloatingText(bx, by, "BOSS BỊ HẠ!", "#facc15");
       c.soundMgr.setBossMusic(false);
@@ -168,17 +196,26 @@ export class CollisionSystem {
     }
   }
 
+  // Quái chỉ chết nếu thật sự gây sát thương (§2 mục 6): né hay bất tử thì quái vẫn sống.
   private onPlayerHitEnemy(
     _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
     const enemy = enemyObj as Phaser.Physics.Arcade.Sprite;
     if (!enemy.active || this.ctx.gameState !== "playing") return;
+    const data = enemy.getData("enemy") as EnemyData | undefined;
+    if (!data) return;
+
     const ex = enemy.x;
     const ey = enemy.y;
-    this.targets.enemySystem.release(enemy);
-    this.callbacks.onExplosion(ex, ey, "#ef4444", 12);
-    this.callbacks.onPlayerHit();
+    const source = this.enemyContactSource;
+    source.damageMul = ENEMY_SPECS[data.shape].damageMul;
+    // Boss đang trên sân được coi là Boss Wave (GĐ3 sẽ thay bằng cờ Boss Wave thật).
+    source.isBossWaveCollision = this.ctx.bossSprite !== null;
+    if (this.callbacks.onPlayerHit(source) === "damaged") {
+      this.targets.enemySystem.release(enemy);
+      this.callbacks.onEnemyDeath(data.shape, data.tier, ex, ey);
+    }
   }
 
   private onPlayerHitEnemyBullet(
@@ -192,11 +229,11 @@ export class CollisionSystem {
     const by = eb.y;
     eb.disableBody(true, true);
     this.callbacks.onExplosion(bx, by, color, 6);
-    this.callbacks.onPlayerHit();
+    this.callbacks.onPlayerHit(this.bossBulletSource);
   }
 
   private onPlayerHitBoss(): void {
     if (this.ctx.gameState !== "playing" || !this.ctx.bossSprite) return;
-    this.callbacks.onPlayerHit();
+    this.callbacks.onPlayerHit(this.bossContactSource);
   }
 }

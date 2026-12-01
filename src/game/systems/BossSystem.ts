@@ -60,7 +60,8 @@ export class BossSystem {
       hp: maxHp,
       lastShotTime: 0,
       shotCounter: 0,
-      hitFlashUntil: 0
+      hitFlashUntil: 0,
+      hitPunchStart: 0
     };
     this.callbacks.onInvalidateBossHp();
 
@@ -112,6 +113,20 @@ export class BossSystem {
 
     b.hoverPhase += cfg.HOVER_SPEED * dtFactor;
     c.bossSprite.y = b.targetY + Math.sin(b.hoverPhase) * cfg.HOVER_AMPLITUDE;
+
+    // Hit punch (Juice-1): phình nhẹ rồi thu về (bình phương, nhanh rồi chậm), cùng cách với quái.
+    // Chỉ đổi scale khi giá trị thay đổi.
+    let punch = 1;
+    if (b.hitPunchStart > 0) {
+      const t = (c.simTime - b.hitPunchStart) / GAME_CONFIG.JUICE.BOSS_HIT_PUNCH_MS;
+      if (t >= 1) {
+        b.hitPunchStart = 0;
+      } else {
+        const inv = 1 - t;
+        punch = 1 + GAME_CONFIG.JUICE.BOSS_HIT_PUNCH_SCALE * inv * inv;
+      }
+    }
+    if (c.bossSprite.scaleX !== punch) c.bossSprite.setScale(punch);
 
     const isFlashing = c.simTime < b.hitFlashUntil;
     // Nháy giữ đúng màu hiện tại (thường hoặc cuồng nộ) nên Boss không đổi màu đột ngột khi trúng đạn.

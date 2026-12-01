@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import type { InputState } from "../../types";
+import { calculateEnemyHitDamage } from "../formulas";
 import { BULLET_TEXTURE_KEY, PLAYER_TEXTURE_KEY } from "../textures";
 import type { GameContext, InputAction } from "./GameContext";
 
@@ -10,6 +11,16 @@ export interface PlayerHitCallbacks {
   onFloatingText: (x: number, y: number, text: string, color: string) => void;
   onGameOver: () => void;
 }
+
+// Nguồn một đòn đánh vào người chơi (§6.3).
+export interface PlayerHitSource {
+  damageMul: number;
+  isBossWaveCollision: boolean;
+}
+
+// damaged: đã trừ HP (quái va chạm sẽ chết). dodged: né, không nhận sát thương (quái không chết), bất tử ngắn.
+// ignored: đang bất tử (quái không chết).
+export type PlayerHitResult = "damaged" | "dodged" | "ignored";
 
 export class PlayerSystem {
   private readonly scene: Phaser.Scene;
@@ -182,11 +193,27 @@ export class PlayerSystem {
     body.setVelocity(0, -speed);
   }
 
-  handleHit(callbacks: PlayerHitCallbacks): void {
+  handleHit(source: PlayerHitSource, callbacks: PlayerHitCallbacks): PlayerHitResult {
     const c = this.ctx;
-    if (c.simTime < c.invincibleUntil) return;
+    if (c.simTime < c.invincibleUntil) return "ignored";
 
-    c.playerHp = Math.max(0, c.playerHp - GAME_CONFIG.PLAYER.HIT_DAMAGE);
+    if (c.stats.rollDodge(Math.random())) {
+      // Né thành công: bất tử ngắn (nhấp nháy), đồng thời tránh tung né lại mỗi frame khi quái còn chồng lên tàu.
+      c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.DODGE_INVINCIBLE_MS;
+      callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, "NÉ", "#38bdf8");
+      return "dodged";
+    }
+
+    // Boss đang ở trên sân thì chưa tính là đã qua: ĐộKhóTrongTrận chỉ tăng sau khi hạ Boss (khớp BossSystem.spawn).
+    const bossesPassed = c.bossSprite ? c.bossCount - 1 : c.bossCount;
+    const damage = calculateEnemyHitDamage(
+      bossesPassed,
+      source.damageMul,
+      source.isBossWaveCollision,
+      c.stats.stats.damageReduction,
+      c.playerMaxHp
+    );
+    c.playerHp = Math.max(0, c.playerHp - damage);
     c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;
     c.ui.achievements.notify("hit");
     callbacks.onShake(c.playerHp <= 0 ? 12 : 7, c.playerHp <= 0 ? 600 : 320);
@@ -198,13 +225,9 @@ export class PlayerSystem {
       callbacks.onGameOver();
     } else {
       c.soundMgr.playPlayerHit();
-      callbacks.onFloatingText(
-        this.sprite.x,
-        this.sprite.y - 30,
-        `-${GAME_CONFIG.PLAYER.HIT_DAMAGE} HP`,
-        "#f87171"
-      );
+      callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, `-${damage} HP`, "#f87171");
     }
+    return "damaged";
   }
 
   cleanupOffscreen(width: number, height: number): void {

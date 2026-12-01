@@ -29,10 +29,10 @@ export const GAME_CONFIG = {
     HEIGHT: Math.round(70 * PLAYER_SCALE),
     SPEED: 7.5,
     MAX_HP: 100,
-    // Tạm thời (GĐ0): sát thương cố định mỗi đòn. GĐ1 thay bằng công thức §6.3 trong ROGUELITE_PLAN.md.
-    HIT_DAMAGE: 15,
     SHOOT_COOLDOWN_MS: 180,
-    INVINCIBLE_MS: 1200
+    INVINCIBLE_MS: 1200,
+    // Né thành công (GĐ2): dùng chung `invincibleUntil` (nhấp nháy như khi bị đánh) nhưng ngắn hơn INVINCIBLE_MS.
+    DODGE_INVINCIBLE_MS: 600
   },
 
   BULLET: {
@@ -41,6 +41,99 @@ export const GAME_CONFIG = {
     SPEED: 14,
     // Tạm thời (GĐ2): bội số sát thương của viên đạn thẳng (= Đạn Năng Lượng Lv1, 100%). GĐ5 thay bằng SkillSystem.
     TEMP_SKILL_MULTIPLIER: 1
+  },
+
+  // Juice-1 (ROGUELITE_PLAN, mục Juice-1): cảm giác đã tay. Mỗi hiệu ứng có hệ số riêng để chỉnh; đặt 0 để tắt.
+  JUICE: {
+    // Hit-stop: khựng hình ảnh cố định (ms, thời gian thật; `simTime` vẫn chạy). Chỉ còn khi hạ Boss
+    // (chủ dự án bỏ hit-stop khi quái thường chết vì gây buồn nôn); đòn chí mạng không kích hoạt.
+    HIT_STOP: {
+      BOSS_KILL_MS: 100
+    },
+    // Boss trúng đạn: phình nhẹ rồi thu về (0,035 = +3,5%), cùng cách với ENEMY.HIT_PUNCH_*.
+    BOSS_HIT_PUNCH_SCALE: 0.035,
+    BOSS_HIT_PUNCH_MS: 140,
+    // Hiệu ứng khi quái chết (J1b): mảnh vỡ hình khối ngẫu nhiên rơi nhẹ + vòng sóng xung kích + chớp trắng rất ngắn + rung nhẹ.
+    DEATH: {
+      // Mảnh vỡ: mỗi mảnh chọn ngẫu nhiên một hình trong SHAPES (không phụ thuộc hình quái), màu theo quái.
+      // Texture trắng (tô màu bằng tint) kích cỡ TEXTURE_PX, hình chiếm SHAPE_PX ở giữa.
+      // Chuyển động: bật ra với tốc độ SPEED_MIN-SPEED_MAX rồi rơi nhẹ xuống theo GRAVITY_Y (px/giây^2).
+      // Cỡ: mỗi mảnh bắt đầu ngẫu nhiên trong [SCALE_END, SCALE_START] rồi thu về SCALE_END. Xoay: mỗi mảnh
+      // bắt đầu ở góc ngẫu nhiên và quay đến SPIN_DEG (độ) theo thời gian sống, nên tốc độ quay mỗi mảnh một khác.
+      // RESERVE: số hạt cấp trước cho mỗi emitter (tránh cấp phát khi đang chơi).
+      DEBRIS: {
+        SHAPES: ["triangle", "square", "circle"] satisfies readonly EnemyShape[],
+        SPEED_MIN: 60,
+        SPEED_MAX: 240,
+        GRAVITY_Y: 380,
+        LIFESPAN_MIN_MS: 700,
+        LIFESPAN_MAX_MS: 1100,
+        SCALE_START: 1.2,
+        SCALE_END: 0.5,
+        SPIN_DEG: 540,
+        RESERVE: 64,
+        TEXTURE_PX: 48,
+        SHAPE_PX: 32
+      },
+      // Vòng sóng nở nhanh rồi mờ (pool cập nhật tay, không tween). START_RATIO: cỡ lúc đầu so với cỡ cuối.
+      // Đường kính cỡ cuối = RING_RADIUS * 2 (vòng vẽ trong texture chiếm khoảng 0,8 cỡ đó).
+      SHOCKWAVE: { POOL_SIZE: 8, MS: 320, START_RATIO: 0.2, TEXTURE_PX: 128 },
+      // Chớp trắng: BASE_SIZE_PX là đường kính khi FLASH_SCALE = 1.
+      FLASH: { POOL_SIZE: 8, MS: 90, START_RATIO: 0.5, TEXTURE_PX: 64, BASE_SIZE_PX: 90 },
+      BOSS_RING_COLOR: "#f97316",
+      // Theo bậc quái. DEBRIS: tổng số mảnh vỡ mỗi lần chết (Boss: màu mảnh chọn ngẫu nhiên trong 4 màu quái).
+      // SHAKE_*: cùng thang đo với `EffectsSystem.triggerShake`. Tinh anh/Siêu cấp định nghĩa sẵn, chưa kiểm chứng được
+      // (chưa có quái bậc đó).
+      TIER: {
+        normal: {
+          DEBRIS: 7,
+          RING_RADIUS: 75,
+          RING_ALPHA: 0.7,
+          FLASH_SCALE: 1,
+          FLASH_ALPHA: 0.7,
+          SHAKE_INTENSITY: 1.5,
+          SHAKE_MS: 90
+        },
+        elite: {
+          DEBRIS: 11,
+          RING_RADIUS: 110,
+          RING_ALPHA: 0.8,
+          FLASH_SCALE: 1.5,
+          FLASH_ALPHA: 0.8,
+          SHAKE_INTENSITY: 3,
+          SHAKE_MS: 150
+        },
+        super: {
+          DEBRIS: 15,
+          RING_RADIUS: 150,
+          RING_ALPHA: 0.85,
+          FLASH_SCALE: 2,
+          FLASH_ALPHA: 0.85,
+          SHAKE_INTENSITY: 5,
+          SHAKE_MS: 220
+        },
+        boss: {
+          DEBRIS: 40,
+          RING_RADIUS: 280,
+          RING_ALPHA: 0.9,
+          FLASH_SCALE: 4,
+          FLASH_ALPHA: 1,
+          SHAKE_INTENSITY: 9,
+          SHAKE_MS: 500
+        }
+      } satisfies Record<
+        EnemyTier,
+        {
+          DEBRIS: number;
+          RING_RADIUS: number;
+          RING_ALPHA: number;
+          FLASH_SCALE: number;
+          FLASH_ALPHA: number;
+          SHAKE_INTENSITY: number;
+          SHAKE_MS: number;
+        }
+      >
+    }
   },
 
   // GĐ1 (ROGUELITE_PLAN §3): chỉ số cơ bản. Tỉ lệ dùng phân số (0.05 = 5%). HP gốc lấy từ PLAYER.MAX_HP.
@@ -102,22 +195,37 @@ export const GAME_CONFIG = {
     MS_PER_MINUTE: 60000
   },
 
-  // GĐ1 (§6.3): sát thương quái gây ra. PLAYER.HIT_DAMAGE (tạm thời) sẽ bị thay bằng công thức này ở GĐ2.
+  // GĐ1, GĐ2c (§6.3): sát thương quái gây ra cho người chơi. Hệ số riêng của từng hình quái nằm ở data/enemies.ts.
   ENEMY_DAMAGE: {
     BASE: 15,
     BOSS_WAVE_COLLISION_MUL: 2,
-    MAX_HP_RATIO_PER_HIT: 0.49
+    MAX_HP_RATIO_PER_HIT: 0.49,
+    // Tạm thời (GĐ2c): hệ số sát thương của thân Boss và đạn Boss. Chủ dự án chỉnh sau.
+    BOSS_DAMAGE_MUL: 1
   },
 
   ENEMY: {
-    // Tạm thời (GĐ2b): sinh theo nhịp cố định, bốc theo trọng số. GĐ3 thay bằng Spawner.
-    SPAWN_MS: 1100,
-    // Tạm thời: quái có screen wrap nên không tự rơi khỏi màn hình; chặn số quái cùng lúc cho tới khi GĐ3 có Spawner.
-    TEMP_MAX_ALIVE: 14,
+    // Tạm thời (GĐ2): sinh theo bậc số quái đang sống. Quái sống <= MAX_ALIVE của bậc đầu tiên khớp thì dùng MS của bậc đó;
+    // đạt MAX_ALIVE của bậc cuối thì ngừng sinh (tối đa 18 con). GĐ3 thay bằng Spawner.
+    SPAWN_TIERS: [
+      { MAX_ALIVE: 4, MS: 1000 },
+      { MAX_ALIVE: 10, MS: 2000 },
+      { MAX_ALIVE: 18, MS: 3000 }
+    ],
+    // Quái không đè nhau (GĐ2): mỗi frame hai quái quá gần bị đẩy ra, mỗi con dịch một đoạn = phần chồng * STRENGTH,
+    // tối đa MAX_PUSH_PX px mỗi khung 60 FPS. Khoảng cách tối thiểu = tổng hai bán kính * RADIUS_RATIO
+    // (bán kính = trung bình rộng/cao chia đôi). SPAWN_TRIES: số lần thử chọn x trống khi sinh/xuất hiện lại ở trên.
+    SEPARATION: {
+      STRENGTH: 0.25,
+      MAX_PUSH_PX: 5,
+      RADIUS_RATIO: 0.9,
+      SPAWN_TRIES: 6
+    },
     // Hành vi (GĐ2b, ROGUELITE_PLAN §6.1). Tốc độ tính theo "px mỗi khung 60 FPS" (nhân PHYSICS.FPS_SCALE ra px/giây).
     // Giá trị tạm, chủ dự án chỉnh sau.
     BEHAVIOR: {
-      // Quái trượt vào từ mép trên rồi dừng ở hàng chờ (y ngẫu nhiên trong [HOLD_Y_MIN, HOLD_Y_MAX]).
+      // Quái nhắm (Tròn, Máy bay giấy) trượt xuống hàng chờ (y ngẫu nhiên trong [HOLD_Y_MIN, HOLD_Y_MAX]) rồi chờ.
+      // Tam giác và Vuông không có hàng chờ: đi xuống ngay từ lúc xuất hiện.
       ENTER_SPEED: 5,
       HOLD_Y_MIN: 120,
       HOLD_Y_MAX: 300,
@@ -128,26 +236,29 @@ export const GAME_CONFIG = {
         circle: 7,
         paperPlane: 3.8
       } satisfies Record<EnemyShape, number>,
-      // Telegraph: khựng, đổi màu và phát sáng viền (nhấp nháy giữa texture thường và texture cảnh báo).
+      // Telegraph (chỉ quái nhắm): khựng, đổi màu và phát sáng viền (nhấp nháy giữa texture thường và texture cảnh báo).
       TELEGRAPH_MS: 800,
       TELEGRAPH_BLINK_MS: 110,
       TELEGRAPH_COLOR: "#ff3b30",
       // Độ mờ glow viền bản cảnh báo (tối đa bằng TEXTURE_PAD, lớn hơn sẽ bị cắt ở mép texture).
       TELEGRAPH_GLOW_BLUR: 10,
-      // Tròn lảng vảng phía trên HOVER_MS + ngẫu nhiên [0, HOVER_JITTER_MS] rồi telegraph và lao vào vị trí người chơi.
-      HOVER_MS: 2400,
-      HOVER_JITTER_MS: 1000,
+      // Tròn lảng vảng phía trên HOVER_MS + ngẫu nhiên [0, HOVER_JITTER_MS] (5-7s) rồi telegraph và lao vào vị trí người chơi.
+      HOVER_MS: 5000,
+      HOVER_JITTER_MS: 2000,
       HOVER_SPEED_X: 2.2,
       HOVER_EDGE_MARGIN: 90,
+      // Máy bay giấy đứng yên ở hàng chờ HOLD_MS rồi telegraph rồi bám đuổi (thời gian telegraph tính riêng).
+      HOLD_MS: 2000,
       // Vuông lao zic-zac: đổi hướng ngang mỗi ZIGZAG_HALF_PERIOD_MS.
-      ZIGZAG_SPEED_X: 3.2,
+      ZIGZAG_SPEED_X: 1.0,
       ZIGZAG_HALF_PERIOD_MS: 450,
       // Máy bay giấy: tốc độ quay tối đa về phía người chơi (radian mỗi giây). Nhỏ hơn thì lao đảo rộng hơn, dễ né hơn.
       CHASE_TURN_RATE: 2.6,
-      // Tăng tốc khi lao trật: cộng tuyến tính theo số lần trật, trần MISS_SPEED_CAP lần tốc độ gốc (§6.1).
-      MISS_SPEED_STEP_AIMED: 0.5,
-      MISS_SPEED_STEP_UNAIMED: 0.25,
-      MISS_SPEED_CAP: 3.5
+      // Tăng tốc khi trật: cộng tuyến tính theo số lần trật, trần riêng cho quái nhắm và không nhắm (§6.1).
+      MISS_SPEED_STEP_AIMED: 0.1,
+      MISS_SPEED_STEP_UNAIMED: 0.05,
+      MISS_SPEED_CAP_AIMED: 1.5,
+      MISS_SPEED_CAP_UNAIMED: 1.25
     },
     TEMP_SPAWN_WEIGHTS: {
       circle: 3,
@@ -237,7 +348,14 @@ export const GAME_CONFIG = {
     STROKE_PX: 3,
     CRIT_STROKE_PX: 5,
     COLOR: "#ffffff",
-    CRIT_COLOR: "#fde047"
+    CRIT_COLOR: "#fde047",
+    // Cỡ số theo mốc tỉ lệ sát thương / Atk thực tế (Juice-1). Lấy mốc cao nhất mà tỉ lệ LỚN HƠN MIN_RATIO.
+    // SCALE nhân vào cỡ chữ, STROKE_BONUS cộng thêm độ dày viền (px). Chí mạng nhân thêm CRIT_SCALE như cũ.
+    TIERS: [
+      { MIN_RATIO: 0, SCALE: 1, STROKE_BONUS: 0 },
+      { MIN_RATIO: 1.5, SCALE: 1.1, STROKE_BONUS: 1 },
+      { MIN_RATIO: 4, SCALE: 1.25, STROKE_BONUS: 2 }
+    ]
   },
 
   HUD: {

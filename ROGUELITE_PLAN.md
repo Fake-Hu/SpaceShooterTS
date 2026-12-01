@@ -123,18 +123,20 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 
 ### 6.1 Hành vi
 
-- **Screen wrap 4 cạnh**: quái ra khỏi mép nào thì xuất hiện lại ở mép đối diện.
-- **Telegraph**: trước khi lao xuống, quái khựng ~0,8s, đổi màu và phát sáng viền.
-- **Tăng tốc khi lao trật** (qua đáy rồi vòng lại từ đỉnh): tốc độ cộng dồn **tuyến tính theo số lần trượt** (cộng, không nhân lũy tiến), cap **x3.5 tốc độ gốc**.
-  - Quái có nhắm mục tiêu: +50% tốc độ gốc mỗi lần trượt (đạt cap ở lần 5).
-  - Quái không nhắm: +25% tốc độ gốc mỗi lần trượt (đạt cap ở lần 10).
+- **Screen wrap**: quái **không nhắm** (Tam giác, Vuông) qua đáy thì vòng lại từ đỉnh (giữ x), ra mép trái/phải thì vòng sang mép đối diện.
+- **Telegraph** (chỉ quái **nhắm mục tiêu**: Tròn, Máy bay giấy): trước khi lao/bám đuổi, quái khựng ~0,8s, đổi màu và phát sáng viền. Tam giác và Vuông **không có** telegraph, chỉ đi xuống ngay từ lúc xuất hiện.
+- **Tăng tốc khi trật**: tốc độ cộng dồn **tuyến tính theo số lần trật** (cộng, không nhân lũy tiến). Chủ dự án chốt lại 2026-12-01:
+  - Quái có nhắm: +10% tốc độ gốc mỗi lần trật, cap **x1,5** (đạt cap ở lần 5).
+  - Quái không nhắm: +5% tốc độ gốc mỗi lần trật, cap **x1,25** (đạt cap ở lần 5).
+- **Quái nhắm trật** (ra khỏi màn hình ở bất kỳ mép nào): xuất hiện lại ở mép trên (x ngẫu nhiên, ưu tiên chỗ trống), trượt xuống hàng chờ mới, **báo hiệu rồi nhắm lại** vị trí người chơi lúc đó (không lảng vảng/đứng chờ lại).
+- **Quái không đè nhau** (chủ dự án duyệt 2026-12-01): hai quái quá gần thì bị đẩy nhẹ ra xa nhau (không đổi pha/vận tốc), và khi sinh/xuất hiện lại ở trên thì ưu tiên chỗ trống.
 
 | Hình | Base HP | Hành vi |
 |---|---|---|
-| Tam giác | 160 | Khựng 0,8s → lao thẳng đứng xuống (không nhắm). |
-| Vuông | 130 | Khựng 0,8s → lao xuống theo quỹ đạo zic-zac (không nhắm). |
-| Tròn | 200 | Bay lảng vảng phía trên → hết thời lượng + khựng 0,8s → khóa vị trí người chơi và lao xuống (nhắm). |
-| Máy bay giấy | 100 | Bay lượn bám đuổi liên tục tọa độ người chơi (nhắm, luôn trúng nếu không bị hạ). |
+| Tam giác | 160 | Đi thẳng đứng xuống ngay từ lúc xuất hiện (không nhắm, không báo hiệu). |
+| Vuông | 130 | Đi xuống theo quỹ đạo zic-zac chậm theo phương ngang (không nhắm, không báo hiệu). |
+| Tròn | 200 | Trượt xuống hàng chờ, lảng vảng 5-7s → khựng 0,8s → khóa vị trí người chơi và lao xuống (nhắm). |
+| Máy bay giấy | 100 | Trượt xuống hàng chờ, đứng yên 2s → khựng 0,8s → bay lượn bám đuổi liên tục tọa độ người chơi (nhắm). |
 
 - Bậc quái: Thường, Tinh anh, Siêu cấp, Boss (xem hệ số HP bên dưới).
 
@@ -385,7 +387,7 @@ Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp ch
 ### Trạng thái
 - [x] **GĐ0**: Dọn lõi cũ (xong và đã test 2026-12-01)
 - [x] **GĐ1**: Chỉ số và công thức thuần (có unit test) (xong và đã test 2026-12-01)
-- [ ] **GĐ2**: Quái mới, HP, hiển thị số (2a nền/HP/số xong và đã test 2026-12-01; 2b hành vi đã code 2026-12-01, `untested`; còn 2c va chạm/sát thương nhận)
+- [x] **GĐ2**: Quái mới, HP, hiển thị số (xong và đã test 2026-12-01, gồm 2a, 2b, 2c và phần hoàn thiện 6 điểm)
 - [ ] **Juice-1**: Cảm giác đã tay, đợt 1 (sau GĐ2c)
 - [ ] **GĐ3**: Spawner 3 tầng và Boss Wave
 - [ ] **GĐ4**: EXP, cấp độ, màn chọn thẻ (khung)
@@ -413,12 +415,18 @@ Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp ch
 ### Juice-1: Cảm giác đã tay, đợt 1 (làm sau GĐ2c)
 - **Mục tiêu:** làm mỗi phát bắn trúng và mỗi con quái chết "đã tay". Không phụ thuộc kỹ năng nên làm sớm được.
 - **Đã xong trước (2026-12-01):** số sát thương pop, quái có màu + chi tiết, hit punch cho quái (phình nhẹ rồi thu về), nháy dịu khi trúng đạn (quái và Boss).
-- **Nhóm A, lúc bắn trúng:** hit-stop (khựng 30-60 ms khi quái chết, 80-100 ms khi chí mạng và hạ Boss), rung camera theo cỡ sát thương (hiện chỉ có rung ở Boss), hit punch nhẹ cho Boss (khoảng 3-4%), số sát thương to và đậm hơn theo mốc sát thương.
+- **Nhóm A, lúc bắn trúng:** hit-stop (khựng cố định 100 ms khi hạ Boss; quái thường không khựng; chí mạng không kích hoạt hit-stop hay rung), rung camera theo cỡ sát thương (hiện chỉ có rung ở Boss), hit punch nhẹ cho Boss (khoảng 3-4%), số sát thương to và đậm hơn theo mốc sát thương.
 - **Nhóm B, lúc quái chết:** mảnh vỡ hình khối đúng hình của quái (thay hạt tròn hiện tại), vòng sóng xung kích nở nhanh rồi mờ kèm tia chớp trắng rất ngắn, bậc cao (Tinh anh, Siêu cấp, Boss) nổ lớn và rung mạnh hơn.
 - **Nhóm C, tàu và đạn:** ánh lóe ở nòng súng, lửa đẩy sau tàu, vệt đuôi đạn mờ dần, tàu nghiêng nhẹ theo hướng di chuyển, viền tàu nháy khi nhận sát thương, viền đỏ nhạt khi HP thấp.
 - **File dự kiến:** `EffectsSystem.ts`, `PlayerSystem.ts`, `EnemySystem.ts`, `BossSystem.ts`, `CollisionSystem.ts`, `textures.ts`, `config.ts` (nhóm hằng số mới cho từng hiệu ứng).
 - **Quy ước:** dùng pool, không tạo tween theo từng va chạm, mọi thời gian theo `ctx.simTime`; mỗi hiệu ứng có hệ số trong `config.ts` để chỉnh hoặc tắt; rung màn hình tôn trọng cài đặt `shakeEnabled` sẵn có.
 - **Đã chốt (2026-12-01):** hit-stop **chỉ khựng hình ảnh** (không dừng `simTime`, nên cooldown và nhịp sinh quái không lệch). Mọi đợt vẫn lập kế hoạch chi tiết, chờ duyệt rồi mới sửa code.
+- **Kế hoạch chi tiết (chủ dự án duyệt 2026-12-01).** Chia 3 lượt, làm lần lượt; xong một lượt thì chủ dự án test rồi mới sang lượt sau. Tiến độ từng bước nằm trong Handoff Log (`AGENTS.md`, mục `IN PROGRESS`). Trước khi viết code Phaser đọc skill `particles`, `cameras`, `game-object-components`, `render-textures` trong `node_modules/phaser/skills`.
+  - **Đã chốt thêm:** hit-stop chỉ còn **100 ms khi hạ Boss** (chủ dự án bỏ hit-stop 40 ms khi quái thường chết vì gây buồn nôn, 2026-12-01); chí mạng **không** kích hoạt hit-stop và **không** rung màn hình. Chỉ khựng hình ảnh (`simTime` chạy tiếp, nên cooldown và nhịp sinh quái không lệch); tàu người chơi vẫn di chuyển được trong lúc khựng. Số sát thương to/đậm theo mốc `sát thương / Atk thực tế`. Việc nhỏ kèm theo: đổi nhãn HUD trên cùng "GIÁP" thành "HP" (`index.html`; `README.md` đổi "thanh giáp" thành "thanh HP").
+  - **J1a, bắn trúng:** (A0) đổi nhãn GIÁP → HP. (A1) `config.ts`: nhóm `JUICE` mới: `HIT_STOP` (`ENEMY_KILL_MS: 40`, `BOSS_KILL_MS: 100`), `SHAKE` (rung nhẹ khi quái chết và khi chí mạng), `BOSS_HIT_PUNCH_SCALE` (~0,035) + `BOSS_HIT_PUNCH_MS`; `DAMAGE_NUMBER.TIERS` (ngưỡng tỉ lệ sát thương/Atk và hệ số cỡ, ví dụ ≤1,5 lần: thường; 1,5-4 lần: +10%; >4 lần: +25%). (A2) `GameContext.ts`: `hitStopUntil` (thời gian thật của scene) + cờ đang hit-stop, reset khi bắt đầu/thoát ván. (A3) `GameScene.ts`: `startHitStop(ms)` tạm dừng `physics.world`; trong `update` hết mốc thì `resume` (chỉ khi `gameState === "playing"`); lúc hit-stop truyền `dtFactor = 0` cho `bossSystem.update`; `pauseGame`/`resumeGame`/`startNewGame`/`returnToMainMenu` xử lý cờ để không xung đột với `physics.world.pause()/resume()` sẵn có. (A4) `CollisionSystem.ts`: callback mới `onHitStop(ms)` (quái chết 40, Boss chết 100), `onShake` nhẹ khi quái chết/chí mạng (camera đang rung thì Phaser bỏ qua lệnh mới nên không cộng dồn; vẫn tôn trọng `shakeEnabled`), truyền tỉ lệ sát thương/Atk cho số sát thương. (A5) `EffectsSystem.ts`: `addDamageNumber` nhận hệ số cỡ theo mốc. (A6) `BossSystem.ts` + `BossData` (`GameContext.ts`): `hitPunchStart`, Boss phình ~3,5% rồi thu về khi trúng đạn (cùng cách với quái).
+  - **J1b, lúc quái chết:** (B1) `textures.ts`: texture mảnh vỡ cho 4 hình quái, texture vòng sóng, texture chớp tròn. (B2) `config.ts`: `JUICE.DEBRIS` (số mảnh, tốc độ, xoay, thời gian sống), `JUICE.SHOCKWAVE`, `JUICE.FLASH` (độ đậm tối đa, thời gian), bảng theo bậc quái (`EnemyTier`; hiện chỉ Boss kiểm chứng được, Tinh anh/Siêu cấp định nghĩa sẵn). (B3) `EffectsSystem.ts`: 4 emitter mảnh vỡ pooled (mỗi hình một), pool vòng sóng + chớp cập nhật thủ công như số sát thương (không tween), hàm `spawnEnemyDeath(shape, tier, x, y)`; `reset()` dọn. (B4) `CollisionSystem.ts` (+ callbacks trong `GameScene.ts`): quái chết dùng hiệu ứng mới; hạt khi chỉ trúng đạn giữ nguyên. (B5) Boss chết: nổ lớn theo bảng bậc Boss.
+  - **J1c, tàu và đạn:** (C1) `textures.ts`: texture đạn có đuôi mờ dần (hitbox giữ nguyên vì `fireBullet` đặt tay), ánh lóe nòng, lửa đẩy, viền đỏ (vignette). (C2) `config.ts`: `JUICE.MUZZLE`, `THRUSTER`, `SHIP_TILT`, `PLAYER_HIT_FLASH`, `LOW_HP`. (C3) `PlayerSystem.ts`: sprite lóe nòng + lửa đẩy cố định (nhấp nháy theo `simTime`), nghiêng theo hướng di chuyển (tối đa vài độ, làm mượt theo `dtFactor`), nháy màu khi bị đánh. (C4) `HudOverlay.ts`: viền đỏ nhạt khi HP thấp, đổi độ mờ theo bậc (dirty-check).
+  - **Cuối mỗi lượt:** báo file đổi, lệnh `npm run check`/`build`, bước test tay; ghi Handoff Log `untested`. Cuối J1c: cập nhật `README.md`, `AGENTS.md` (Architecture Map), tick Juice-1 ở *Trạng thái*.
 - **Xong khi:** từng hiệu ứng chạy được, không có cấp phát mới trong `update`, bật/tắt hoặc chỉnh được bằng hằng số, chủ dự án thấy bắn trúng và hạ quái "đã" hơn mà không chói mắt.
 
 ### GĐ3: Spawner và Boss Wave

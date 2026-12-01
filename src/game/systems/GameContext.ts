@@ -51,6 +51,8 @@ interface BossData {
   lastShotTime: number;
   shotCounter: number;
   hitFlashUntil: number;
+  // Thời điểm (simTime) bắt đầu hiệu ứng phình nhẹ rồi thu về khi trúng đạn (Juice-1); 0 nếu không đang phình.
+  hitPunchStart: number;
 }
 
 export interface GameContext {

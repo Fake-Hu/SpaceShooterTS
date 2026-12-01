@@ -14,7 +14,12 @@ import {
   type InputAction
 } from "./systems/GameContext";
 import { HudOverlay } from "./systems/HudOverlay";
-import { PlayerSystem } from "./systems/PlayerSystem";
+import {
+  PlayerSystem,
+  type PlayerHitCallbacks,
+  type PlayerHitResult,
+  type PlayerHitSource
+} from "./systems/PlayerSystem";
 
 export type { InputAction } from "./systems/GameContext";
 
@@ -39,6 +44,11 @@ export class GameScene extends Phaser.Scene {
   private collisionSystem!: CollisionSystem;
 
   private enemyBullets!: Phaser.Physics.Arcade.Group;
+  // Dùng lại cho mọi đòn đánh vào người chơi (overlap gọi mỗi frame khi đang chạm nhau, không tạo closure mới).
+  private playerHitCallbacks!: PlayerHitCallbacks;
+  // Hit-stop (Juice-1): khựng hình ảnh theo thời gian thật. Xem `startHitStop`.
+  private hitStopActive = false;
+  private hitStopUntil = 0;
 
   constructor() {
     super({ key: "GameScene" });
@@ -64,6 +74,12 @@ export class GameScene extends Phaser.Scene {
     this.effects = new EffectsSystem(this, this.ctx);
     this.hud = new HudOverlay(this, this.ctx);
     this.playerSystem = new PlayerSystem(this, this.ctx);
+    this.playerHitCallbacks = {
+      onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
+      onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
+      onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
+      onGameOver: () => this.triggerGameOver()
+    };
     this.enemySystem = new EnemySystem(this, this.ctx);
     this.bossSystem = new BossSystem(this, this.ctx, this.enemyBullets, {
       onInvalidateBossHp: () => this.hud.invalidateBossHp(),
@@ -83,10 +99,12 @@ export class GameScene extends Phaser.Scene {
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
         onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
-        onDamageNumber: (x, y, damage, isCrit) =>
-          this.effects.addDamageNumber(x, y, damage, isCrit),
-        onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
-        onPlayerHit: () => this.handlePlayerHit(),
+        onDamageNumber: (x, y, damage, isCrit, damageRatio) =>
+          this.effects.addDamageNumber(x, y, damage, isCrit, damageRatio),
+        onHitStop: (ms) => this.startHitStop(ms),
+        onEnemyDeath: (shape, tier, x, y) => this.effects.spawnEnemyDeath(shape, tier, x, y),
+        onBossDeath: (x, y) => this.effects.spawnBossDeath(x, y),
+        onPlayerHit: (source) => this.handlePlayerHit(source),
         onBossKilled: () => this.bossSystem.reset()
       }
     );
@@ -130,6 +148,7 @@ export class GameScene extends Phaser.Scene {
     c.nextBossAt = GAME_CONFIG.BOSS.TEMP_FIRST_AT_MS;
     c.bossWarningUntil = 0;
     c.simTime = 0;
+    this.resetHitStop();
 
     this.physics.world.resume();
     this.tweens.resumeAll();
@@ -149,6 +168,7 @@ export class GameScene extends Phaser.Scene {
     if (this.ctx.gameState !== "playing") return;
     this.clearInputs();
     this.setGameState("paused");
+    this.resetHitStop();
     this.physics.world.pause();
     this.tweens.pauseAll();
     this.soundMgr.pauseMusic();
@@ -169,6 +189,7 @@ export class GameScene extends Phaser.Scene {
     const c = this.ctx;
     this.clearInputs();
     this.setGameState("start");
+    this.resetHitStop();
     this.physics.world.resume();
     this.tweens.resumeAll();
     this.soundMgr.stopMusic();
@@ -219,20 +240,43 @@ export class GameScene extends Phaser.Scene {
       this.playerSystem.sprite.y,
       clampedDelta
     );
-    this.bossSystem.update(dtFactor, this.playerSystem.sprite.x, this.playerSystem.sprite.y);
+    // Hit-stop: hết mốc thì chạy tiếp physics; trong lúc khựng Boss đứng yên (dtFactor = 0).
+    let bossDtFactor = dtFactor;
+    if (this.hitStopActive) {
+      if (this.time.now >= this.hitStopUntil) {
+        this.resetHitStop();
+        this.physics.world.resume();
+      } else {
+        bossDtFactor = 0;
+      }
+    }
+    this.bossSystem.update(bossDtFactor, this.playerSystem.sprite.x, this.playerSystem.sprite.y);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
     this.hud.updateCanvasOverlays();
     this.hud.syncDomHUD(false);
   }
 
-  private handlePlayerHit(): void {
-    this.playerSystem.handleHit({
-      onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
-      onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
-      onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
-      onGameOver: () => this.triggerGameOver()
-    });
+  private handlePlayerHit(source: PlayerHitSource): PlayerHitResult {
+    return this.playerSystem.handleHit(source, this.playerHitCallbacks);
+  }
+
+  // Hit-stop (Juice-1): khựng hình ảnh `ms` mili giây thời gian thật. Chỉ tạm dừng physics và di chuyển của Boss;
+  // `simTime` vẫn chạy nên cooldown và nhịp sinh quái không lệch, tàu người chơi vẫn di chuyển được.
+  private startHitStop(ms: number): void {
+    if (ms <= 0 || this.ctx.gameState !== "playing") return;
+    const until = this.time.now + ms;
+    if (until > this.hitStopUntil) this.hitStopUntil = until;
+    if (!this.hitStopActive) {
+      this.hitStopActive = true;
+      this.physics.world.pause();
+    }
+  }
+
+  // Xóa trạng thái hit-stop mà không resume physics: nơi gọi tự pause/resume world (pause, resume, ván mới, về menu).
+  private resetHitStop(): void {
+    this.hitStopActive = false;
+    this.hitStopUntil = 0;
   }
 
   private triggerGameOver(): void {

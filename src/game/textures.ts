@@ -2,14 +2,22 @@ import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
 import { ENEMY_SHAPES, ENEMY_SPECS } from "../data/enemies";
 import type { EnemyShape } from "../types";
-import { drawEnemyShape } from "./enemyShape";
+import { drawDebrisShape, drawEnemyShape } from "./enemyShape";
 import { drawShipShape } from "./shipShape";
 
 export const PLAYER_TEXTURE_KEY = "ship_player";
 export const BULLET_TEXTURE_KEY = "bullet_player";
+// Hiệu ứng khi quái chết (Juice-1): vòng sóng xung kích và chớp trắng.
+export const FX_RING_TEXTURE_KEY = "fx_ring";
+export const FX_FLASH_TEXTURE_KEY = "fx_flash";
 
 export function enemyTextureKey(shape: EnemyShape, hit = false): string {
   return hit ? `enemy_${shape}_hit` : `enemy_${shape}`;
+}
+
+// Mảnh vỡ khi quái chết: hình quái thu nhỏ, mỗi hình một texture.
+export function debrisTextureKey(shape: EnemyShape): string {
+  return `debris_${shape}`;
 }
 
 // Bản cảnh báo telegraph (đổi màu + glow viền), nhấp nháy xen kẽ với bản thường.
@@ -192,6 +200,40 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.beginPath();
     ctx.arc(4, 4, 4, 0, Math.PI * 2);
     ctx.fill();
+  });
+
+  // 8. Hiệu ứng khi quái chết (Juice-1): mảnh vỡ 4 hình, vòng sóng, chớp trắng (tất cả màu trắng, tô bằng tint).
+  const death = GAME_CONFIG.JUICE.DEATH;
+  for (const shape of ENEMY_SHAPES) {
+    createCanvasTexture(
+      scene,
+      debrisTextureKey(shape),
+      death.DEBRIS.TEXTURE_PX,
+      death.DEBRIS.TEXTURE_PX,
+      (ctx) => drawDebrisShape(ctx, shape, death.DEBRIS.TEXTURE_PX, death.DEBRIS.SHAPE_PX)
+    );
+  }
+
+  // Vòng mảnh có glow; bán kính vẽ 0,8125 nửa texture để glow không bị cắt ở mép.
+  const ringPx = death.SHOCKWAVE.TEXTURE_PX;
+  createCanvasTexture(scene, FX_RING_TEXTURE_KEY, ringPx, ringPx, (ctx) => {
+    ctx.strokeStyle = "#ffffff";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = ringPx * 0.0625;
+    ctx.lineWidth = ringPx * 0.04;
+    ctx.beginPath();
+    ctx.arc(ringPx / 2, ringPx / 2, ringPx * 0.4063, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  const flashPx = death.FLASH.TEXTURE_PX;
+  createCanvasTexture(scene, FX_FLASH_TEXTURE_KEY, flashPx, flashPx, (ctx) => {
+    const grad = ctx.createRadialGradient(flashPx / 2, flashPx / 2, 0, flashPx / 2, flashPx / 2, flashPx / 2);
+    grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+    grad.addColorStop(0.35, "rgba(255, 255, 255, 0.55)");
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, flashPx, flashPx);
   });
 
   createCanvasTexture(scene, "bg_star", 4, 4, (ctx) => {

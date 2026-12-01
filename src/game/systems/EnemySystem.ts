@@ -5,6 +5,8 @@ import type { EnemyPhase, EnemyShape } from "../../types";
 import {
   calculateEnemyHp,
   calculateEnemySpeedMultiplier,
+  calculateSeparationPush,
+  calculateSpawnInterval,
   formatCompactNumber,
   turnToward
 } from "../formulas";
@@ -42,14 +44,20 @@ export class EnemySystem {
       onSpawnBoss();
     }
 
+    // Sinh theo bậc số quái đang sống (tạm thời, GĐ3 thay bằng Spawner). Không tìm được chỗ trống thì thử lại frame sau.
+    const spawnInterval = calculateSpawnInterval(
+      this.group.countActive(true),
+      GAME_CONFIG.ENEMY.SPAWN_TIERS
+    );
     if (
       !c.bossSprite &&
-      c.simTime - this.lastSpawnTime >= GAME_CONFIG.ENEMY.SPAWN_MS &&
-      this.group.countActive(true) < GAME_CONFIG.ENEMY.TEMP_MAX_ALIVE
+      spawnInterval !== null &&
+      c.simTime - this.lastSpawnTime >= spawnInterval
     ) {
-      this.spawn(this.pickShape());
-      this.lastSpawnTime = c.simTime;
+      if (this.spawn(this.pickShape())) this.lastSpawnTime = c.simTime;
     }
+
+    this.separateEnemies(dtMs);
 
     for (const child of this.group.getChildren()) {
       const enemy = child as Phaser.Physics.Arcade.Sprite;
@@ -127,9 +135,10 @@ export class EnemySystem {
     this.hpLabels.get(enemy)?.setVisible(false);
   }
 
-  // Hành vi theo pha (§6.1). enter: trượt vào hàng chờ; sau đó Tam giác/Vuông telegraph rồi lao, Tròn hover rồi
-  // telegraph rồi khóa vị trí người chơi và lao, Máy bay giấy bám đuổi liên tục. Vận tốc chỉ gán lại khi đổi pha,
-  // đổi hướng, lao trật (hoặc mỗi frame ở pha chase); không cấp phát mới trong vòng lặp.
+  // Hành vi theo pha (§6.1). Tam giác/Vuông: dive ngay từ lúc xuất hiện, không báo hiệu. Quái nhắm: enter (trượt xuống
+  // hàng chờ) → Tròn hover / Máy bay giấy hold → telegraph → Tròn dive (khóa vị trí người chơi) / Máy bay giấy chase.
+  // Quái nhắm trật (ra khỏi màn hình) thì xuất hiện lại ở trên: enter → telegraph → nhắm lại (không hover/hold lại).
+  // Vận tốc chỉ gán lại khi đổi pha, đổi hướng, trật (hoặc mỗi frame ở pha chase); không cấp phát mới trong vòng lặp.
   private stepBehavior(
     enemy: Phaser.Physics.Arcade.Sprite,
     data: EnemyData,
@@ -143,13 +152,16 @@ export class EnemySystem {
     switch (data.phase) {
       case "enter": {
         if (enemy.y >= data.holdY) {
+          // Sau khi trật (misses > 0) thì báo hiệu rồi nhắm lại ngay, không hover/hold lại.
           const next: EnemyPhase =
-            data.shape === "circle"
-              ? "hover"
-              : data.shape === "paperPlane"
-                ? "chase"
-                : "telegraph";
+            data.misses > 0 ? "telegraph" : data.shape === "circle" ? "hover" : "hold";
           this.beginPhase(enemy, data, next, playerX, playerY);
+        }
+        break;
+      }
+      case "hold": {
+        if (c.simTime - data.phaseStart >= data.phaseMs) {
+          this.beginPhase(enemy, data, "telegraph", playerX, playerY);
         }
         break;
       }
@@ -171,7 +183,8 @@ export class EnemySystem {
       }
       case "telegraph": {
         if (c.simTime - data.phaseStart >= data.phaseMs) {
-          this.beginPhase(enemy, data, "dive", playerX, playerY);
+          const next: EnemyPhase = data.shape === "paperPlane" ? "chase" : "dive";
+          this.beginPhase(enemy, data, next, playerX, playerY);
         }
         break;
       }
@@ -181,7 +194,7 @@ export class EnemySystem {
           data.nextZigzagAt += beh.ZIGZAG_HALF_PERIOD_MS;
           this.applyVelocity(enemy, data);
         }
-        this.wrapAtEdges(enemy, data);
+        this.handleExit(enemy, data, playerX, playerY);
         break;
       }
       case "chase": {
@@ -190,7 +203,7 @@ export class EnemySystem {
         // Sprite mũi xuống: xoay lệch PI/2 so với hướng bay.
         enemy.setRotation(data.heading - Math.PI / 2);
         this.applyVelocity(enemy, data);
-        this.wrapAtEdges(enemy, data);
+        this.handleExit(enemy, data, playerX, playerY);
         break;
       }
     }
@@ -215,6 +228,10 @@ export class EnemySystem {
         data.hoverDir = enemy.x < this.scene.scale.width / 2 ? 1 : -1;
         body.setVelocity(data.hoverDir * beh.HOVER_SPEED_X * GAME_CONFIG.PHYSICS.FPS_SCALE, 0);
         break;
+      case "hold":
+        data.phaseMs = beh.HOLD_MS;
+        body.setVelocity(0, 0);
+        break;
       case "telegraph":
         data.phaseMs = beh.TELEGRAPH_MS;
         body.setVelocity(0, 0);
@@ -238,9 +255,13 @@ export class EnemySystem {
         this.applyVelocity(enemy, data);
         break;
       case "chase":
+        // Bắt đầu bám đuổi: quay mũi về phía người chơi ngay, không bắt đầu từ hướng cũ.
+        data.heading = Math.atan2(playerY - enemy.y, playerX - enemy.x);
+        enemy.setRotation(data.heading - Math.PI / 2);
         this.applyVelocity(enemy, data);
         break;
       case "enter":
+        body.setVelocity(0, beh.ENTER_SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE);
         break;
     }
   }
@@ -250,10 +271,10 @@ export class EnemySystem {
     const beh = GAME_CONFIG.ENEMY.BEHAVIOR;
     const fps = GAME_CONFIG.PHYSICS.FPS_SCALE;
     const body = enemy.body as Phaser.Physics.Arcade.Body;
-    const step = ENEMY_SPECS[data.shape].aimed
-      ? beh.MISS_SPEED_STEP_AIMED
-      : beh.MISS_SPEED_STEP_UNAIMED;
-    const mul = calculateEnemySpeedMultiplier(data.misses, step, beh.MISS_SPEED_CAP);
+    const aimed = ENEMY_SPECS[data.shape].aimed;
+    const step = aimed ? beh.MISS_SPEED_STEP_AIMED : beh.MISS_SPEED_STEP_UNAIMED;
+    const cap = aimed ? beh.MISS_SPEED_CAP_AIMED : beh.MISS_SPEED_CAP_UNAIMED;
+    const mul = calculateEnemySpeedMultiplier(data.misses, step, cap);
     const speed = beh.MOVE_SPEED[data.shape] * fps * mul;
 
     if (data.phase === "chase") {
@@ -265,34 +286,140 @@ export class EnemySystem {
     }
   }
 
-  // Screen wrap 4 cạnh (§6.1): quái ra hẳn khỏi mép nào thì xuất hiện lại ở mép đối diện. Mỗi lần vòng
-  // là một lần lao trật: tăng tốc theo calculateEnemySpeedMultiplier.
-  private wrapAtEdges(enemy: Phaser.Physics.Arcade.Sprite, data: EnemyData): void {
+  // Quái ra khỏi màn hình (§6.1). Quái nhắm: ra mép nào cũng tính một lần trật (tăng tốc) và xuất hiện lại ở trên để nhắm lại.
+  // Quái không nhắm: chỉ qua đáy mới tính trật và quay lại đỉnh (giữ x, tiếp tục đi xuống); ra mép trái/phải (do zic-zac)
+  // thì vòng sang mép đối diện, không tính trật.
+  private handleExit(
+    enemy: Phaser.Physics.Arcade.Sprite,
+    data: EnemyData,
+    playerX: number,
+    playerY: number
+  ): void {
     const size = GAME_CONFIG.ENEMY.SIZE[data.shape];
     const halfW = size.WIDTH / 2;
     const halfH = size.HEIGHT / 2;
     const width = this.scene.scale.width;
     const height = this.scene.scale.height;
-    let wrapped = false;
+    const exitedBottom = enemy.y - halfH > height;
 
-    if (enemy.y - halfH > height) {
+    if (ENEMY_SPECS[data.shape].aimed) {
+      const exited =
+        exitedBottom || enemy.y + halfH < 0 || enemy.x - halfW > width || enemy.x + halfW < 0;
+      if (!exited) return;
+      data.misses++;
+      this.respawnAtTop(enemy, data, playerX, playerY);
+      return;
+    }
+
+    if (exitedBottom) {
       enemy.y = -halfH;
-      wrapped = true;
-    } else if (enemy.y + halfH < 0) {
-      enemy.y = height + halfH;
-      wrapped = true;
-    }
-    if (enemy.x - halfW > width) {
-      enemy.x = -halfW;
-      wrapped = true;
-    } else if (enemy.x + halfW < 0) {
-      enemy.x = width + halfW;
-      wrapped = true;
-    }
-
-    if (wrapped) {
       data.misses++;
       this.applyVelocity(enemy, data);
+    }
+    if (enemy.x - halfW > width) enemy.x = -halfW;
+    else if (enemy.x + halfW < 0) enemy.x = width + halfW;
+  }
+
+  // Quái nhắm xuất hiện lại ở mép trên (x ngẫu nhiên, ưu tiên chỗ trống), trượt xuống hàng chờ mới rồi telegraph và nhắm lại.
+  private respawnAtTop(
+    enemy: Phaser.Physics.Arcade.Sprite,
+    data: EnemyData,
+    playerX: number,
+    playerY: number
+  ): void {
+    const beh = GAME_CONFIG.ENEMY.BEHAVIOR;
+    const size = GAME_CONFIG.ENEMY.SIZE[data.shape];
+    const y = -size.HEIGHT / 2;
+    enemy.setPosition(this.pickFreeX(data.shape, y, enemy) ?? this.randomSpawnX(data.shape), y);
+    enemy.setRotation(0);
+    data.heading = Math.PI / 2;
+    data.dirX = 0;
+    data.dirY = 1;
+    data.holdY = beh.HOLD_Y_MIN + Math.random() * (beh.HOLD_Y_MAX - beh.HOLD_Y_MIN);
+    this.beginPhase(enemy, data, "enter", playerX, playerY);
+  }
+
+  private randomSpawnX(shape: EnemyShape): number {
+    const size = GAME_CONFIG.ENEMY.SIZE[shape];
+    return 20 + size.WIDTH / 2 + Math.random() * (this.scene.scale.width - size.WIDTH - 40);
+  }
+
+  // Khoảng cách tối thiểu giữa tâm hai quái để không đè nhau (bán kính = trung bình rộng/cao chia đôi).
+  private minDistance(a: EnemyShape, b: EnemyShape): number {
+    const sizes = GAME_CONFIG.ENEMY.SIZE;
+    const radiusA = (sizes[a].WIDTH + sizes[a].HEIGHT) / 4;
+    const radiusB = (sizes[b].WIDTH + sizes[b].HEIGHT) / 4;
+    return (radiusA + radiusB) * GAME_CONFIG.ENEMY.SEPARATION.RADIUS_RATIO;
+  }
+
+  // Chọn x trống tại độ cao y (thử SPAWN_TRIES lần), không tính quái `ignore`. Trả null nếu không có chỗ.
+  private pickFreeX(
+    shape: EnemyShape,
+    y: number,
+    ignore: Phaser.Physics.Arcade.Sprite | null
+  ): number | null {
+    const children = this.group.getChildren();
+    for (let attempt = 0; attempt < GAME_CONFIG.ENEMY.SEPARATION.SPAWN_TRIES; attempt++) {
+      const x = this.randomSpawnX(shape);
+      let free = true;
+      for (const child of children) {
+        const other = child as Phaser.Physics.Arcade.Sprite;
+        if (!other.active || other === ignore) continue;
+        const otherData = other.getData("enemy") as EnemyData | undefined;
+        if (!otherData) continue;
+        if (Math.hypot(other.x - x, other.y - y) < this.minDistance(shape, otherData.shape)) {
+          free = false;
+          break;
+        }
+      }
+      if (free) return x;
+    }
+    return null;
+  }
+
+  // Quái không đè nhau: mỗi frame hai quái quá gần nhau bị đẩy ra theo đường nối hai tâm (dịch vị trí, không đổi
+  // pha hay vận tốc). Không cấp phát mới; chỉ duyệt mảng children của pool.
+  private separateEnemies(dtMs: number): void {
+    const cfg = GAME_CONFIG.ENEMY.SEPARATION;
+    const dtFactor = dtMs / GAME_CONFIG.PHYSICS.FRAME_MS;
+    const strength = Math.min(1, cfg.STRENGTH * dtFactor);
+    const maxStep = cfg.MAX_PUSH_PX * dtFactor;
+    const children = this.group.getChildren();
+
+    for (let i = 0; i < children.length; i++) {
+      const a = children[i] as Phaser.Physics.Arcade.Sprite;
+      if (!a.active) continue;
+      const dataA = a.getData("enemy") as EnemyData | undefined;
+      if (!dataA) continue;
+      for (let j = i + 1; j < children.length; j++) {
+        const b = children[j] as Phaser.Physics.Arcade.Sprite;
+        if (!b.active) continue;
+        const dataB = b.getData("enemy") as EnemyData | undefined;
+        if (!dataB) continue;
+
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const push = calculateSeparationPush(
+          dist,
+          this.minDistance(dataA.shape, dataB.shape),
+          strength,
+          maxStep
+        );
+        if (push === 0) continue;
+
+        if (dist < 0.001) {
+          dx = 1;
+          dy = 0;
+        } else {
+          dx /= dist;
+          dy /= dist;
+        }
+        a.x -= dx * push;
+        a.y -= dy * push;
+        b.x += dx * push;
+        b.y += dy * push;
+      }
     }
   }
 
@@ -308,17 +435,19 @@ export class EnemySystem {
     return ENEMY_SHAPES[0];
   }
 
-  private spawn(shape: EnemyShape): void {
+  // Trả về false nếu không tìm được chỗ trống (hoặc pool hết), lúc đó không sinh và không tính nhịp sinh.
+  private spawn(shape: EnemyShape): boolean {
     const c = this.ctx;
     const cfg = GAME_CONFIG.ENEMY;
     const beh = cfg.BEHAVIOR;
     const size = cfg.SIZE[shape];
-    const x = 20 + size.WIDTH / 2 + Math.random() * (this.scene.scale.width - size.WIDTH - 40);
     const y = -size.HEIGHT / 2;
+    const x = this.pickFreeX(shape, y, null);
+    if (x === null) return false;
     const texKey = enemyTextureKey(shape);
 
     const enemy = this.group.get(x, y, texKey) as Phaser.Physics.Arcade.Sprite | null;
-    if (!enemy) return;
+    if (!enemy) return false;
 
     enemy.setTexture(texKey);
     enemy.setScale(1);
@@ -327,7 +456,6 @@ export class EnemySystem {
     enemy.setDepth(4);
     const body = enemy.body as Phaser.Physics.Arcade.Body;
     body.setSize(size.WIDTH - 6, size.HEIGHT - 6, true);
-    body.setVelocity(0, beh.ENTER_SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE);
 
     // Tạm thời (GĐ2a): chưa có EXP nên playerLevel = 1; GĐ4 lấy cấp thật.
     const hp = calculateEnemyHp({
@@ -361,6 +489,8 @@ export class EnemySystem {
       warnShown: false
     };
     enemy.setData("enemy", data);
+    // Quái nhắm trượt xuống hàng chờ; Tam giác/Vuông đi xuống ngay, không báo hiệu (§6.1).
+    this.beginPhase(enemy, data, ENEMY_SPECS[shape].aimed ? "enter" : "dive", 0, 0);
 
     let label = this.hpLabels.get(enemy);
     if (!label) {
@@ -381,5 +511,6 @@ export class EnemySystem {
     label.setScale(1);
     label.setPosition(x, y + cfg.HP_LABEL_OFFSET_Y[shape]);
     label.setVisible(true);
+    return true;
   }
 }

@@ -123,10 +123,35 @@ export function calculateEnemyHitDamage(
   return Math.min(cap, Math.max(1, Math.round(raw)));
 }
 
-// §6.1: hệ số tốc độ sau `misses` lần lao trật. Cộng tuyến tính (không nhân lũy tiến), trần `cap` lần tốc độ gốc.
-// perMiss: 0.5 cho quái có nhắm (đạt trần 3.5 ở lần 5), 0.25 cho quái không nhắm (đạt trần ở lần 10).
+// §6.1: hệ số tốc độ sau `misses` lần trật. Cộng tuyến tính (không nhân lũy tiến), trần `cap` lần tốc độ gốc.
+// Hiện tại: quái nhắm perMiss 0.1 trần 1.5; quái không nhắm perMiss 0.05 trần 1.25 (cả hai chạm trần ở lần 5).
 export function calculateEnemySpeedMultiplier(misses: number, perMiss: number, cap: number): number {
   return Math.min(cap, 1 + perMiss * Math.max(0, misses));
+}
+
+// GĐ2: chu kỳ sinh quái (ms) theo số quái đang sống. Bậc đầu tiên có MAX_ALIVE >= aliveCount quy định MS;
+// đạt MAX_ALIVE của bậc cuối thì trả null (ngừng sinh).
+export function calculateSpawnInterval(
+  aliveCount: number,
+  tiers: ReadonlyArray<{ MAX_ALIVE: number; MS: number }>
+): number | null {
+  if (tiers.length === 0 || aliveCount >= tiers[tiers.length - 1].MAX_ALIVE) return null;
+  for (const tier of tiers) {
+    if (aliveCount <= tier.MAX_ALIVE) return tier.MS;
+  }
+  return null;
+}
+
+// GĐ2: đoạn (px) mỗi trong hai quái bị đẩy ra khi cách nhau `distance` < `minDistance`. Bằng phần chồng * strength,
+// tối đa maxStep; 0 nếu không chồng. Người gọi tự nhân strength/maxStep theo dtFactor.
+export function calculateSeparationPush(
+  distance: number,
+  minDistance: number,
+  strength: number,
+  maxStep: number
+): number {
+  if (distance >= minDistance) return 0;
+  return Math.min(maxStep, (minDistance - distance) * strength);
 }
 
 // Quay góc `current` về phía `target` (radian) tối đa `maxStep`, đi theo chiều ngắn nhất qua mốc ±PI.

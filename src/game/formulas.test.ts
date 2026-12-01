@@ -7,7 +7,9 @@ import {
   calculateEnemyHp,
   calculateEnemySpeedMultiplier,
   calculateRunDifficulty,
+  calculateSeparationPush,
   calculateSkillMultiplier,
+  calculateSpawnInterval,
   cdrFromRaw,
   clamp,
   expToNextLevel,
@@ -203,8 +205,8 @@ describe("calculateEnemyHitDamage (§6.3)", () => {
   });
 });
 
-describe("calculateEnemySpeedMultiplier (§6.1)", () => {
-  it("adds 50% per miss for aimed enemies and caps at x3.5 on the 5th miss", () => {
+describe("calculateEnemySpeedMultiplier (generic step and cap)", () => {
+  it("adds a linear step per miss (0.5) and caps at the given cap (3.5) on the 5th miss", () => {
     expect(calculateEnemySpeedMultiplier(0, 0.5, 3.5)).toBe(1);
     expect(calculateEnemySpeedMultiplier(1, 0.5, 3.5)).toBeCloseTo(1.5, 6);
     expect(calculateEnemySpeedMultiplier(3, 0.5, 3.5)).toBeCloseTo(2.5, 6);
@@ -212,7 +214,7 @@ describe("calculateEnemySpeedMultiplier (§6.1)", () => {
     expect(calculateEnemySpeedMultiplier(9, 0.5, 3.5)).toBeCloseTo(3.5, 6);
   });
 
-  it("adds 25% per miss for unaimed enemies and caps at x3.5 on the 10th miss", () => {
+  it("adds a smaller step per miss (0.25) and caps at the given cap (3.5) on the 10th miss", () => {
     expect(calculateEnemySpeedMultiplier(4, 0.25, 3.5)).toBeCloseTo(2, 6);
     expect(calculateEnemySpeedMultiplier(9, 0.25, 3.5)).toBeCloseTo(3.25, 6);
     expect(calculateEnemySpeedMultiplier(10, 0.25, 3.5)).toBeCloseTo(3.5, 6);
@@ -221,6 +223,58 @@ describe("calculateEnemySpeedMultiplier (§6.1)", () => {
 
   it("treats a negative miss count as zero", () => {
     expect(calculateEnemySpeedMultiplier(-2, 0.5, 3.5)).toBe(1);
+  });
+});
+
+describe("calculateEnemySpeedMultiplier with the current tuning (§6.1)", () => {
+  it("aimed enemies gain 10% per miss up to x1.5", () => {
+    expect(calculateEnemySpeedMultiplier(1, 0.1, 1.5)).toBeCloseTo(1.1, 6);
+    expect(calculateEnemySpeedMultiplier(5, 0.1, 1.5)).toBeCloseTo(1.5, 6);
+    expect(calculateEnemySpeedMultiplier(8, 0.1, 1.5)).toBeCloseTo(1.5, 6);
+  });
+
+  it("unaimed enemies gain 5% per miss up to x1.25", () => {
+    expect(calculateEnemySpeedMultiplier(2, 0.05, 1.25)).toBeCloseTo(1.1, 6);
+    expect(calculateEnemySpeedMultiplier(5, 0.05, 1.25)).toBeCloseTo(1.25, 6);
+    expect(calculateEnemySpeedMultiplier(9, 0.05, 1.25)).toBeCloseTo(1.25, 6);
+  });
+});
+
+describe("calculateSpawnInterval", () => {
+  const tiers = [
+    { MAX_ALIVE: 4, MS: 1000 },
+    { MAX_ALIVE: 10, MS: 2000 },
+    { MAX_ALIVE: 18, MS: 3000 }
+  ];
+
+  it("picks the interval of the first tier that fits", () => {
+    expect(calculateSpawnInterval(0, tiers)).toBe(1000);
+    expect(calculateSpawnInterval(4, tiers)).toBe(1000);
+    expect(calculateSpawnInterval(5, tiers)).toBe(2000);
+    expect(calculateSpawnInterval(10, tiers)).toBe(2000);
+    expect(calculateSpawnInterval(11, tiers)).toBe(3000);
+    expect(calculateSpawnInterval(17, tiers)).toBe(3000);
+  });
+
+  it("stops spawning at the cap of the last tier", () => {
+    expect(calculateSpawnInterval(18, tiers)).toBeNull();
+    expect(calculateSpawnInterval(25, tiers)).toBeNull();
+    expect(calculateSpawnInterval(0, [])).toBeNull();
+  });
+});
+
+describe("calculateSeparationPush", () => {
+  it("does not push when enemies are far enough apart", () => {
+    expect(calculateSeparationPush(100, 100, 0.25, 5)).toBe(0);
+    expect(calculateSeparationPush(150, 100, 0.25, 5)).toBe(0);
+  });
+
+  it("pushes proportionally to the overlap", () => {
+    expect(calculateSeparationPush(90, 100, 0.25, 5)).toBeCloseTo(2.5, 6);
+  });
+
+  it("caps the push at maxStep", () => {
+    expect(calculateSeparationPush(0, 100, 0.25, 5)).toBe(5);
   });
 });
 

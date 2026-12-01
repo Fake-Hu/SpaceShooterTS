@@ -1,4 +1,6 @@
 import type Phaser from "phaser";
+import { GAME_CONFIG } from "../../config";
+import { formatCompactNumber } from "../formulas";
 import { GAME_CANVAS_FONT, type GameContext } from "./GameContext";
 
 interface FloatingTextItem {
@@ -13,6 +15,7 @@ export class EffectsSystem {
   private readonly ctx: GameContext;
   private readonly explosionEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly floatingTextPool: FloatingTextItem[] = [];
+  private readonly damageNumberPool: FloatingTextItem[] = [];
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -43,10 +46,32 @@ export class EffectsSystem {
         .setVisible(false);
       this.floatingTextPool.push({ obj, active: false, elapsed: 0, startY: 0 });
     }
+
+    // Pool số sát thương nhảy lên (tách riêng để không tranh slot với chữ nổi)
+    const dn = GAME_CONFIG.DAMAGE_NUMBER;
+    for (let i = 0; i < dn.POOL_SIZE; i++) {
+      const obj = scene.add
+        .text(0, 0, "", {
+          fontFamily: GAME_CONFIG.FONT.NUMBER,
+          fontSize: `${dn.FONT_PX}px`,
+          fontStyle: "bold",
+          color: dn.COLOR,
+          stroke: "#020617",
+          strokeThickness: 3
+        })
+        .setOrigin(0.5)
+        .setDepth(16)
+        .setVisible(false);
+      this.damageNumberPool.push({ obj, active: false, elapsed: 0, startY: 0 });
+    }
   }
 
   reset(): void {
     for (const item of this.floatingTextPool) {
+      item.active = false;
+      item.obj.setVisible(false);
+    }
+    for (const item of this.damageNumberPool) {
       item.active = false;
       item.obj.setVisible(false);
     }
@@ -76,9 +101,48 @@ export class EffectsSystem {
     slot.obj.setVisible(true);
   }
 
+  // Số sát thương nhảy lên, tối đa 4 ký tự (850, 4k, 8,5k, 12k). Chí mạng: màu vàng, phóng to.
+  addDamageNumber(x: number, y: number, damage: number, isCrit: boolean): void {
+    const dn = GAME_CONFIG.DAMAGE_NUMBER;
+    const pool = this.damageNumberPool;
+    if (pool.length === 0) return;
+
+    let slot: FloatingTextItem | undefined;
+    let oldest = pool[0];
+    for (const item of pool) {
+      if (!item.active) {
+        slot = item;
+        break;
+      }
+      if (item.elapsed > oldest.elapsed) oldest = item;
+    }
+    slot ??= oldest;
+
+    const startX = x + (Math.random() - 0.5) * dn.JITTER_X;
+    const color = isCrit ? dn.CRIT_COLOR : dn.COLOR;
+    slot.active = true;
+    slot.elapsed = 0;
+    slot.startY = y;
+    slot.obj.setText(formatCompactNumber(damage));
+    if (slot.obj.style.color !== color) slot.obj.setColor(color);
+    slot.obj.setScale(isCrit ? dn.CRIT_SCALE : 1);
+    slot.obj.setPosition(startX, y);
+    slot.obj.setAlpha(1);
+    slot.obj.setVisible(true);
+  }
+
   updateFloatingTexts(deltaMs: number): void {
-    const duration = 750;
-    for (const item of this.floatingTextPool) {
+    this.stepPool(this.floatingTextPool, deltaMs, 750, 60);
+    this.stepPool(
+      this.damageNumberPool,
+      deltaMs,
+      GAME_CONFIG.DAMAGE_NUMBER.DURATION_MS,
+      GAME_CONFIG.DAMAGE_NUMBER.RISE_PX
+    );
+  }
+
+  private stepPool(pool: FloatingTextItem[], deltaMs: number, duration: number, rise: number): void {
+    for (const item of pool) {
       if (!item.active) continue;
       item.elapsed += deltaMs;
       const t = item.elapsed / duration;
@@ -86,7 +150,7 @@ export class EffectsSystem {
         item.active = false;
         item.obj.setVisible(false);
       } else {
-        item.obj.y = item.startY - 60 * t;
+        item.obj.y = item.startY - rise * t;
         item.obj.alpha = 1 - t;
       }
     }

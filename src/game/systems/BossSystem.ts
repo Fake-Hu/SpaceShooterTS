@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
-import { calculateBossMaxHp } from "../formulas";
+import { calculateEnemyHp } from "../formulas";
 import type { GameContext } from "./GameContext";
 
 export interface BossCallbacks {
@@ -39,7 +39,15 @@ export class BossSystem {
     const c = this.ctx;
     const cfg = GAME_CONFIG.BOSS;
     c.bossCount += 1;
-    const maxHp = calculateBossMaxHp(c.bossCount);
+    // Tạm thời (GĐ2a): Boss dùng công thức HP §6.2 với hình Tròn, bậc Boss, cấp 1. GĐ3 sẽ chỉnh theo Boss Wave.
+    const maxHp = calculateEnemyHp({
+      shape: "circle",
+      tier: "boss",
+      minutesPlayed: c.simTime / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
+      playerLevel: 1,
+      bossesPassed: c.bossCount - 1,
+      hpReduction: c.stats.stats.enemyHpReduction
+    });
 
     c.bossData = {
       bossIndex: c.bossCount,

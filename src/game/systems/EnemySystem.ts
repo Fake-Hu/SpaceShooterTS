@@ -1,13 +1,17 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
-import type { EnemyType } from "../../types";
-import { calculateEnemyStats } from "../formulas";
+import { ENEMY_SHAPES } from "../../data/enemies";
+import type { EnemyShape } from "../../types";
+import { calculateEnemyHp, formatCompactNumber } from "../formulas";
+import { enemyTextureKey } from "../textures";
 import type { EnemyData, GameContext } from "./GameContext";
 
 export class EnemySystem {
   private readonly scene: Phaser.Scene;
   private readonly ctx: GameContext;
   readonly group: Phaser.Physics.Arcade.Group;
+  // Nhãn HP: mỗi sprite trong pool giữ một Text suốt đời (tạo lần đầu sprite xuất hiện, sau đó tái sử dụng).
+  private readonly hpLabels = new Map<Phaser.Physics.Arcade.Sprite, Phaser.GameObjects.Text>();
   private lastSpawnTime = 0;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
@@ -20,46 +24,97 @@ export class EnemySystem {
     this.lastSpawnTime = 0;
     for (const child of this.group.getChildren()) {
       const s = child as Phaser.Physics.Arcade.Sprite;
-      if (s.active) s.disableBody(true, true);
+      if (s.active) this.release(s);
     }
+    for (const label of this.hpLabels.values()) label.setVisible(false);
   }
 
-  update(dtFactor: number, onSpawnBoss: () => void): void {
+  update(onSpawnBoss: () => void): void {
     const c = this.ctx;
-    const cfg = GAME_CONFIG.ENEMY;
 
     if (c.simTime >= c.nextBossAt && !c.bossSprite) {
       onSpawnBoss();
     }
 
-    if (!c.bossSprite && c.simTime - this.lastSpawnTime >= cfg.SPAWN_MS) {
-      const type: EnemyType = Math.random() < cfg.ZIGZAG_CHANCE ? "zigzag" : "basic";
-      this.spawn(type);
+    if (!c.bossSprite && c.simTime - this.lastSpawnTime >= GAME_CONFIG.ENEMY.SPAWN_MS) {
+      this.spawn(this.pickShape());
       this.lastSpawnTime = c.simTime;
     }
 
     for (const child of this.group.getChildren()) {
       const enemy = child as Phaser.Physics.Arcade.Sprite;
-      if (!enemy.active) continue;
+      const label = this.hpLabels.get(enemy);
+      if (!label) continue;
+      if (!enemy.active) {
+        if (label.visible) label.setVisible(false);
+        continue;
+      }
       const data = enemy.getData("enemy") as EnemyData | undefined;
-      if (!data || data.type !== "zigzag") continue;
+      if (!data) continue;
 
-      data.angle += cfg.ZIGZAG_ANGULAR_SPEED * dtFactor;
-      const halfW = enemy.width / 2;
-      enemy.x = Phaser.Math.Clamp(
-        data.baseX + Math.sin(data.angle) * cfg.ZIGZAG_AMPLITUDE,
-        12 + halfW,
-        this.scene.scale.width - 12 - halfW
-      );
+      if (data.hitFlashUntil > 0 && c.simTime >= data.hitFlashUntil) {
+        data.hitFlashUntil = 0;
+        enemy.setTexture(enemyTextureKey(data.shape));
+      }
+
+      label.setPosition(enemy.x, enemy.y);
+      if (data.shownHp !== data.hp) {
+        data.shownHp = data.hp;
+        label.setText(formatCompactNumber(data.hp));
+      }
     }
   }
 
-  spawn(type: EnemyType): void {
-    const stats = calculateEnemyStats(type);
-    const x = 20 + stats.width / 2 + Math.random() * (this.scene.scale.width - stats.width - 40);
-    const y = -stats.height / 2;
+  // Trừ HP quái. Trả về true nếu quái chết (đã được trả về pool).
+  damage(enemy: Phaser.Physics.Arcade.Sprite, amount: number): boolean {
+    const data = enemy.getData("enemy") as EnemyData | undefined;
+    if (!data || !enemy.active) return false;
 
-    const texKey = type === "zigzag" ? "enemy_zigzag" : "enemy_basic";
+    data.hp = Math.max(0, data.hp - amount);
+    if (data.hp <= 0) {
+      this.release(enemy);
+      return true;
+    }
+    data.hitFlashUntil = this.ctx.simTime + GAME_CONFIG.ENEMY.HIT_FLASH_MS;
+    enemy.setTexture(enemyTextureKey(data.shape, true));
+    return false;
+  }
+
+  // Trả quái về pool (tắt body, ẩn sprite và nhãn HP).
+  release(enemy: Phaser.Physics.Arcade.Sprite): void {
+    enemy.disableBody(true, true);
+    this.hpLabels.get(enemy)?.setVisible(false);
+  }
+
+  cleanupOffscreen(height: number): void {
+    for (const child of this.group.getChildren()) {
+      const s = child as Phaser.Physics.Arcade.Sprite;
+      if (s.active && s.y > height + 40) {
+        this.release(s);
+      }
+    }
+  }
+
+  private pickShape(): EnemyShape {
+    const weights = GAME_CONFIG.ENEMY.TEMP_SPAWN_WEIGHTS;
+    let total = 0;
+    for (const shape of ENEMY_SHAPES) total += weights[shape];
+    let roll = Math.random() * total;
+    for (const shape of ENEMY_SHAPES) {
+      roll -= weights[shape];
+      if (roll < 0) return shape;
+    }
+    return ENEMY_SHAPES[0];
+  }
+
+  private spawn(shape: EnemyShape): void {
+    const c = this.ctx;
+    const cfg = GAME_CONFIG.ENEMY;
+    const size = cfg.SIZE[shape];
+    const x = 20 + size.WIDTH / 2 + Math.random() * (this.scene.scale.width - size.WIDTH - 40);
+    const y = -size.HEIGHT / 2;
+    const texKey = enemyTextureKey(shape);
+
     const enemy = this.group.get(x, y, texKey) as Phaser.Physics.Arcade.Sprite | null;
     if (!enemy) return;
 
@@ -67,26 +122,46 @@ export class EnemySystem {
     enemy.enableBody(true, x, y, true, true);
     enemy.setDepth(4);
     const body = enemy.body as Phaser.Physics.Arcade.Body;
-    body.setSize(stats.width - 6, stats.height - 6, true);
-    body.setVelocity(0, stats.speedY * GAME_CONFIG.PHYSICS.FPS_SCALE);
+    body.setSize(size.WIDTH - 6, size.HEIGHT - 6, true);
+    body.setVelocity(0, cfg.TEMP_SPEED_Y * GAME_CONFIG.PHYSICS.FPS_SCALE);
+
+    // Tạm thời (GĐ2a): chưa có EXP nên playerLevel = 1; GĐ4 lấy cấp thật.
+    const hp = calculateEnemyHp({
+      shape,
+      tier: "normal",
+      minutesPlayed: c.simTime / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
+      playerLevel: 1,
+      bossesPassed: c.bossCount,
+      hpReduction: c.stats.stats.enemyHpReduction
+    });
 
     const data: EnemyData = {
-      type,
-      hp: stats.hp,
-      maxHp: stats.hp,
-      speedY: stats.speedY,
-      baseX: x,
-      angle: Math.random() * Math.PI * 2
+      shape,
+      tier: "normal",
+      hp,
+      maxHp: hp,
+      hitFlashUntil: 0,
+      shownHp: hp
     };
     enemy.setData("enemy", data);
-  }
 
-  cleanupOffscreen(height: number): void {
-    for (const child of this.group.getChildren()) {
-      const s = child as Phaser.Physics.Arcade.Sprite;
-      if (s.active && s.y > height + 40) {
-        s.disableBody(true, true);
-      }
+    let label = this.hpLabels.get(enemy);
+    if (!label) {
+      label = this.scene.add
+        .text(x, y, "", {
+          fontFamily: GAME_CONFIG.FONT.NUMBER,
+          fontSize: `${cfg.HP_LABEL_FONT_PX}px`,
+          fontStyle: "bold",
+          color: "#ffffff",
+          stroke: "#020617",
+          strokeThickness: 3
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+      this.hpLabels.set(enemy, label);
     }
+    label.setText(formatCompactNumber(hp));
+    label.setPosition(x, y);
+    label.setVisible(true);
   }
 }

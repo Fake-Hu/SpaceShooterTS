@@ -24,7 +24,9 @@ export const GAME_CONFIG = {
   BULLET: {
     WIDTH: 7,
     HEIGHT: 22,
-    SPEED: 14
+    SPEED: 14,
+    // Tạm thời (GĐ2): bội số sát thương của viên đạn thẳng (= Đạn Năng Lượng Lv1, 100%). GĐ5 thay bằng SkillSystem.
+    TEMP_SKILL_MULTIPLIER: 1
   },
 
   // GĐ1 (ROGUELITE_PLAN §3): chỉ số cơ bản. Tỉ lệ dùng phân số (0.05 = 5%). HP gốc lấy từ PLAYER.MAX_HP.
@@ -82,7 +84,8 @@ export const GAME_CONFIG = {
     TIME_GROWTH_PER_MINUTE: 1.1,
     LEVEL_STEP: 0.01,
     LEVEL_SCALE_CAP: 100,
-    MAX_REDUCTION: 0.9
+    MAX_REDUCTION: 0.9,
+    MS_PER_MINUTE: 60000
   },
 
   // GĐ1 (§6.3): sát thương quái gây ra. PLAYER.HIT_DAMAGE (tạm thời) sẽ bị thay bằng công thức này ở GĐ2.
@@ -92,24 +95,27 @@ export const GAME_CONFIG = {
     MAX_HP_RATIO_PER_HIT: 0.49
   },
 
-  // Tạm thời (GĐ0): quái cũ (basic/zigzag) sinh theo nhịp cố định. GĐ2/GĐ3 thay bằng quái mới + Spawner.
   ENEMY: {
+    // Tạm thời (GĐ2a): sinh theo nhịp cố định, bốc theo trọng số, rơi thẳng xuống. GĐ2b thêm hành vi,
+    // GĐ3 thay bằng Spawner.
     SPAWN_MS: 1100,
-    ZIGZAG_CHANCE: 0.25,
-    ZIGZAG_AMPLITUDE: 68,
-    ZIGZAG_ANGULAR_SPEED: 0.06,
-    BASIC: {
-      WIDTH: 52,
-      HEIGHT: 50,
-      SPEED_Y: 4.4,
-      HP: 1
-    },
-    ZIGZAG: {
-      WIDTH: 58,
-      HEIGHT: 56,
-      SPEED_Y: 3.8,
-      HP: 2
-    }
+    TEMP_SPEED_Y: 4,
+    TEMP_SPAWN_WEIGHTS: {
+      circle: 3,
+      triangle: 2,
+      square: 1,
+      paperPlane: 1
+    } satisfies Record<EnemyShape, number>,
+    HIT_FLASH_MS: 70,
+    // Lề texture để chừa chỗ cho glow viền neon.
+    TEXTURE_PAD: 10,
+    HP_LABEL_FONT_PX: 18,
+    SIZE: {
+      triangle: { WIDTH: 60, HEIGHT: 56 },
+      square: { WIDTH: 56, HEIGHT: 56 },
+      circle: { WIDTH: 64, HEIGHT: 64 },
+      paperPlane: { WIDTH: 56, HEIGHT: 60 }
+    } satisfies Record<EnemyShape, { WIDTH: number; HEIGHT: number }>
   },
 
   BOSS: {
@@ -118,9 +124,6 @@ export const GAME_CONFIG = {
     TEMP_INTERVAL_MS: 60000,
     WIDTH: 164,
     HEIGHT: 112,
-    BASE_HP: 36,
-    HP_PER_APPEARANCE: 22,
-    MIN_HP: 15,
     SPEED_X: 3.2,
     ENTER_SPEED_Y: 2.2,
     TARGET_TOP_OFFSET: 120,
@@ -133,6 +136,23 @@ export const GAME_CONFIG = {
     WARNING_DURATION_MS: 2200,
     SHOOT_INTERVAL_MS: 1150,
     BULLET_SPEED: 6.4
+  },
+
+  // Font số (sát thương, HP trên khối). ExcelsiorSans (§11b) chưa có file trong repo nên tạm rơi về font dự phòng.
+  FONT: {
+    NUMBER: "ExcelsiorSans, Orbitron, 'Segoe UI', sans-serif"
+  },
+
+  // Số sát thương nhảy lên (pool cố định, không tạo/hủy theo từng lần trúng).
+  DAMAGE_NUMBER: {
+    POOL_SIZE: 24,
+    FONT_PX: 22,
+    DURATION_MS: 600,
+    RISE_PX: 50,
+    JITTER_X: 24,
+    CRIT_SCALE: 1.3,
+    COLOR: "#ffffff",
+    CRIT_COLOR: "#fde047"
   },
 
   HUD: {

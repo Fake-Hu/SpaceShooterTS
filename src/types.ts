@@ -8,9 +8,7 @@ export interface MusicTrack {
   underscoreSrc: string;
 }
 
-export type EnemyType = "basic" | "zigzag";
-
-// GĐ1: hình dạng và bậc quái theo ROGUELITE_PLAN §6. Quái cũ (EnemyType) sẽ bị thay ở GĐ2.
+// Hình dạng và bậc quái theo ROGUELITE_PLAN §6.
 export type EnemyShape = "triangle" | "square" | "circle" | "paperPlane";
 export type EnemyTier = "normal" | "elite" | "super" | "boss";
 

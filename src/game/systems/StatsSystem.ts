@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from "../../config";
 import type { PlayerStats } from "../../types";
-import { calculateEffectiveAtk, clamp } from "../formulas";
+import { calculateDamage, calculateEffectiveAtk, clamp } from "../formulas";
 
 function createBaseStats(): PlayerStats {
   return {
@@ -19,16 +19,33 @@ function createBaseStats(): PlayerStats {
 
 // Giữ chỉ số thô của người chơi trong một ván (ROGUELITE_PLAN §3). Các nguồn (nâng cấp, power-up, Dev Mode)
 // cộng thẳng vào `stats`; trần chỉ được áp dụng khi tính (xem các hàm dưới và `formulas.ts`).
-// Chưa được nối vào GameScene (GĐ1 chỉ có công thức thuần); GĐ2 trở đi sẽ tạo và reset system này theo ván.
+// Được tạo trong GameContext (`ctx.stats`) và reset mỗi ván bởi GameScene.startNewGame.
 export class StatsSystem {
   readonly stats: PlayerStats = createBaseStats();
+  // Lần rollDamage gần nhất có chí mạng không (để hiển thị số chí mạng mà không cấp phát object mỗi lần trúng).
+  lastRollWasCrit = false;
 
   reset(): void {
     Object.assign(this.stats, createBaseStats());
+    this.lastRollWasCrit = false;
   }
 
   getEffectiveAtk(): number {
     return calculateEffectiveAtk(this.stats.baseAtk, this.stats.atkBonus);
+  }
+
+  // Sát thương một lần trúng của kỹ năng có bội số thực tế `skillMultiplier` (§4). `critRoll` thuộc [0, 1).
+  // Làm tròn Math.round, tối thiểu 1 (chủ dự án duyệt ở GĐ2).
+  rollDamage(skillMultiplier: number, critRoll: number): number {
+    const critMultiplier = this.rollCritMultiplier(critRoll);
+    this.lastRollWasCrit = critMultiplier > 1;
+    const raw = calculateDamage(
+      skillMultiplier,
+      this.getEffectiveAtk(),
+      this.stats.damageBonus,
+      critMultiplier
+    );
+    return Math.max(1, Math.round(raw));
   }
 
   // `roll` thuộc [0, 1), do nơi gọi cấp (Math.random hoặc RNG của Phaser) để dễ test.

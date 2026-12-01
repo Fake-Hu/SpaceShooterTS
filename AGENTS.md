@@ -30,7 +30,7 @@ The game is being migrated from the old score/wave arcade shooter to a **rogueli
 - Before any gameplay work, read `ROGUELITE_PLAN.md`. Work on **one phase at a time**, in the order given there.
 - When a phase (or part of it) is done, tick its box in the *Trạng thái* section of `ROGUELITE_PLAN.md` and add a Handoff Log entry below (mark `untested` until the owner confirms).
 - Design decisions in `ROGUELITE_PLAN.md` are the owner's. Do not change them on your own; ask. Items marked ⚠ there must be confirmed with the owner before coding that part.
-- The *Architecture Map* below describes the code **as of GĐ1** (old core removed, pure formulas added). Update it (and `README.md`) as each later phase lands, as required by the *Adding a Feature* checklist.
+- The *Architecture Map* below describes the code **as of GĐ2a** (old core removed, pure formulas added, 4 new enemy shapes with HP/damage numbers; enemy behaviors arrive in GĐ2b). Update it (and `README.md`) as each later phase lands, as required by the *Adding a Feature* checklist.
 
 ## Tech Stack & Phaser 4 Skills
 
@@ -50,25 +50,26 @@ The game is being migrated from the old score/wave arcade shooter to a **rogueli
 
 ### 2. Shared Domain & Data
 - `src/config.ts`: central `GAME_CONFIG` (canvas, player/bullet/enemy/boss tuning, HUD layout), `MUSIC.TRACKS`. Put new tuning numbers here, not inline. Entries marked `TEMP`/"Tạm thời" are GĐ0 placeholders replaced by later phases.
-- `src/types.ts`: shared types (`GameState`, `ScreenState`, `InputState`, `EnemyType`, `Achievement`, ...).
+- `src/types.ts`: shared types (`GameState`, `ScreenState`, `InputState`, `Achievement`, ...).
 - `src/data/achievements.ts`: `ACHIEVEMENTS` — data only. Some tests still read `score`/`wave`/`difficulty` from the run state, which GĐ0 no longer updates (see Handoff Log); do not change them without the owner.
+- `src/data/enemies.ts`: `ENEMY_SHAPES` (iteration order) and `ENEMY_SPECS` (neon colour per shape). Sizes, temp spawn weights and speeds live in `GAME_CONFIG.ENEMY`.
 - `src/core/storage.ts`: the **only** place allowed to touch `localStorage`. All keys live in `STORAGE_KEYS`. **Never rename an existing key** (it would wipe players' saved data). Keys for high score, leaderboard, last name and ship are kept but unused since GĐ0.
 
 ### 3. Phaser Layer (`src/game/`)
 - `BootScene.ts`: runs `generateGameTextures(this)` then starts `GameScene`.
-- `textures.ts`: generates every texture procedurally at boot (`scene.textures.createCanvas`); `shipShape.ts` holds `drawShipShape` (single player ship). No external sprite sheets.
+- `textures.ts`: generates every texture procedurally at boot (`scene.textures.createCanvas`), including the 4 enemy shapes (normal + white hit-flash variant, keys via `enemyTextureKey`); `shipShape.ts` holds `drawShipShape` (single player ship) and `enemyShape.ts` holds `drawEnemyShape`. No external sprite sheets.
 - `PhaserBackground.ts`: animated multi-layer starfield.
-- `formulas.ts`: pure functions. Old GĐ0 placeholders (Boss HP, enemy stats) plus the GĐ1 roguelite formulas: effective Atk, skill multiplier, damage, CDR soft lock (`cdrFromRaw`, `calculateCooldown`), `expToNextLevel`, `calculateEnemyHp`, `calculateEnemyHitDamage`, `formatCompactNumber`. Ratios are fractions (0.1 = 10%), including the raw cooldown points X. Add unit tests in `formulas.test.ts` when you change or add formulas.
+- `formulas.ts`: pure functions. The GĐ1 roguelite formulas: effective Atk, skill multiplier, damage, CDR soft lock (`cdrFromRaw`, `calculateCooldown`), `expToNextLevel`, `calculateEnemyHp`, `calculateEnemyHitDamage`, `formatCompactNumber`. Ratios are fractions (0.1 = 10%), including the raw cooldown points X. Add unit tests in `formulas.test.ts` when you change or add formulas.
 - `GameScene.ts`: **orchestrator only** (~250 lines): scene lifecycle (`create`, `update`), game state machine (`start` | `playing` | `paused` | `gameover`), and the public API used by `main.ts` and the UI (`startNewGame`, `pauseGame`, `resumeGame`, `returnToMainMenu`, `setInputAction`, `clearInputs`, `toggleAutoFire`, `getGameState`). It creates the systems and calls their `update`/`reset`.
 - `systems/GameContext.ts`: shared mutable run state (`gameState`, `simTime`, player HP, `autoFire`, boss state, ...) passed to every system.
 - `systems/` — one responsibility per file:
   - `PlayerSystem.ts`: player sprite, movement, shooting (single straight bullet for now), invincibility blink, pointer drag, damage on hit.
-  - `EnemySystem.ts`: fixed-rhythm spawning of basic and zigzag enemies; temporary time-based Boss trigger (`ctx.nextBossAt`).
+  - `EnemySystem.ts`: spawns the 4 enemy shapes (triangle, square, circle, paper plane) with HP from `calculateEnemyHp`; each pooled sprite owns one HP `Text` label (dirty-checked, compact format ≤4 chars). `damage()` / `release()` are the only ways to hurt or recycle an enemy. GĐ2a is temporary: fixed spawn rhythm with weighted random shape, all enemies fall straight down; boss trigger still time-based (`ctx.nextBossAt`).
   - `BossSystem.ts`: boss spawn, movement, bullet patterns, enrage phase.
   - `CollisionSystem.ts`: registers all Arcade overlaps and their callbacks; tracks and destroys boss colliders when the boss dies or the run resets.
-  - `EffectsSystem.ts`: pooled explosion emitter, pooled floating text, camera shake.
+  - `EffectsSystem.ts`: pooled explosion emitter, pooled floating text, pooled damage numbers (`addDamageNumber`), camera shake.
   - `HudOverlay.ts`: canvas HUD (boss HP, warnings) and dirty-checked DOM HUD sync (player HP bar).
-  - `StatsSystem.ts`: raw player stats (`PlayerStats`: Atk, crit, dodge, damage reduction, ...) with `reset()`, effective Atk, crit/dodge rolls (RNG passed in). Not wired into `GameScene` yet (GĐ1 is formulas only).
+  - `StatsSystem.ts`: raw player stats (`PlayerStats`: Atk, crit, dodge, damage reduction, ...) with `reset()`, effective Atk, crit/dodge rolls (RNG passed in) and `rollDamage(multiplier, critRoll)` (rounded, min 1; `lastRollWasCrit` flags the last roll). Created in `GameContext` as `ctx.stats` and reset in `GameScene.startNewGame`.
 
 ### 4. DOM UI (`src/ui/`)
 - `GameUI.ts` is the facade used by the scene (`updateHUD`, `showScreen`, `showNowPlaying`, `hideNowPlaying`, `achievements`).
@@ -122,5 +123,6 @@ Short notes so the next agent or session knows the current state. Add an entry o
 
 Format: `- YYYY-MM-DD [Claude|Antigravity] what changed / what is pending / what the owner must test`
 
+- 2026-12-01 [Claude] GĐ2a xong code, `untested` (chủ dự án chưa chạy `npm run check`/`build` và chưa chơi thử). Chủ dự án duyệt kế hoạch GĐ2 (3 lượt: 2a nền/HP/số, 2b hành vi, 2c va chạm/sát thương nhận). Đã làm: 4 hình quái neon (`data/enemies.ts`, `enemyShape.ts`, `textures.ts`), HP theo `calculateEnemyHp`, nhãn HP trên khối, số sát thương nhảy (pool trong `EffectsSystem`), `StatsSystem` nối vào `ctx.stats`, đạn tạm gây `Atk × TEMP_SKILL_MULTIPLIER` làm tròn (≥1) có chí mạng; Boss dùng HP công thức (Tròn, bậc Boss, ≈10.100 ở phút 0, tạm). Đã gỡ `EnemyType`, `calculateEnemyStats`, `calculateBossMaxHp`, `ENEMY.BASIC/ZIGZAG` và test của chúng. Quái tạm thời rơi thẳng xuống (hành vi ở 2b); va chạm người chơi vẫn trừ 15 HP cố định và quái tự chết (2c sửa). Font `ExcelsiorSans` chưa có file, `GAME_CONFIG.FONT.NUMBER` đang rơi về font dự phòng. `README.md` cập nhật khi xong GĐ2. Việc kế tiếp: 2b.
 - 2026-12-01 [Claude] GĐ0 và GĐ1 đã xong, chủ dự án đã test ổn (đã tick trong `ROGUELITE_PLAN.md`). Chủ dự án chốt: trần né 70%, trần giảm sát thương nhận 80% (`STATS.MAX_*`); né dùng cộng thô + trần (không soft lock); sát thương nhận làm tròn, tối thiểu 1; sát thương gây ra chưa làm tròn (GĐ2 quyết định). `StatsSystem` chưa nối vào `GameScene`. Tạm thời còn lại từ GĐ0: HP 100, mỗi đòn trừ 15 (`PLAYER.HIT_DAMAGE`), 1 viên đạn thẳng, Boss ra mỗi 60s (`BOSS.TEMP_*`), chưa có điểm/EXP. Thành tựu `score_500`, `untouchable`, `hard_300`, `shield_master`, `collector` hiện không thể mở (chờ chủ dự án định nghĩa lại, §10). Việc kế tiếp: GĐ2.
 - 2026-12-01 [Claude] Added `ROGUELITE_PLAN.md` (roguelite migration spec and roadmap) and the *Current Roadmap* section above. No code changed; no phase started. Owner is committing a baseline checkpoint before GĐ0.

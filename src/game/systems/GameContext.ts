@@ -1,20 +1,23 @@
 import type Phaser from "phaser";
 import type { SoundManager } from "../../audio/sound";
 import { GAME_CONFIG } from "../../config";
-import type { EnemyType, GameState } from "../../types";
+import type { EnemyShape, EnemyTier, GameState } from "../../types";
 import type { GameUI } from "../../ui/GameUI";
+import { StatsSystem } from "./StatsSystem";
 
 export const GAME_CANVAS_FONT = "Orbitron, Rajdhani, 'Segoe UI', sans-serif";
 
 export type InputAction = "left" | "right" | "up" | "down" | "shoot";
 
 export interface EnemyData {
-  type: EnemyType;
+  shape: EnemyShape;
+  tier: EnemyTier;
   hp: number;
   maxHp: number;
-  speedY: number;
-  baseX: number;
-  angle: number;
+  // Thời điểm (simTime) hết nháy trắng khi trúng đạn; 0 nếu không nháy.
+  hitFlashUntil: number;
+  // HP đang hiển thị trên nhãn (dirty-check, tránh dựng lại text mỗi frame).
+  shownHp: number;
 }
 
 interface BossData {
@@ -34,6 +37,8 @@ interface BossData {
 export interface GameContext {
   soundMgr: SoundManager;
   ui: GameUI;
+  // Chỉ số thô của người chơi trong ván (reset ở GameScene.startNewGame).
+  stats: StatsSystem;
 
   gameState: GameState;
   simTime: number;
@@ -55,6 +60,7 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
   return {
     soundMgr,
     ui,
+    stats: new StatsSystem(),
     gameState: "start",
     simTime: 0,
     playerMaxHp: GAME_CONFIG.PLAYER.MAX_HP,

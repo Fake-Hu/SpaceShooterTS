@@ -46,6 +46,25 @@ describe("StatsSystem", () => {
     expect(system.rollDodge(GAME_CONFIG.STATS.MAX_DODGE_CHANCE)).toBe(false);
   });
 
+  it("rolls damage as multiplier x effective Atk x (1 + damageBonus), rounded, min 1", () => {
+    const system = new StatsSystem();
+    // Atk 100, bội số 100%, không chí mạng.
+    expect(system.rollDamage(1, 0.99)).toBe(100);
+    expect(system.lastRollWasCrit).toBe(false);
+    // Chí mạng: x1.5.
+    expect(system.rollDamage(1, 0.01)).toBe(150);
+    expect(system.lastRollWasCrit).toBe(true);
+
+    system.stats.atkBonus = 0.4;
+    system.stats.damageBonus = 0.5;
+    // 2.5 x 140 x 1.5 = 525
+    expect(system.rollDamage(2.5, 0.99)).toBe(525);
+    expect(system.lastRollWasCrit).toBe(false);
+
+    system.stats.baseAtk = 0.001;
+    expect(system.rollDamage(1, 0.99)).toBe(1);
+  });
+
   it("restores the base stats on reset while keeping the same stats object", () => {
     const system = new StatsSystem();
     const statsRef = system.stats;

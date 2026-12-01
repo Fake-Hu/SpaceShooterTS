@@ -77,11 +77,14 @@ export class GameScene extends Phaser.Scene {
         playerSprite: this.playerSystem.sprite,
         playerBullets: this.playerSystem.bullets,
         enemies: this.enemySystem.group,
+        enemySystem: this.enemySystem,
         enemyBullets: this.enemyBullets
       },
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
         onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
+        onDamageNumber: (x, y, damage, isCrit) =>
+          this.effects.addDamageNumber(x, y, damage, isCrit),
         onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
         onPlayerHit: () => this.handlePlayerHit(),
         onBossKilled: () => this.bossSystem.reset()
@@ -120,6 +123,7 @@ export class GameScene extends Phaser.Scene {
 
     this.clearEntities();
     this.spaceBg.reset();
+    c.stats.reset();
     this.playerSystem.initRun();
 
     c.bossCount = 0;
@@ -209,7 +213,7 @@ export class GameScene extends Phaser.Scene {
 
     this.ctx.simTime += clampedDelta;
     this.playerSystem.update(dtFactor);
-    this.enemySystem.update(dtFactor, () => this.bossSystem.spawn());
+    this.enemySystem.update(() => this.bossSystem.spawn());
     this.bossSystem.update(dtFactor, this.playerSystem.sprite.x, this.playerSystem.sprite.y);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();

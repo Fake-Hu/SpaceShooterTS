@@ -1,17 +1,21 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
+import { ENEMY_SPECS } from "../../data/enemies";
+import type { EnemySystem } from "./EnemySystem";
 import type { EnemyData, GameContext } from "./GameContext";
 
 export interface CollisionTargets {
   playerSprite: Phaser.Physics.Arcade.Sprite;
   playerBullets: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
+  enemySystem: EnemySystem;
   enemyBullets: Phaser.Physics.Arcade.Group;
 }
 
 export interface CollisionCallbacks {
   onExplosion: (x: number, y: number, color: string, count: number) => void;
   onFloatingText: (x: number, y: number, text: string, color: string) => void;
+  onDamageNumber: (x: number, y: number, damage: number, isCrit: boolean) => void;
   onShake: (intensity: number, durationMs: number) => void;
   onPlayerHit: () => void;
   onBossKilled: () => void;
@@ -99,20 +103,19 @@ export class CollisionSystem {
     const bx = bullet.x;
     const by = bullet.y;
     bullet.disableBody(true, true);
-    data.hp -= 1;
 
-    if (data.hp <= 0) {
-      const ex = enemy.x;
-      const ey = enemy.y;
-      enemy.disableBody(true, true);
+    const stats = this.ctx.stats;
+    const damage = stats.rollDamage(GAME_CONFIG.BULLET.TEMP_SKILL_MULTIPLIER, Math.random());
+    this.callbacks.onDamageNumber(bx, by, damage, stats.lastRollWasCrit);
 
+    const ex = enemy.x;
+    const ey = enemy.y;
+    if (this.targets.enemySystem.damage(enemy, damage)) {
       this.ctx.ui.achievements.notify("kill");
 
-      const color = data.type === "zigzag" ? "#c084fc" : "#f97316";
-      this.callbacks.onExplosion(ex, ey, color, 12);
+      this.callbacks.onExplosion(ex, ey, ENEMY_SPECS[data.shape].color, 16);
       this.ctx.soundMgr.playExplosion(false);
     } else {
-      enemy.setTexture(data.type === "zigzag" ? "enemy_zigzag_hit" : "enemy_basic_hit");
       this.callbacks.onExplosion(bx, by, "#fde047", 4);
       this.ctx.soundMgr.playHit();
     }
@@ -138,7 +141,9 @@ export class CollisionSystem {
     const btx = bullet.x;
     const bty = bullet.y;
     bullet.disableBody(true, true);
-    c.bossData.hp -= 1;
+    const damage = c.stats.rollDamage(GAME_CONFIG.BULLET.TEMP_SKILL_MULTIPLIER, Math.random());
+    this.callbacks.onDamageNumber(btx, bty, damage, c.stats.lastRollWasCrit);
+    c.bossData.hp = Math.max(0, c.bossData.hp - damage);
     c.bossData.hitFlashUntil = c.simTime + GAME_CONFIG.BOSS.HIT_FLASH_MS;
 
     if (c.bossData.hp <= 0) {
@@ -171,7 +176,7 @@ export class CollisionSystem {
     if (!enemy.active || this.ctx.gameState !== "playing") return;
     const ex = enemy.x;
     const ey = enemy.y;
-    enemy.disableBody(true, true);
+    this.targets.enemySystem.release(enemy);
     this.callbacks.onExplosion(ex, ey, "#ef4444", 12);
     this.callbacks.onPlayerHit();
   }

@@ -1,9 +1,18 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
+import { ENEMY_SHAPES, ENEMY_SPECS } from "../data/enemies";
+import type { EnemyShape } from "../types";
+import { drawEnemyShape } from "./enemyShape";
 import { drawShipShape } from "./shipShape";
 
 export const PLAYER_TEXTURE_KEY = "ship_player";
 export const BULLET_TEXTURE_KEY = "bullet_player";
+
+export function enemyTextureKey(shape: EnemyShape, hit = false): string {
+  return hit ? `enemy_${shape}_hit` : `enemy_${shape}`;
+}
+
+const ENEMY_FILL = "rgba(2, 6, 23, 0.85)";
 
 function createCanvasTexture(
   scene: Phaser.Scene,
@@ -43,51 +52,19 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.restore();
   });
 
-  // 3. Địch Basic (bình thường & bị thương)
-  const drawBasicEnemy = (key: string, bodyColor: string) => {
-    createCanvasTexture(scene, key, 52, 50, (ctx) => {
-      const cx = 26;
-      const cy = 25;
-      ctx.fillStyle = bodyColor;
-      ctx.beginPath();
-      ctx.moveTo(cx, 50);
-      ctx.lineTo(52, 9);
-      ctx.lineTo(cx, 20);
-      ctx.lineTo(0, 9);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "#fca5a5";
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-      ctx.fill();
+  // 3. Quái (4 hình neon; mỗi hình có bản bình thường và bản nháy trắng khi trúng đạn)
+  const enemyPad = GAME_CONFIG.ENEMY.TEXTURE_PAD;
+  for (const shape of ENEMY_SHAPES) {
+    const { WIDTH, HEIGHT } = GAME_CONFIG.ENEMY.SIZE[shape];
+    const texW = WIDTH + enemyPad * 2;
+    const texH = HEIGHT + enemyPad * 2;
+    createCanvasTexture(scene, enemyTextureKey(shape), texW, texH, (ctx) => {
+      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, ENEMY_SPECS[shape].color, ENEMY_FILL);
     });
-  };
-  drawBasicEnemy("enemy_basic", "#ef4444");
-  drawBasicEnemy("enemy_basic_hit", "#fb923c");
-
-  // 4. Địch Zigzag (bình thường & bị thương)
-  const drawZigzagEnemy = (key: string, bodyColor: string) => {
-    createCanvasTexture(scene, key, 58, 56, (ctx) => {
-      const cx = 29;
-      const cy = 28;
-      ctx.fillStyle = bodyColor;
-      ctx.beginPath();
-      ctx.moveTo(cx, 56);
-      ctx.lineTo(58, cy);
-      ctx.lineTo(cx, 0);
-      ctx.lineTo(0, cy);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "#fde047";
-      ctx.beginPath();
-      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-      ctx.fill();
+    createCanvasTexture(scene, enemyTextureKey(shape, true), texW, texH, (ctx) => {
+      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, "#ffffff", "#ffffff");
     });
-  };
-  drawZigzagEnemy("enemy_zigzag", "#a855f7");
-  drawZigzagEnemy("enemy_zigzag_hit", "#f472b6");
+  }
 
   // 5. Đạn địch
   const drawEnemyBullet = (key: string, color: string, radius: number) => {

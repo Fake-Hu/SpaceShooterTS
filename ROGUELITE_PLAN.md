@@ -41,6 +41,7 @@
 | 20 | **Đạn Năng Lượng Lv6 và Lv7** mỗi cấp là **chọn 1 trong 2**: "Số lượng +1" hoặc "Sát thương +100%" (không nhận cả hai). |
 | 21 | Thuộc tính ghi "Hồi chiêu +X%" (làm chậm) = **X âm** trong điểm hồi chiêu thô, không qua soft lock. |
 | 22 | **Mỗi "xN lần sát thương" trong một nâng cấp chỉ là MỘT thừa số duy nhất** trong Bội số thực tế, không nhân dồn lũy thừa. Với dạng "×1,15 mỗi số lượng" (Bom nhiệt hạch) thì thừa số = `1 + 0,15 × n` (tuyến tính), không phải `1,15^n`. Áp dụng cho mọi nâng cấp có "x lần sát thương". |
+| 23 | **Font chữ**: **Bebas Neue** cho text thông thường; **ExcelsiorSans** cho **số sát thương và tên kỹ năng**; **Mikodacs** cho các mục tùy chọn lớn như nút bấm (xem §11b). |
 
 **Chưa chốt (dùng giá trị tạm, người dùng chỉnh sau):**
 - Base HP riêng của Boss: tạm dùng Base HP của Tròn (200 × 2 = 400), nhân bậc Boss x25.
@@ -360,6 +361,20 @@ Pháo yểm trợ, Blizzard, Tsunami, Frost Nova, Incineration, Arcane Ray, Sate
 
 ## 11. Dev Mode (bật trong Cài đặt)
 Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp chỉ định**, **nhảy tới phút X**, **gọi Boss**, **cộng điểm hồi chiêu thô** (và các chỉ số thô khác). Chỉ số không-thô (như `damageBonus`) không cộng được. Lưu cờ bật/tắt qua `src/core/storage.ts` (key mới, không đụng key cũ).
+
+## 11b. Font chữ (quyết định 23)
+
+| Font | Dùng cho |
+|---|---|
+| Bebas Neue | Text thông thường (HUD, mô tả, panel, menu phụ) |
+| ExcelsiorSans | Số sát thương nhảy lên và tên kỹ năng (thẻ, danh sách nâng cấp) |
+| Mikodacs | Mục tùy chọn lớn: nút bấm, tiêu đề màn hình |
+
+- **Chưa có file font trong repo.** Cần người dùng cung cấp `ExcelsiorSans` và `Mikodacs` (đặt trong `public/fonts/`, khai báo `@font-face` trong `style.css`), và xác nhận giấy phép dùng.
+- ⚠ **Rủi ro tiếng Việt**: game hiển thị tiếng Việt có dấu. Phải kiểm tra cả 3 font có đủ glyph dấu (ạ ả ế ệ ơ ư...) hay không; font thiếu glyph sẽ rơi về font dự phòng và lệch giao diện. Bebas Neue là font in hoa, cần kiểm tra phần chữ thường tiếng Việt.
+- Text vẽ trên canvas Phaser (HUD, số sát thương) phải **nạp font xong trước khi tạo scene** (`document.fonts.load(...)`), nếu không chữ đầu tiên sẽ hiện bằng font mặc định. Hiện `GAME_CANVAS_FONT` trong `GameContext.ts` và link Google Fonts trong `index.html` (Orbitron, Chakra Petch) sẽ được thay.
+- Loại font đi kèm phải có fallback hợp lý, thiết lập tập trung (biến CSS + hằng số trong `config.ts`).
+- **Khi nào làm**: chuẩn bị `@font-face` + nạp font trước scene khi làm số sát thương (GĐ2, cần ExcelsiorSans); áp dụng đầy đủ cho UI ở GĐ6 (tên kỹ năng ở GĐ4/GĐ5 khi có thẻ).
 
 ## 12. Lộ trình theo giai đoạn và trạng thái
 

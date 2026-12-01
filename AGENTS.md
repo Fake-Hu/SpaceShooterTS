@@ -1,5 +1,37 @@
 # SpaceShooterTS — Agent Guidelines & Architecture
 
+## Agents & Working Agreement
+
+Two AI agents (Claude and Antigravity) and the owner work on this repo. Both agents read this file; it is the single source of truth for architecture and conventions. If anything in Claude's project instructions conflicts with this file, this file wins.
+
+### Rules for every agent
+- Reply to the owner in Vietnamese; keep code identifiers, file names and APIs in English.
+- Read this file and every file you will touch before editing. Do not guess file contents or Phaser 4 APIs.
+- Re-read a file right before editing it: the other agent or the owner may have changed it. If it differs from what you read earlier, stop and tell the owner.
+- Make the smallest diff that does the job. No unrelated refactors, renames, reformatting or file moves. Do not touch `node_modules/`, `dist/`, `.git/`, `package-lock.json` or `.github/workflows/` unless asked. No new dependencies or version bumps without asking.
+- Before a large or multi-file change, suggest that the owner commit a checkpoint.
+- If information is missing (design intent, desired behavior, environment, results of running the game), ask the owner instead of assuming.
+- When asked to plan or upgrade the game, deliver a plan first (scope, affected files, risks, order) and wait for approval before editing code.
+
+### Claude (claude.ai, Filesystem access to this folder only)
+- Reads and edits files only. It cannot run `npm`, `git` or the game; **the owner does all testing.**
+- Never claim that typecheck, lint, tests or build pass. Say they were not run.
+- End every task with a handoff: files changed and why, the commands the owner should run (`npm run check`, `npm run build` when relevant), and concrete manual test steps for that change.
+- When the owner pastes errors or console output back, fix them within the same scope.
+
+### Antigravity
+- Unchanged: follows this file as written, including running the commands in **Verification**.
+- If it needs information it cannot find in the repo, it asks the owner instead of guessing.
+
+## Current Roadmap
+
+The game is being migrated from the old score/wave arcade shooter to a **roguelite** (EXP, skill cards, time-based Boss Waves). The full spec, every owner decision and the phase-by-phase plan live in **`ROGUELITE_PLAN.md`** (Vietnamese, repo root).
+
+- Before any gameplay work, read `ROGUELITE_PLAN.md`. Work on **one phase at a time**, in the order given there.
+- When a phase (or part of it) is done, tick its box in the *Trạng thái* section of `ROGUELITE_PLAN.md` and add a Handoff Log entry below (mark `untested` until the owner confirms).
+- Design decisions in `ROGUELITE_PLAN.md` are the owner's. Do not change them on your own; ask. Items marked ⚠ there must be confirmed with the owner before coding that part.
+- The *Architecture Map* below still describes the **pre-migration code**. Update it (and `README.md`) as each phase lands, as required by the *Adding a Feature* checklist.
+
 ## Tech Stack & Phaser 4 Skills
 
 - **Engine**: Phaser `^4.2.1` (`node_modules/phaser`)
@@ -81,3 +113,14 @@ npm run check   # typecheck + lint + knip + test
 npm run build
 ```
 Then play a run manually: start with each difficulty, reach a boss wave, pause/resume, return to the menu, and confirm there are no new console errors.
+
+- **Antigravity**: follows the above as before.
+- **Claude**: does not run anything. It hands the commands and the manual playtest steps relevant to its change to the owner (see *Agents & Working Agreement*).
+
+## Handoff Log
+
+Short notes so the next agent or session knows the current state. Add an entry only for unfinished work, owner decisions worth remembering, or changes the owner has not tested yet (mark those `untested` until the owner confirms). Newest first, keep at most ~10 entries, delete resolved ones.
+
+Format: `- YYYY-MM-DD [Claude|Antigravity] what changed / what is pending / what the owner must test`
+
+- 2026-12-01 [Claude] Added `ROGUELITE_PLAN.md` (roguelite migration spec and roadmap) and the *Current Roadmap* section above. No code changed; no phase started. Owner is committing a baseline checkpoint before GĐ0.

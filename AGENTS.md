@@ -30,7 +30,7 @@ The game is being migrated from the old score/wave arcade shooter to a **rogueli
 - Before any gameplay work, read `ROGUELITE_PLAN.md`. Work on **one phase at a time**, in the order given there.
 - When a phase (or part of it) is done, tick its box in the *Trạng thái* section of `ROGUELITE_PLAN.md` and add a Handoff Log entry below (mark `untested` until the owner confirms).
 - Design decisions in `ROGUELITE_PLAN.md` are the owner's. Do not change them on your own; ask. Items marked ⚠ there must be confirmed with the owner before coding that part.
-- The *Architecture Map* below describes the code **as of GĐ0** (old core removed). Update it (and `README.md`) as each later phase lands, as required by the *Adding a Feature* checklist.
+- The *Architecture Map* below describes the code **as of GĐ1** (old core removed, pure formulas added). Update it (and `README.md`) as each later phase lands, as required by the *Adding a Feature* checklist.
 
 ## Tech Stack & Phaser 4 Skills
 
@@ -58,7 +58,7 @@ The game is being migrated from the old score/wave arcade shooter to a **rogueli
 - `BootScene.ts`: runs `generateGameTextures(this)` then starts `GameScene`.
 - `textures.ts`: generates every texture procedurally at boot (`scene.textures.createCanvas`); `shipShape.ts` holds `drawShipShape` (single player ship). No external sprite sheets.
 - `PhaserBackground.ts`: animated multi-layer starfield.
-- `formulas.ts`: pure functions (Boss HP, enemy stats — GĐ0 placeholders). Add unit tests in `formulas.test.ts` when you change or add formulas.
+- `formulas.ts`: pure functions. Old GĐ0 placeholders (Boss HP, enemy stats) plus the GĐ1 roguelite formulas: effective Atk, skill multiplier, damage, CDR soft lock (`cdrFromRaw`, `calculateCooldown`), `expToNextLevel`, `calculateEnemyHp`, `calculateEnemyHitDamage`, `formatCompactNumber`. Ratios are fractions (0.1 = 10%), including the raw cooldown points X. Add unit tests in `formulas.test.ts` when you change or add formulas.
 - `GameScene.ts`: **orchestrator only** (~250 lines): scene lifecycle (`create`, `update`), game state machine (`start` | `playing` | `paused` | `gameover`), and the public API used by `main.ts` and the UI (`startNewGame`, `pauseGame`, `resumeGame`, `returnToMainMenu`, `setInputAction`, `clearInputs`, `toggleAutoFire`, `getGameState`). It creates the systems and calls their `update`/`reset`.
 - `systems/GameContext.ts`: shared mutable run state (`gameState`, `simTime`, player HP, `autoFire`, boss state, ...) passed to every system.
 - `systems/` — one responsibility per file:
@@ -68,6 +68,7 @@ The game is being migrated from the old score/wave arcade shooter to a **rogueli
   - `CollisionSystem.ts`: registers all Arcade overlaps and their callbacks; tracks and destroys boss colliders when the boss dies or the run resets.
   - `EffectsSystem.ts`: pooled explosion emitter, pooled floating text, camera shake.
   - `HudOverlay.ts`: canvas HUD (boss HP, warnings) and dirty-checked DOM HUD sync (player HP bar).
+  - `StatsSystem.ts`: raw player stats (`PlayerStats`: Atk, crit, dodge, damage reduction, ...) with `reset()`, effective Atk, crit/dodge rolls (RNG passed in). Not wired into `GameScene` yet (GĐ1 is formulas only).
 
 ### 4. DOM UI (`src/ui/`)
 - `GameUI.ts` is the facade used by the scene (`updateHUD`, `showScreen`, `showNowPlaying`, `hideNowPlaying`, `achievements`).
@@ -121,5 +122,6 @@ Short notes so the next agent or session knows the current state. Add an entry o
 
 Format: `- YYYY-MM-DD [Claude|Antigravity] what changed / what is pending / what the owner must test`
 
-- 2026-12-01 [Claude] GĐ0 (dọn lõi cũ) `untested`: đã sửa code (config/types/formulas/systems/UI/index.html/README/AGENTS). **Chủ dự án cần xóa 4 file thừa** (Claude không xóa được): `src/data/ships.ts`, `src/ui/shipSelector.ts`, `src/ui/leaderboard.ts`, `src/game/systems/PowerUpSystem.ts`; chưa xóa thì `npm run check` sẽ lỗi. Tạm thời: HP 100, mỗi đòn trừ 15 (`PLAYER.HIT_DAMAGE`), 1 viên đạn thẳng, Boss ra mỗi 60s (`BOSS.TEMP_*`), chưa có điểm/EXP. Thành tựu `score_500`, `untouchable`, `hard_300`, `shield_master`, `collector` hiện không thể mở (chờ chủ dự án định nghĩa lại, §10). `style.css` còn CSS mồ côi (ship-card, leaderboard, difficulty...), chưa dọn.
+- 2026-12-01 [Claude] GĐ1 (chỉ số + công thức thuần) `untested`: thêm `STATS`/`COOLDOWN`/`EXP`/`RUN_DIFFICULTY`/`ENEMY_HP`/`ENEMY_DAMAGE` vào `config.ts`; `EnemyShape`/`EnemyTier`/`EnemyHpInput`/`PlayerStats` vào `types.ts`; công thức + test trong `formulas.ts`/`formulas.test.ts`; `systems/StatsSystem.ts` + test (chưa nối vào GameScene, gameplay không đổi). Giả định tạm cần chủ dự án xác nhận: trần né 75% (`MAX_DODGE_CHANCE`) và trần giảm sát thương nhận 90% (`MAX_DAMAGE_REDUCTION`); né dùng cộng thô + trần (không soft lock); sát thương nhận làm tròn, tối thiểu 1. Cũng dọn CSS mồ côi trong `style.css` (ship/leaderboard/difficulty/name-entry/orb/telemetry-grid, `.hud-item .value`, biến `--cyan-dim`, `--bg-panel`). Chờ chủ dự án chạy `npm run check` + test tay rồi mới tick GĐ0/GĐ1.
+- 2026-12-01 [Claude] GĐ0 (dọn lõi cũ) `untested`: đã sửa code (config/types/formulas/systems/UI/index.html/README/AGENTS). 4 file thừa (`ships.ts`, `shipSelector.ts`, `leaderboard.ts`, `PowerUpSystem.ts`) đã được xóa (Claude thấy không còn trên đĩa ngày 2026-12-01). Tạm thời: HP 100, mỗi đòn trừ 15 (`PLAYER.HIT_DAMAGE`), 1 viên đạn thẳng, Boss ra mỗi 60s (`BOSS.TEMP_*`), chưa có điểm/EXP. Thành tựu `score_500`, `untouchable`, `hard_300`, `shield_master`, `collector` hiện không thể mở (chờ chủ dự án định nghĩa lại, §10). CSS mồ côi trong `style.css` đã dọn (xem entry GĐ1 bên trên).
 - 2026-12-01 [Claude] Added `ROGUELITE_PLAN.md` (roguelite migration spec and roadmap) and the *Current Roadmap* section above. No code changed; no phase started. Owner is committing a baseline checkpoint before GĐ0.

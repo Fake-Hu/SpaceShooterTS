@@ -48,9 +48,10 @@ src/
     PhaserBackground.ts    # Nền không gian nhiều lớp
     textures.ts            # Sinh texture bằng Canvas2D
     shipShape.ts           # Hàm vẽ hình dáng tàu dùng chung
-    formulas.ts            # Công thức thuần (HP Boss, chỉ số quái)
+    formulas.ts            # Công thức thuần (sát thương, CDR soft lock, EXP, HP quái, rút gọn số) + test
     systems/
       GameContext.ts       # Trạng thái dùng chung giữa các system
+      StatsSystem.ts       # Chỉ số thô của người chơi (Atk, chí mạng, né...), chưa nối vào GameScene
       EffectsSystem.ts     # Emitter nổ, chữ bay pooled, rung camera
       HudOverlay.ts        # HUD canvas (boss HP, cảnh báo) & DOM dirty-check thanh giáp
       PlayerSystem.ts      # Di chuyển, bắn, nhấp nháy bất tử

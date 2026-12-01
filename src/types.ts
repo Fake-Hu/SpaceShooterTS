@@ -9,6 +9,42 @@ export interface MusicTrack {
 }
 
 export type EnemyType = "basic" | "zigzag";
+
+// GĐ1: hình dạng và bậc quái theo ROGUELITE_PLAN §6. Quái cũ (EnemyType) sẽ bị thay ở GĐ2.
+export type EnemyShape = "triangle" | "square" | "circle" | "paperPlane";
+export type EnemyTier = "normal" | "elite" | "super" | "boss";
+
+// Đầu vào công thức HP quái (§6.2). Tỉ lệ dùng phân số: 0.1 = 10%.
+export interface EnemyHpInput {
+  shape: EnemyShape;
+  tier: EnemyTier;
+  minutesPlayed: number;
+  playerLevel: number;
+  bossesPassed: number;
+  hpReduction: number;
+  // ĐộKhóMàn, mặc định 1.
+  stageDifficulty?: number;
+  // ĐộKhóBoss (chỉ trong Boss Wave), mặc định 1.
+  bossWaveDifficulty?: number;
+}
+
+// Chỉ số của người chơi (§3). Tỉ lệ dùng phân số: 0.05 = 5%. Giá trị thô, trần áp dụng khi tính.
+export interface PlayerStats {
+  maxHp: number;
+  baseAtk: number;
+  // %tăng Atk
+  atkBonus: number;
+  // %tăng sát thương chung
+  damageBonus: number;
+  critChance: number;
+  // 0.5 nghĩa là sát thương chí mạng = ×(1 + 0.5)
+  critDamage: number;
+  enemyHpReduction: number;
+  expEfficiency: number;
+  damageReduction: number;
+  dodgeChance: number;
+}
+
 export type GameState = "start" | "playing" | "paused" | "gameover";
 export type ScreenState = "resetPrompt" | "start" | "playing" | "paused" | "settings" | "gameover";
 

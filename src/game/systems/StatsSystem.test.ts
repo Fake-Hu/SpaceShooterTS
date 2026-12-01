@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { GAME_CONFIG } from "../../config";
+import { StatsSystem } from "./StatsSystem";
+
+describe("StatsSystem", () => {
+  it("starts with the base stats from ROGUELITE_PLAN §3", () => {
+    const system = new StatsSystem();
+    expect(system.stats).toEqual({
+      maxHp: GAME_CONFIG.PLAYER.MAX_HP,
+      baseAtk: 100,
+      atkBonus: 0,
+      damageBonus: 0,
+      critChance: 0.05,
+      critDamage: 0.5,
+      enemyHpReduction: 0,
+      expEfficiency: 0,
+      damageReduction: 0,
+      dodgeChance: 0.05
+    });
+    expect(system.getEffectiveAtk()).toBe(100);
+  });
+
+  it("applies the Atk bonus to the effective Atk", () => {
+    const system = new StatsSystem();
+    system.stats.atkBonus = 0.4;
+    expect(system.getEffectiveAtk()).toBeCloseTo(140, 6);
+  });
+
+  it("rolls critical hits below the crit chance only", () => {
+    const system = new StatsSystem();
+    expect(system.rollCritMultiplier(0.04)).toBeCloseTo(1.5, 6);
+    expect(system.rollCritMultiplier(0.05)).toBe(1);
+    expect(system.rollCritMultiplier(0.99)).toBe(1);
+
+    system.stats.critChance = 2;
+    expect(system.rollCritMultiplier(0.99)).toBeCloseTo(1.5, 6);
+  });
+
+  it("rolls dodges below the dodge chance, capped by MAX_DODGE_CHANCE", () => {
+    const system = new StatsSystem();
+    expect(system.rollDodge(0.04)).toBe(true);
+    expect(system.rollDodge(0.05)).toBe(false);
+
+    system.stats.dodgeChance = 2;
+    expect(system.rollDodge(GAME_CONFIG.STATS.MAX_DODGE_CHANCE - 0.01)).toBe(true);
+    expect(system.rollDodge(GAME_CONFIG.STATS.MAX_DODGE_CHANCE)).toBe(false);
+  });
+
+  it("restores the base stats on reset while keeping the same stats object", () => {
+    const system = new StatsSystem();
+    const statsRef = system.stats;
+    system.stats.atkBonus = 1;
+    system.stats.dodgeChance = 0.5;
+    system.reset();
+    expect(system.stats).toBe(statsRef);
+    expect(system.stats.atkBonus).toBe(0);
+    expect(system.stats.dodgeChance).toBe(0.05);
+  });
+});

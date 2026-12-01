@@ -3,11 +3,9 @@
   --font-ui: "Chakra Petch", "Segoe UI", sans-serif;
   --cyan: #38bdf8;
   --cyan-bright: #22d3ee;
-  --cyan-dim: rgba(56, 189, 248, 0.25);
   --amber: #facc15;
   --danger: #f87171;
   --bg-deep: #020617;
-  --bg-panel: rgba(9, 15, 32, 0.88);
   --text-main: #e2e8f0;
   --text-dim: #94a3b8;
   --chamfer-sm: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
@@ -152,12 +150,6 @@ body {
   50% { opacity: 0.45; transform: scale(0.8); }
 }
 
-.telemetry-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
 .telemetry-cell {
   background: rgba(2, 6, 23, 0.72);
   border: 1px solid rgba(56, 189, 248, 0.2);
@@ -188,19 +180,6 @@ body {
   text-overflow: ellipsis;
 }
 
-.t-val.accent-amber {
-  color: var(--amber);
-}
-
-.t-val.accent-cyan {
-  color: var(--cyan-bright);
-}
-
-.panel-divider {
-  height: 1px;
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), transparent);
-}
-
 .panel-subtitle {
   font-family: var(--font-display);
   font-size: 10px;
@@ -208,8 +187,7 @@ body {
   color: var(--text-dim);
 }
 
-.keybind-list,
-.powerup-legend {
+.keybind-list {
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -234,30 +212,6 @@ body {
   padding: 2px 6px;
   clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
 }
-
-.powerup-legend li {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.orb {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  border: 2px solid;
-  flex-shrink: 0;
-}
-
-.orb.heal { color: #22c55e; border-color: #22c55e; background: rgba(34, 197, 94, 0.14); }
-.orb.weapon { color: #facc15; border-color: #facc15; background: rgba(250, 204, 21, 0.14); }
-.orb.shield { color: #22d3ee; border-color: #22d3ee; background: rgba(34, 211, 238, 0.14); }
 
 /* ===== Khung Canvas chính (tỉ lệ 480:680) ===== */
 .canvas-container {
@@ -354,14 +308,6 @@ body {
   color: var(--text-dim);
   letter-spacing: 0.8px;
   font-weight: 700;
-}
-
-.hud-item .value {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--cyan);
-  text-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
 }
 
 .hud-actions {
@@ -586,58 +532,6 @@ body {
   line-height: 1.4;
 }
 
-.difficulty-box {
-  width: 100%;
-  max-width: 375px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.section-label {
-  font-family: var(--font-display);
-  font-size: 10px;
-  letter-spacing: 1.2px;
-  color: var(--cyan);
-  font-weight: 700;
-}
-
-.difficulty-selector {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-}
-
-.btn-diff {
-  padding: 8px 8px;
-  clip-path: var(--chamfer-sm);
-  border: 1px solid rgba(71, 85, 105, 0.8);
-  background: rgba(15, 23, 42, 0.9);
-  color: #cbd5e1;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
-}
-
-.btn-diff:hover {
-  border-color: var(--cyan);
-  color: #ffffff;
-}
-
-.btn-diff:active {
-  transform: scale(0.96);
-}
-
-.btn-diff.active {
-  background: linear-gradient(135deg, #0284c7, #22d3ee);
-  color: #020617;
-  border-color: #e0f2fe;
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
-}
-
 /* ===== Nút Primary / Secondary Sci-Fi ===== */
 .btn-primary,
 .btn-secondary {
@@ -714,61 +608,7 @@ body {
   max-width: 260px;
 }
 
-/* ===== Chọn phi thuyền ===== */
-.ship-selector {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-}
-
-.ship-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 7px 5px;
-  clip-path: var(--chamfer-sm);
-  border: 1px solid rgba(71, 85, 105, 0.8);
-  background: rgba(2, 6, 23, 0.85);
-  color: #e2e8f0;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.ship-card canvas {
-  width: 40px;
-  height: 50px;
-  pointer-events: none;
-}
-
-.ship-card:hover {
-  border-color: var(--cyan);
-}
-
-.ship-card:active {
-  transform: scale(0.96);
-}
-
-.ship-card.active {
-  border-color: var(--cyan-bright);
-  background: rgba(14, 165, 233, 0.18);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
-}
-
-.ship-name {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.ship-desc {
-  font-size: 10px;
-  color: var(--text-dim);
-  line-height: 1.2;
-}
-
-/* ===== Hướng dẫn, Bảng xếp hạng, Thành tựu, Cài đặt ===== */
+/* ===== Hướng dẫn & Thành tựu ===== */
 .controls-guide {
   width: 100%;
   max-width: 365px;
@@ -789,62 +629,6 @@ body {
   background: rgba(250, 204, 21, 0.12);
   padding: 1px 5px;
   border: 1px solid rgba(250, 204, 21, 0.3);
-}
-
-.leaderboard-box {
-  width: 100%;
-  max-width: 365px;
-  padding: 12px 14px;
-  text-align: left;
-}
-
-.leaderboard-box h3 {
-  font-family: var(--font-display);
-  font-size: 11px;
-  color: var(--amber);
-  letter-spacing: 1px;
-  margin-bottom: 8px;
-  text-align: center;
-}
-
-.leaderboard-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.leaderboard-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  padding: 6px 8px;
-  background: rgba(15, 23, 42, 0.72);
-  border-left: 2px solid var(--cyan);
-}
-
-.lb-name {
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.lb-meta {
-  color: var(--text-dim);
-  font-size: 11px;
-}
-
-.lb-score {
-  font-family: var(--font-display);
-  color: var(--amber);
-  font-weight: 700;
-}
-
-.leaderboard-empty {
-  text-align: center;
-  font-size: 12px;
-  color: var(--text-dim);
-  padding: 10px 0;
 }
 
 .ach-title {
@@ -945,76 +729,10 @@ body {
   cursor: pointer;
 }
 
-/* ===== Game Over & Nhập tên Top 5 ===== */
+/* ===== Game Over ===== */
 .gameover-title {
   color: var(--danger) !important;
   text-shadow: 0 0 14px rgba(248, 113, 113, 0.55) !important;
-}
-
-.summary-stats {
-  width: 100%;
-  max-width: 365px;
-  padding: 10px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.final-score {
-  font-size: 16px;
-}
-
-.final-score strong {
-  font-family: var(--font-display);
-  color: var(--amber);
-  font-size: 20px;
-}
-
-.final-wave {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.name-entry-box {
-  display: none;
-  width: 100%;
-  max-width: 365px;
-  padding: 10px 12px;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.name-entry-box.visible {
-  display: flex;
-}
-
-.name-entry-hint {
-  font-size: 12px;
-  color: var(--amber);
-  font-weight: 700;
-}
-
-.name-entry-row {
-  display: flex;
-  gap: 8px;
-}
-
-.name-entry-row input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 10px;
-  background: rgba(2, 6, 23, 0.9);
-  border: 1px solid rgba(56, 189, 248, 0.5);
-  color: #f8fafc;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  outline: none;
-  clip-path: var(--chamfer-sm);
-}
-
-.name-entry-row input:focus {
-  border-color: var(--cyan-bright);
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.35);
 }
 
 .gameover-actions {
@@ -1082,16 +800,6 @@ body {
     gap: 7px;
   }
 
-  .difficulty-box {
-    padding: 7px 9px;
-    gap: 5px;
-  }
-
-  .ship-card canvas {
-    width: 32px;
-    height: 40px;
-  }
-
   .btn-start-main {
     padding: 10px 16px;
     font-size: 13px;
@@ -1099,10 +807,6 @@ body {
 
   .hud {
     padding: 5px 8px;
-  }
-
-  .hud-item .value {
-    font-size: 13px;
   }
 }
 

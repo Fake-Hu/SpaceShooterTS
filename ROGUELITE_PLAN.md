@@ -381,8 +381,8 @@ Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp ch
 > Quy tắc chung: mỗi GĐ một lượt nhỏ, chạy được. Trước GĐ0 người dùng **commit một mốc**. Sau mỗi GĐ: báo file đổi, lệnh `npm run check` / `npm run build`, bước test tay; ghi Handoff Log (`untested` nếu chưa test). Mọi con số cân bằng ở `config.ts`; kiểu dùng chung ở `types.ts`; dữ liệu tĩnh ở `src/data/`; logic mới ở `src/game/systems/` (mỗi system có `reset()`). Cooldown/buff dùng `ctx.simTime`. Không cấp phát trong `update`; dùng pool. Đọc skill Phaser phù hợp trong `node_modules/phaser/skills` trước khi viết code Phaser; không dùng API Phaser 3 đã bỏ.
 
 ### Trạng thái
-- [ ] **GĐ0**: Dọn lõi cũ (code đã sửa 2026-12-01; chờ chủ dự án xóa 4 file thừa, chạy check và test rồi mới tick)
-- [ ] **GĐ1**: Chỉ số và công thức thuần (có unit test)
+- [ ] **GĐ0**: Dọn lõi cũ (code đã sửa 2026-12-01; chờ chủ dự án chạy check và test rồi mới tick)
+- [ ] **GĐ1**: Chỉ số và công thức thuần (có unit test) (code xong 2026-12-01; chờ chủ dự án chạy check rồi mới tick)
 - [ ] **GĐ2**: Quái mới, HP, hiển thị số
 - [ ] **GĐ3**: Spawner 3 tầng và Boss Wave
 - [ ] **GĐ4**: EXP, cấp độ, màn chọn thẻ (khung)

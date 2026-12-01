@@ -9,7 +9,8 @@ export const STORAGE_KEYS = {
   SHIP: "space_shooter_cntt_ship",
   ACHIEVEMENTS: "space_shooter_cntt_achievements_v1",
   ACH_STATS: "space_shooter_cntt_stats_v1",
-  SHAKE: "space_shooter_cntt_shake"
+  SHAKE: "space_shooter_cntt_shake",
+  BLOOM: "space_shooter_cntt_bloom"
 } as const;
 
 export function getString(key: string): string | null {

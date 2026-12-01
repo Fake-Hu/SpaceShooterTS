@@ -23,6 +23,7 @@ export function setupMenuControls(
   const volumeValueText = getOptionalElement<HTMLElement>("volumeValueText");
   const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
   const settingsAutoFireBtn = getOptionalElement<HTMLButtonElement>("settingsAutoFireBtn");
+  const settingsBloomBtn = getOptionalElement<HTMLButtonElement>("settingsBloomBtn");
   const settingsBackBtn = requireElement<HTMLButtonElement>("settingsBackBtn");
 
   function syncSettingsUI(): void {
@@ -40,6 +41,11 @@ export function setupMenuControls(
       const autoFire = gameScene.isAutoFire();
       settingsAutoFireBtn.textContent = autoFire ? "BẬT" : "TẮT";
       settingsAutoFireBtn.classList.toggle("active", autoFire);
+    }
+    if (settingsBloomBtn) {
+      const bloom = gameScene.isBloomEnabled();
+      settingsBloomBtn.textContent = bloom ? "BẬT" : "TẮT";
+      settingsBloomBtn.classList.toggle("active", bloom);
     }
   }
 
@@ -102,6 +108,11 @@ export function setupMenuControls(
   settingsAutoFireBtn?.addEventListener("click", () => {
     toggleAutoFire();
     settingsAutoFireBtn.blur();
+  });
+  settingsBloomBtn?.addEventListener("click", () => {
+    gameScene.toggleBloom();
+    syncSettingsUI();
+    settingsBloomBtn.blur();
   });
   mainMenuFromPauseBtn.addEventListener("click", () => gameScene.returnToMainMenu());
   mainMenuFromGameOverBtn.addEventListener("click", () => gameScene.returnToMainMenu());

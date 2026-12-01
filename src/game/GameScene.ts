@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
 import type { SoundManager } from "../audio/sound";
+import { STORAGE_KEYS, getString, setString } from "../core/storage";
 import type { GameState } from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
@@ -49,6 +50,12 @@ export class GameScene extends Phaser.Scene {
   // Hit-stop (Juice-1): khựng hình ảnh theo thời gian thật. Xem `startHitStop`.
   private hitStopActive = false;
   private hitStopUntil = 0;
+  // Bloom neon (ParallelFilters trên camera chính, tắt được trong Cài đặt).
+  private bloomEnabled =
+    getString(STORAGE_KEYS.BLOOM) === null
+      ? GAME_CONFIG.JUICE.BLOOM.ENABLED_DEFAULT
+      : getString(STORAGE_KEYS.BLOOM) !== "off";
+  private bloomFilter: Phaser.Filters.ParallelFilters | null = null;
 
   constructor() {
     super({ key: "GameScene" });
@@ -98,11 +105,12 @@ export class GameScene extends Phaser.Scene {
       },
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
+        onBulletHit: (x, y) => this.effects.spawnBulletHit(x, y),
         onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
         onDamageNumber: (x, y, damage, isCrit, damageRatio) =>
           this.effects.addDamageNumber(x, y, damage, isCrit, damageRatio),
         onHitStop: (ms) => this.startHitStop(ms),
-        onEnemyDeath: (shape, tier, x, y) => this.effects.spawnEnemyDeath(shape, tier, x, y),
+        onEnemyDeath: (tier, x, y) => this.effects.spawnEnemyDeath(tier, x, y),
         onBossDeath: (x, y) => this.effects.spawnBossDeath(x, y),
         onPlayerHit: (source) => this.handlePlayerHit(source),
         onBossKilled: () => this.bossSystem.reset()
@@ -110,6 +118,29 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.hud.syncDomHUD(true);
+    // Nền camera đục (#030712) để FBO của filter Bloom không bị alpha=0 làm tối đen các hiệu ứng cộng sáng (ADD).
+    this.cameras.main.setBackgroundColor(0x030712);
+    this.setupBloom();
+  }
+
+  private setupBloom(): void {
+    if (this.game.renderer.type !== Phaser.WEBGL) return;
+    const bloom = GAME_CONFIG.JUICE.BLOOM;
+    const pf = this.cameras.main.filters.internal.addParallelFilters();
+    // Chỉ threshold 3 kênh RGB, giữ nguyên kênh alpha (= 0) để không tạo viền tối quanh vùng mờ.
+    pf.top.addThreshold([bloom.THRESHOLD, bloom.THRESHOLD, bloom.THRESHOLD, 0], 1);
+    pf.top.addBlur(
+      bloom.BLUR_QUALITY,
+      bloom.BLUR_RADIUS,
+      bloom.BLUR_RADIUS,
+      1,
+      0xffffff,
+      bloom.BLUR_STEPS
+    );
+    pf.blend.blendMode = Phaser.BlendModes.ADD;
+    pf.blend.amount = bloom.BLEND_AMOUNT;
+    pf.setActive(this.bloomEnabled);
+    this.bloomFilter = pf;
   }
 
   // ===== Public API cho main.ts / UI =====
@@ -124,6 +155,17 @@ export class GameScene extends Phaser.Scene {
   toggleAutoFire(): boolean {
     this.ctx.autoFire = !this.ctx.autoFire;
     return this.ctx.autoFire;
+  }
+
+  isBloomEnabled(): boolean {
+    return this.bloomEnabled;
+  }
+
+  toggleBloom(): boolean {
+    this.bloomEnabled = !this.bloomEnabled;
+    setString(STORAGE_KEYS.BLOOM, this.bloomEnabled ? "on" : "off");
+    this.bloomFilter?.setActive(this.bloomEnabled);
+    return this.bloomEnabled;
   }
 
   setInputAction(action: InputAction, active: boolean): void {

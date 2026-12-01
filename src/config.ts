@@ -53,82 +53,158 @@ export const GAME_CONFIG = {
     // Boss trúng đạn: phình nhẹ rồi thu về (0,035 = +3,5%), cùng cách với ENEMY.HIT_PUNCH_*.
     BOSS_HIT_PUNCH_SCALE: 0.035,
     BOSS_HIT_PUNCH_MS: 140,
-    // Hiệu ứng khi quái chết (J1b): mảnh vỡ hình khối ngẫu nhiên rơi nhẹ + vòng sóng xung kích + chớp trắng rất ngắn + rung nhẹ.
+    // Bloom neon toàn màn hình (ParallelFilters trên camera chính: Threshold + Blur + ADD).
+    // Có công tắc tắt trong Cài đặt nếu tụt FPS.
+    BLOOM: {
+      ENABLED_DEFAULT: true,
+      THRESHOLD: 0.52,
+      BLUR_RADIUS: 2,
+      BLUR_STEPS: 4,
+      BLUR_QUALITY: 0,
+      BLEND_AMOUNT: 0.6
+    },
+    // Đạn trúng quái / Boss (J1b làm lại theo ảnh Nova Drift): một cầu lửa nhỏ, không hạt. SIZE_PX = đường kính cỡ cuối
+    // (phần sáng nhìn thấy chiếm khoảng 0,7 cỡ đó); đặt 0 để tắt.
+    HIT_FIREBALL: { SIZE_PX: 48, MS: 120 },
+    // Hiệu ứng nổ (J1b làm lại): cầu lửa cam vàng + sóng xung kích + tàn lửa; Boss thêm nhiều cầu lửa nổ lệch nhau,
+    // tro xám và chớp trắng toàn màn hình. Màu cố định (không theo màu quái). Tất cả dùng pool, cập nhật tay (không tween).
     DEATH: {
-      // Mảnh vỡ: mỗi mảnh chọn ngẫu nhiên một hình trong SHAPES (không phụ thuộc hình quái), màu theo quái.
-      // Texture trắng (tô màu bằng tint) kích cỡ TEXTURE_PX, hình chiếm SHAPE_PX ở giữa.
-      // Chuyển động: bật ra với tốc độ SPEED_MIN-SPEED_MAX rồi rơi nhẹ xuống theo GRAVITY_Y (px/giây^2).
-      // Cỡ: mỗi mảnh bắt đầu ngẫu nhiên trong [SCALE_END, SCALE_START] rồi thu về SCALE_END. Xoay: mỗi mảnh
-      // bắt đầu ở góc ngẫu nhiên và quay đến SPIN_DEG (độ) theo thời gian sống, nên tốc độ quay mỗi mảnh một khác.
-      // RESERVE: số hạt cấp trước cho mỗi emitter (tránh cấp phát khi đang chơi).
-      DEBRIS: {
-        SHAPES: ["triangle", "square", "circle"] satisfies readonly EnemyShape[],
-        SPEED_MIN: 60,
-        SPEED_MAX: 240,
-        GRAVITY_Y: 380,
-        LIFESPAN_MIN_MS: 700,
-        LIFESPAN_MAX_MS: 1100,
-        SCALE_START: 1.2,
-        SCALE_END: 0.5,
-        SPIN_DEG: 540,
-        RESERVE: 64,
-        TEXTURE_PX: 48,
-        SHAPE_PX: 32
+      // Cầu lửa: texture gradient vàng trắng -> cam, cộng sáng (ADD). Cỡ cuối do bậc quyết định.
+      // START_RATIO: cỡ lúc đầu so với cỡ cuối.
+      FIREBALL: { POOL_SIZE: 32, TEXTURE_PX: 128, START_RATIO: 0.25 },
+      // Sóng xung kích: vòng mảnh nở nhanh rồi mờ, sống lâu hơn cầu lửa. Đường kính cỡ cuối = RING_RADIUS * 2
+      // (vòng vẽ trong texture chiếm khoảng 0,8 cỡ đó).
+      SHOCKWAVE: { POOL_SIZE: 8, TEXTURE_PX: 128, START_RATIO: 0.2, COLOR: "#fb923c" },
+      // Tàn lửa: hạt nhỏ giảm tốc theo hàm mũ (vận tốc nhân exp(-DRAG * giây)). Màu chọn ngẫu nhiên trong SPARK_COLORS
+      // (số 0xRRGGBB). SPARK_RESERVE_BURSTS: số đợt nổ cấp trước cho mỗi emitter theo bậc. Số lượng, tốc độ,
+      // thời gian sống nằm trong bảng TIER.
+      SPARK_COLORS: [0xfde68a, 0xfbbf24, 0xfb923c] as number[],
+      SPARK_RESERVE_BURSTS: 6,
+      // Tro xám (chỉ Boss, số lượng ASH trong TIER): bay chậm, mờ dần. RESERVE: số hạt cấp trước.
+      ASH: {
+        RESERVE: 48,
+        SPEED_MIN: 25,
+        SPEED_MAX: 100,
+        LIFE_MIN_MS: 1500,
+        LIFE_MAX_MS: 1900,
+        SCALE: 1.3,
+        ALPHA: 0.7,
+        DRAG: 1.2,
+        COLOR: 0x9ca3af
       },
-      // Vòng sóng nở nhanh rồi mờ (pool cập nhật tay, không tween). START_RATIO: cỡ lúc đầu so với cỡ cuối.
-      // Đường kính cỡ cuối = RING_RADIUS * 2 (vòng vẽ trong texture chiếm khoảng 0,8 cỡ đó).
-      SHOCKWAVE: { POOL_SIZE: 8, MS: 320, START_RATIO: 0.2, TEXTURE_PX: 128 },
-      // Chớp trắng: BASE_SIZE_PX là đường kính khi FLASH_SCALE = 1.
-      FLASH: { POOL_SIZE: 8, MS: 90, START_RATIO: 0.5, TEXTURE_PX: 64, BASE_SIZE_PX: 90 },
-      BOSS_RING_COLOR: "#f97316",
-      // Theo bậc quái. DEBRIS: tổng số mảnh vỡ mỗi lần chết (Boss: màu mảnh chọn ngẫu nhiên trong 4 màu quái).
-      // SHAKE_*: cùng thang đo với `EffectsSystem.triggerShake`. Tinh anh/Siêu cấp định nghĩa sẵn, chưa kiểm chứng được
-      // (chưa có quái bậc đó).
+      // Chớp trắng toàn màn hình khi Boss nổ: ALPHA = độ đậm lúc đầu (0,35 = 35%, đặt 0 để tắt), mờ dần trong MS,
+      // OVERSIZE_PX = phần tràn thêm mỗi cạnh để khi camera rung vẫn phủ kín màn hình.
+      SCREEN_FLASH: { ALPHA: 0.35, MS: 350, OVERSIZE_PX: 32 },
+      // Theo bậc quái. FIREBALLS: số cầu lửa; mỗi cầu có cỡ ngẫu nhiên trong [MIN_PX, MAX_PX] (đường kính cỡ cuối), lệch
+      // ngẫu nhiên tối đa SPREAD_X/SPREAD_Y px quanh tâm, bắt đầu trễ ngẫu nhiên trong [0, DELAY_MS] (cầu đầu tiên không trễ),
+      // sống MS mili giây. RING_*: sóng xung kích. SPARK_*: tàn lửa (SPEED px/giây, SCALE là cỡ lúc đầu của hạt 8px, DRAG).
+      // ASH: số hạt tro. SHAKE_*: cùng thang đo với `EffectsSystem.triggerShake`. Tinh anh/Siêu cấp định nghĩa sẵn,
+      // chưa kiểm chứng được (chưa có quái bậc đó).
       TIER: {
         normal: {
-          DEBRIS: 7,
-          RING_RADIUS: 75,
-          RING_ALPHA: 0.7,
-          FLASH_SCALE: 1,
-          FLASH_ALPHA: 0.7,
+          FIREBALLS: 1,
+          FIREBALL_MIN_PX: 130,
+          FIREBALL_MAX_PX: 130,
+          FIREBALL_SPREAD_X: 0,
+          FIREBALL_SPREAD_Y: 0,
+          FIREBALL_MS: 220,
+          FIREBALL_DELAY_MS: 0,
+          RING_RADIUS: 85,
+          RING_MS: 450,
+          RING_ALPHA: 0.8,
+          SPARKS: 4,
+          SPARK_SPEED_MIN: 150,
+          SPARK_SPEED_MAX: 380,
+          SPARK_MS: 250,
+          SPARK_SCALE: 1,
+          SPARK_DRAG: 3,
+          ASH: 0,
           SHAKE_INTENSITY: 1.5,
           SHAKE_MS: 90
         },
         elite: {
-          DEBRIS: 11,
-          RING_RADIUS: 110,
+          FIREBALLS: 1,
+          FIREBALL_MIN_PX: 190,
+          FIREBALL_MAX_PX: 190,
+          FIREBALL_SPREAD_X: 0,
+          FIREBALL_SPREAD_Y: 0,
+          FIREBALL_MS: 260,
+          FIREBALL_DELAY_MS: 0,
+          RING_RADIUS: 120,
+          RING_MS: 500,
           RING_ALPHA: 0.8,
-          FLASH_SCALE: 1.5,
-          FLASH_ALPHA: 0.8,
+          SPARKS: 8,
+          SPARK_SPEED_MIN: 170,
+          SPARK_SPEED_MAX: 420,
+          SPARK_MS: 300,
+          SPARK_SCALE: 1.1,
+          SPARK_DRAG: 3,
+          ASH: 0,
           SHAKE_INTENSITY: 3,
           SHAKE_MS: 150
         },
         super: {
-          DEBRIS: 15,
-          RING_RADIUS: 150,
+          FIREBALLS: 1,
+          FIREBALL_MIN_PX: 260,
+          FIREBALL_MAX_PX: 260,
+          FIREBALL_SPREAD_X: 0,
+          FIREBALL_SPREAD_Y: 0,
+          FIREBALL_MS: 300,
+          FIREBALL_DELAY_MS: 0,
+          RING_RADIUS: 160,
+          RING_MS: 550,
           RING_ALPHA: 0.85,
-          FLASH_SCALE: 2,
-          FLASH_ALPHA: 0.85,
+          SPARKS: 12,
+          SPARK_SPEED_MIN: 190,
+          SPARK_SPEED_MAX: 460,
+          SPARK_MS: 350,
+          SPARK_SCALE: 1.2,
+          SPARK_DRAG: 3,
+          ASH: 0,
           SHAKE_INTENSITY: 5,
           SHAKE_MS: 220
         },
         boss: {
-          DEBRIS: 40,
-          RING_RADIUS: 280,
+          FIREBALLS: 7,
+          FIREBALL_MIN_PX: 110,
+          FIREBALL_MAX_PX: 260,
+          FIREBALL_SPREAD_X: 85,
+          FIREBALL_SPREAD_Y: 50,
+          FIREBALL_MS: 500,
+          FIREBALL_DELAY_MS: 400,
+          RING_RADIUS: 300,
+          RING_MS: 700,
           RING_ALPHA: 0.9,
-          FLASH_SCALE: 4,
-          FLASH_ALPHA: 1,
+          SPARKS: 40,
+          SPARK_SPEED_MIN: 300,
+          SPARK_SPEED_MAX: 700,
+          SPARK_MS: 700,
+          SPARK_SCALE: 1.4,
+          SPARK_DRAG: 1.8,
+          ASH: 40,
           SHAKE_INTENSITY: 9,
           SHAKE_MS: 500
         }
       } satisfies Record<
         EnemyTier,
         {
-          DEBRIS: number;
+          FIREBALLS: number;
+          FIREBALL_MIN_PX: number;
+          FIREBALL_MAX_PX: number;
+          FIREBALL_SPREAD_X: number;
+          FIREBALL_SPREAD_Y: number;
+          FIREBALL_MS: number;
+          FIREBALL_DELAY_MS: number;
           RING_RADIUS: number;
+          RING_MS: number;
           RING_ALPHA: number;
-          FLASH_SCALE: number;
-          FLASH_ALPHA: number;
+          SPARKS: number;
+          SPARK_SPEED_MIN: number;
+          SPARK_SPEED_MAX: number;
+          SPARK_MS: number;
+          SPARK_SCALE: number;
+          SPARK_DRAG: number;
+          ASH: number;
           SHAKE_INTENSITY: number;
           SHAKE_MS: number;
         }
@@ -231,8 +307,8 @@ export const GAME_CONFIG = {
       HOLD_Y_MAX: 300,
       // Tốc độ gốc: Tam giác, Vuông, Tròn là tốc độ lao; Máy bay giấy là tốc độ bám đuổi.
       MOVE_SPEED: {
-        triangle: 7,
-        square: 6,
+        triangle: 4.55,
+        square: 3.9,
         circle: 7,
         paperPlane: 3.8
       } satisfies Record<EnemyShape, number>,
@@ -250,8 +326,11 @@ export const GAME_CONFIG = {
       // Máy bay giấy đứng yên ở hàng chờ HOLD_MS rồi telegraph rồi bám đuổi (thời gian telegraph tính riêng).
       HOLD_MS: 2000,
       // Vuông lao zic-zac: đổi hướng ngang mỗi ZIGZAG_HALF_PERIOD_MS.
-      ZIGZAG_SPEED_X: 1.0,
-      ZIGZAG_HALF_PERIOD_MS: 450,
+      ZIGZAG_SPEED_X: 2.2,
+      ZIGZAG_HALF_PERIOD_MS: 650,
+      // Quái được đưa lên đỉnh (nhắm xuất hiện lại / không nhắm vòng đáy) nằm trong vùng sát mép sẽ trôi nhẹ về giữa.
+      EDGE_DRIFT_MARGIN: 110,
+      EDGE_DRIFT_SPEED: 1.2,
       // Máy bay giấy: tốc độ quay tối đa về phía người chơi (radian mỗi giây). Nhỏ hơn thì lao đảo rộng hơn, dễ né hơn.
       CHASE_TURN_RATE: 2.6,
       // Tăng tốc khi trật: cộng tuyến tính theo số lần trật, trần riêng cho quái nhắm và không nhắm (§6.1).

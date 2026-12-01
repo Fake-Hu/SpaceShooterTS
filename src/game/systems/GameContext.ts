@@ -37,6 +37,8 @@ export interface EnemyData {
   hoverDir: 1 | -1;
   // Đang hiển thị texture cảnh báo (nhấp nháy lúc telegraph); dirty-check để không setTexture mỗi frame.
   warnShown: boolean;
+  // Trôi nhẹ về giữa khi vừa được đưa lên đỉnh trong vùng sát mép trái/phải.
+  centerDrift: boolean;
 }
 
 interface BossData {

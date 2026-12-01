@@ -149,6 +149,21 @@ export class EnemySystem {
     const c = this.ctx;
     const beh = GAME_CONFIG.ENEMY.BEHAVIOR;
 
+    if (data.centerDrift) {
+      const margin = beh.EDGE_DRIFT_MARGIN;
+      const step = beh.EDGE_DRIFT_SPEED * (dtMs / GAME_CONFIG.PHYSICS.FRAME_MS);
+      const width = this.scene.scale.width;
+      if (enemy.x < margin) {
+        enemy.x += step;
+        if (enemy.x >= margin) data.centerDrift = false;
+      } else if (enemy.x > width - margin) {
+        enemy.x -= step;
+        if (enemy.x <= width - margin) data.centerDrift = false;
+      } else {
+        data.centerDrift = false;
+      }
+    }
+
     switch (data.phase) {
       case "enter": {
         if (enemy.y >= data.holdY) {
@@ -314,6 +329,7 @@ export class EnemySystem {
     if (exitedBottom) {
       enemy.y = -halfH;
       data.misses++;
+      this.maybeStartCenterDrift(enemy, data);
       this.applyVelocity(enemy, data);
     }
     if (enemy.x - halfW > width) enemy.x = -halfW;
@@ -336,7 +352,13 @@ export class EnemySystem {
     data.dirX = 0;
     data.dirY = 1;
     data.holdY = beh.HOLD_Y_MIN + Math.random() * (beh.HOLD_Y_MAX - beh.HOLD_Y_MIN);
+    this.maybeStartCenterDrift(enemy, data);
     this.beginPhase(enemy, data, "enter", playerX, playerY);
+  }
+
+  private maybeStartCenterDrift(enemy: Phaser.Physics.Arcade.Sprite, data: EnemyData): void {
+    const margin = GAME_CONFIG.ENEMY.BEHAVIOR.EDGE_DRIFT_MARGIN;
+    data.centerDrift = enemy.x < margin || enemy.x > this.scene.scale.width - margin;
   }
 
   private randomSpawnX(shape: EnemyShape): number {
@@ -486,7 +508,8 @@ export class EnemySystem {
       zigzagDir: 1,
       nextZigzagAt: 0,
       hoverDir: 1,
-      warnShown: false
+      warnShown: false,
+      centerDrift: false
     };
     enemy.setData("enemy", data);
     // Quái nhắm trượt xuống hàng chờ; Tam giác/Vuông đi xuống ngay, không báo hiệu (§6.1).

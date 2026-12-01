@@ -157,24 +157,6 @@ function drawDetails(
   }
 }
 
-// Mảnh vỡ khi quái chết (Juice-1): hình quái thu nhỏ, tô trắng (màu thật do tint của particle), glow nhẹ.
-// Hình chiếm khung shapePx x shapePx ở giữa canvas texturePx x texturePx.
-export function drawDebrisShape(
-  ctx: CanvasRenderingContext2D,
-  shape: EnemyShape,
-  texturePx: number,
-  shapePx: number
-): void {
-  const pad = (texturePx - shapePx) / 2;
-  ctx.save();
-  tracePath(ctx, shape, pad, pad, shapePx, shapePx);
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = "#ffffff";
-  ctx.shadowBlur = Math.max(0, pad - 1);
-  ctx.fill();
-  ctx.restore();
-}
-
 // Vẽ một hình quái kiểu neon (viền sáng + glow) vào canvas. `pad` là lề chừa cho glow:
 // hình chiếm vùng [pad, pad + width] x [pad, pad + height].
 // Bản thường: nền tối + lớp màu chuyển sắc + chi tiết + tấm nền tối ở nơi nhãn HP (`labelOffsetY` lệch so với tâm)

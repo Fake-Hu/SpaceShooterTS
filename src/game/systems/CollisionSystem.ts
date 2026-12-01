@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { ENEMY_SPECS } from "../../data/enemies";
-import type { EnemyShape, EnemyTier } from "../../types";
+import type { EnemyTier } from "../../types";
 import type { EnemySystem } from "./EnemySystem";
 import type { EnemyData, GameContext } from "./GameContext";
 import type { PlayerHitResult, PlayerHitSource } from "./PlayerSystem";
@@ -16,6 +16,7 @@ export interface CollisionTargets {
 
 export interface CollisionCallbacks {
   onExplosion: (x: number, y: number, color: string, count: number) => void;
+  onBulletHit: (x: number, y: number) => void;
   onFloatingText: (x: number, y: number, text: string, color: string) => void;
   // damageRatio = sát thương / Atk thực tế (chọn cỡ số theo mốc, Juice-1).
   onDamageNumber: (
@@ -27,8 +28,8 @@ export interface CollisionCallbacks {
   ) => void;
   // Khựng hình ảnh `ms` mili giây thời gian thật (Juice-1).
   onHitStop: (ms: number) => void;
-  // Hiệu ứng khi quái / Boss chết (Juice-1): mảnh vỡ đúng hình, vòng sóng, chớp, rung theo bậc.
-  onEnemyDeath: (shape: EnemyShape, tier: EnemyTier, x: number, y: number) => void;
+  // Hiệu ứng khi quái / Boss chết (Juice-1): cầu lửa cam vàng, sóng xung kích, tàn lửa, rung theo bậc.
+  onEnemyDeath: (tier: EnemyTier, x: number, y: number) => void;
   onBossDeath: (x: number, y: number) => void;
   onPlayerHit: (source: PlayerHitSource) => PlayerHitResult;
   onBossKilled: () => void;
@@ -140,10 +141,10 @@ export class CollisionSystem {
     if (this.targets.enemySystem.damage(enemy, damage)) {
       this.ctx.ui.achievements.notify("kill");
 
-      this.callbacks.onEnemyDeath(data.shape, data.tier, ex, ey);
+      this.callbacks.onEnemyDeath(data.tier, ex, ey);
       this.ctx.soundMgr.playExplosion(false);
     } else {
-      this.callbacks.onExplosion(bx, by, "#fde047", 4);
+      this.callbacks.onBulletHit(bx, by);
       this.ctx.soundMgr.playHit();
     }
   }
@@ -191,7 +192,7 @@ export class CollisionSystem {
       this.callbacks.onFloatingText(bx, by, "BOSS BỊ HẠ!", "#facc15");
       c.soundMgr.setBossMusic(false);
     } else {
-      this.callbacks.onExplosion(btx, bty, "#fde047", 3);
+      this.callbacks.onBulletHit(btx, bty);
       c.soundMgr.playHit();
     }
   }
@@ -214,7 +215,7 @@ export class CollisionSystem {
     source.isBossWaveCollision = this.ctx.bossSprite !== null;
     if (this.callbacks.onPlayerHit(source) === "damaged") {
       this.targets.enemySystem.release(enemy);
-      this.callbacks.onEnemyDeath(data.shape, data.tier, ex, ey);
+      this.callbacks.onEnemyDeath(data.tier, ex, ey);
     }
   }
 

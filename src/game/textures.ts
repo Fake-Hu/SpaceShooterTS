@@ -2,22 +2,18 @@ import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
 import { ENEMY_SHAPES, ENEMY_SPECS } from "../data/enemies";
 import type { EnemyShape } from "../types";
-import { drawDebrisShape, drawEnemyShape } from "./enemyShape";
+import { drawEnemyShape } from "./enemyShape";
 import { drawShipShape } from "./shipShape";
 
 export const PLAYER_TEXTURE_KEY = "ship_player";
 export const BULLET_TEXTURE_KEY = "bullet_player";
-// Hiệu ứng khi quái chết (Juice-1): vòng sóng xung kích và chớp trắng.
+// Hiệu ứng nổ và trúng đạn (Juice-1): cầu lửa cam vàng, vòng sóng xung kích, chớp trắng toàn màn hình.
+export const FX_FIREBALL_TEXTURE_KEY = "fx_fireball";
 export const FX_RING_TEXTURE_KEY = "fx_ring";
-export const FX_FLASH_TEXTURE_KEY = "fx_flash";
+export const FX_SCREEN_FLASH_TEXTURE_KEY = "fx_screen_flash";
 
 export function enemyTextureKey(shape: EnemyShape, hit = false): string {
   return hit ? `enemy_${shape}_hit` : `enemy_${shape}`;
-}
-
-// Mảnh vỡ khi quái chết: hình quái thu nhỏ, mỗi hình một texture.
-export function debrisTextureKey(shape: EnemyShape): string {
-  return `debris_${shape}`;
 }
 
 // Bản cảnh báo telegraph (đổi màu + glow viền), nhấp nháy xen kẽ với bản thường.
@@ -202,17 +198,20 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.fill();
   });
 
-  // 8. Hiệu ứng khi quái chết (Juice-1): mảnh vỡ 4 hình, vòng sóng, chớp trắng (tất cả màu trắng, tô bằng tint).
+  // 8. Hiệu ứng nổ & trúng đạn (Juice-1): cầu lửa cam vàng, vòng sóng xung kích trắng (tô bằng tint), chớp trắng phủ màn.
   const death = GAME_CONFIG.JUICE.DEATH;
-  for (const shape of ENEMY_SHAPES) {
-    createCanvasTexture(
-      scene,
-      debrisTextureKey(shape),
-      death.DEBRIS.TEXTURE_PX,
-      death.DEBRIS.TEXTURE_PX,
-      (ctx) => drawDebrisShape(ctx, shape, death.DEBRIS.TEXTURE_PX, death.DEBRIS.SHAPE_PX)
-    );
-  }
+  const fireballPx = death.FIREBALL.TEXTURE_PX;
+  const fireballR = fireballPx / 2;
+  createCanvasTexture(scene, FX_FIREBALL_TEXTURE_KEY, fireballPx, fireballPx, (ctx) => {
+    const grad = ctx.createRadialGradient(fireballR, fireballR, 0, fireballR, fireballR, fireballR);
+    grad.addColorStop(0, "rgba(255, 253, 224, 1)");
+    grad.addColorStop(0.25, "rgba(253, 224, 71, 0.95)");
+    grad.addColorStop(0.5, "rgba(249, 115, 22, 0.85)");
+    grad.addColorStop(0.7, "rgba(234, 88, 12, 0.35)");
+    grad.addColorStop(1, "rgba(234, 88, 12, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, fireballPx, fireballPx);
+  });
 
   // Vòng mảnh có glow; bán kính vẽ 0,8125 nửa texture để glow không bị cắt ở mép.
   const ringPx = death.SHOCKWAVE.TEXTURE_PX;
@@ -226,14 +225,9 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.stroke();
   });
 
-  const flashPx = death.FLASH.TEXTURE_PX;
-  createCanvasTexture(scene, FX_FLASH_TEXTURE_KEY, flashPx, flashPx, (ctx) => {
-    const grad = ctx.createRadialGradient(flashPx / 2, flashPx / 2, 0, flashPx / 2, flashPx / 2, flashPx / 2);
-    grad.addColorStop(0, "rgba(255, 255, 255, 1)");
-    grad.addColorStop(0.35, "rgba(255, 255, 255, 0.55)");
-    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, flashPx, flashPx);
+  createCanvasTexture(scene, FX_SCREEN_FLASH_TEXTURE_KEY, 4, 4, (ctx) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 4, 4);
   });
 
   createCanvasTexture(scene, "bg_star", 4, 4, (ctx) => {

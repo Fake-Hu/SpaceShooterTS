@@ -34,9 +34,9 @@ export const GAME_CONFIG = {
     BASE_CRIT_DAMAGE: 0.5,
     BASE_DODGE_CHANCE: 0.05,
     MAX_CRIT_CHANCE: 1,
-    // TEMP: trần né và trần giảm sát thương nhận chưa được chủ dự án chốt (§3 chỉ nói "trần cứng").
-    MAX_DODGE_CHANCE: 0.75,
-    MAX_DAMAGE_REDUCTION: 0.9
+    // Trần né 70% và trần giảm sát thương nhận 80% do chủ dự án chốt (2026-12-01).
+    MAX_DODGE_CHANCE: 0.7,
+    MAX_DAMAGE_REDUCTION: 0.8
   },
 
   // GĐ1 (§5): giảm hồi chiêu có soft lock. X và CDR đều là phân số (0.1 = 10%).

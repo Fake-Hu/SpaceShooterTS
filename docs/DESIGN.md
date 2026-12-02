@@ -83,7 +83,7 @@ Bội số thực tế = Bội số gốc của kỹ năng
 Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 ```
 
-- Ví dụ: Trợ thủ gốc 170%, Lv2 và Lv3 đều "+50%" → `damageBonus = 1.0` → bội số 170% × 2 = 340%; Bầy Đàn (x2.5) → 850%.
+- Ví dụ: Trợ thủ gốc 170%, Lv2 và Lv3 đều "+20%" → `damageBonus = 0.4` → bội số 170% × 1,4 = 238%; Bầy Đàn (x2.5) → 595%.
 - Số sát thương nhảy lên và HP trên khối quái hiển thị **tối đa 4 ký tự**, dấu phẩy thập phân: `850`, `4k`, `8,5k`, `12k`, `1M`.
 
 ## 5. Giảm hồi chiêu (CDR) và soft lock
@@ -99,7 +99,7 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 
 - **Screen wrap** (quái không nhắm: Tam giác, Vuông): qua đáy thì vòng lại từ đỉnh (giữ x); ra mép trái/phải thì vòng sang mép đối diện. Khi được đưa lên đỉnh mà nằm trong vùng 110px sát mép trái/phải thì trôi nhẹ về giữa cho tới khi ra khỏi vùng (`centerDrift`).
 - **Telegraph** (chỉ quái **nhắm mục tiêu**: Tròn, Máy bay giấy): trước khi lao/bám đuổi, quái khựng ~0,8s, đổi màu và phát sáng viền. Tam giác và Vuông **không có** telegraph, chỉ đi xuống ngay từ lúc xuất hiện.
-- **Tăng tốc khi trật** (cộng tuyến tính theo số lần trật, đạt cap ở lần 5): quái nhắm +10% tốc độ gốc mỗi lần, cap ×1,5; quái không nhắm +5% mỗi lần, cap ×1,25.
+- **Tăng tốc khi trật** (cộng tuyến tính theo số lần trật): quái nhắm +25% tốc độ gốc mỗi lần, cap ×1,5 (đạt cap ở lần 2); quái không nhắm +5% mỗi lần, cap ×1,25 (đạt cap ở lần 5).
 - **Quái nhắm trật** (ra khỏi màn hình ở bất kỳ mép nào): xuất hiện lại ở mép trên (x ngẫu nhiên, ưu tiên chỗ trống), trượt xuống hàng chờ mới, báo hiệu rồi nhắm lại vị trí người chơi lúc đó (không lảng vảng/đứng chờ lại).
 - **Quái không đè nhau**: hai quái quá gần thì bị đẩy nhẹ ra xa (không đổi pha/vận tốc); khi sinh/xuất hiện lại ưu tiên chỗ trống.
 
@@ -108,7 +108,7 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 | Tam giác | 160 | Đi thẳng đứng xuống ngay từ lúc xuất hiện (không nhắm, không báo hiệu). |
 | Vuông | 130 | Đi xuống theo quỹ đạo zic-zac theo phương ngang (không nhắm, không báo hiệu). |
 | Tròn | 200 | Trượt xuống hàng chờ, lảng vảng 5-7s → khựng 0,8s → khóa vị trí người chơi và lao xuống (nhắm). |
-| Máy bay giấy | 100 | Trượt xuống hàng chờ, đứng yên 2s → khựng 0,8s → bay lượn bám đuổi liên tục tọa độ người chơi (nhắm). |
+| Máy bay giấy | 100 | Trượt xuống hàng chờ, đứng yên 0,2s → khựng 0,8s → bay lượn bám đuổi liên tục tọa độ người chơi (nhắm). |
 
 Bậc quái: Thường, Tinh anh, Siêu cấp, Boss.
 
@@ -140,7 +140,7 @@ Sau đó chặn tối đa 49% HP tối đa người chơi cho một đòn.
 
 Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts`.
 - **Tầng 1, Túi ngẫu nhiên (Enemy Bag):** quái gom thành Bộ có số lượng cụ thể; bốc ngẫu nhiên từng con, hết túi tự nạp lại. Bộ 1 (0p–2p): Tròn ×3, Tam giác ×2, Vuông ×1 (số liệu chủ dự án). Mỗi Bộ có hạn dùng theo mốc phút; các Bộ khác Bộ 1 do Claude đề xuất, chủ dự án chỉnh.
-- **Tầng 2, Format Wave** (đội hình định kỳ như game bắn ruồi): đồng hồ trận **vẫn chạy**; quái lẻ cũ **tắt screen wrap** để tự biến mất khi qua rìa; quái Format Wave **vượt giới hạn quái tối đa** thông thường; hồi chiêu chỉ bắt đầu tính **sau khi đội hình thả xong**. Khởi điểm: hồi chiêu 75s; đội hình hàng ngang, chữ V, cột, vòng tròn.
+- **Tầng 2, Format Wave** (đội hình định kỳ như game bắn ruồi): đồng hồ trận **vẫn chạy**; quái Format Wave **giữ screen wrap** (không biến mất khi ra rìa, kể cả khi wave mới bắt đầu) và **vượt giới hạn quái tối đa** thông thường; hồi chiêu chỉ bắt đầu tính **sau khi đội hình thả xong**. Khởi điểm: hồi chiêu 60s; đội hình hàng ngang, chữ V, cột, vòng tròn.
 - **Tầng 3, Boss Wave:** chạm mốc thì **đồng hồ trận dừng hoàn toàn**, ngừng bốc túi, quái cũ trôi ra rìa biến mất. Xuất hiện Boss + quái cận vệ cố định (khởi điểm 6). Qua khi diệt sạch cận vệ + Boss thì đồng hồ chạy tiếp (Boss phút 10 → Chiến thắng). Tái dùng `BossSystem` (pattern đạn, enrage) nhưng HP theo §6.2 và mốc theo thời gian. Boss rơi 1–2 hạt EXP lớn kèm nhiều hạt nhỏ.
 
 ## 8. EXP, cấp độ, thẻ, power-up

@@ -72,10 +72,31 @@ export type SkillId =
 
 export type PendingCardMode = "cards" | "attributes" | "dual";
 
+// Hiệu ứng số của một nâng cấp kỹ năng (GĐ5, docs/SKILLS.md "Quy ước đọc"). Tỉ lệ dùng phân số: 0.5 = +50%.
+// Muốn thêm loại hiệu ứng mới (ví dụ thời lượng) thì thêm trường ở đây và đọc nó trong `resolveSkillStats`.
+export interface SkillEffect {
+  // Cộng vào `damageBonus` của kỹ năng ("Sát thương +X%"; "Sát thương −X%" là số âm).
+  damageBonus?: number;
+  // Một thừa số duy nhất nhân vào bội số thực tế ("Sát thương xN lần", §2 mục 22).
+  damageFactor?: number;
+  // "Số lượng +N" và "Số lượng xN".
+  quantityAdd?: number;
+  quantityMul?: number;
+  // Cộng vào điểm hồi chiêu thô X của kỹ năng ("Hồi chiêu −X%" là +X; "Hồi chiêu +X%" là −X, §2 mục 5 và 21).
+  cdrRaw?: number;
+  // Chỉnh thẳng hồi chiêu gốc theo giây, không qua X ("Hồi chiêu gốc −0.075s" là -0.075).
+  cooldownAddSec?: number;
+  // Cộng % vào hệ số riêng của kích cỡ, phạm vi nổ, tốc độ bay.
+  sizeBonus?: number;
+  rangeBonus?: number;
+  speedBonus?: number;
+}
+
 export interface SkillAttrOption {
   id: string;
   name: string;
   desc: string;
+  effect?: SkillEffect;
 }
 
 export interface SkillLevelChoice {

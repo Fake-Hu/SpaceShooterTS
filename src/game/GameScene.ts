@@ -8,6 +8,7 @@ import { PhaserBackground } from "./PhaserBackground";
 import { BossSystem } from "./systems/BossSystem";
 import { CardSystem } from "./systems/CardSystem";
 import { CollisionSystem } from "./systems/CollisionSystem";
+import { DamageSystem } from "./systems/DamageSystem";
 import { EffectsSystem } from "./systems/EffectsSystem";
 import { EnemySystem } from "./systems/EnemySystem";
 import { ExpOrbSystem } from "./systems/ExpOrbSystem";
@@ -113,6 +114,24 @@ export class GameScene extends Phaser.Scene {
     this.spawnSystem = new SpawnSystem(this, this.ctx, this.enemySystem, this.bossSystem, {
       onVictory: () => this.triggerVictory()
     });
+    // Nơi duy nhất người chơi gây sát thương lên quái/Boss (đạn hiện tại và các kỹ năng GĐ5 cùng dùng).
+    const damageSystem = new DamageSystem(this.ctx, this.enemySystem, {
+      onHit: (x, y) => this.effects.spawnBulletHit(x, y),
+      onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
+      onDamageNumber: (x, y, damage, isCrit, damageRatio) =>
+        this.effects.addDamageNumber(x, y, damage, isCrit, damageRatio),
+      onHitStop: (ms) => this.startHitStop(ms),
+      onEnemyDeath: (tier, x, y) => this.effects.spawnEnemyDeath(tier, x, y),
+      onEnemyKilled: (tier, x, y) => this.expOrbSystem.spawnDrops(tier, x, y),
+      onBossDeath: (x, y) => {
+        this.effects.spawnBossDeath(x, y);
+        this.expOrbSystem.spawnDrops("boss", x, y);
+      },
+      onBossKilled: () => {
+        this.collisionSystem.detachBoss();
+        this.bossSystem.reset();
+      }
+    });
     this.collisionSystem = new CollisionSystem(
       this,
       this.ctx,
@@ -121,24 +140,14 @@ export class GameScene extends Phaser.Scene {
         playerBullets: this.playerSystem.bullets,
         enemies: this.enemySystem.group,
         enemySystem: this.enemySystem,
+        damage: damageSystem,
         enemyBullets: this.enemyBullets,
         getBulletMultiplier: () => this.cardSystem.getTempEnergyMultiplier()
       },
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
-        onBulletHit: (x, y) => this.effects.spawnBulletHit(x, y),
-        onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
-        onDamageNumber: (x, y, damage, isCrit, damageRatio) =>
-          this.effects.addDamageNumber(x, y, damage, isCrit, damageRatio),
-        onHitStop: (ms) => this.startHitStop(ms),
         onEnemyDeath: (tier, x, y) => this.effects.spawnEnemyDeath(tier, x, y),
-        onEnemyKilled: (tier, x, y) => this.expOrbSystem.spawnDrops(tier, x, y),
-        onBossDeath: (x, y) => {
-          this.effects.spawnBossDeath(x, y);
-          this.expOrbSystem.spawnDrops("boss", x, y);
-        },
-        onPlayerHit: (source) => this.handlePlayerHit(source),
-        onBossKilled: () => this.bossSystem.reset()
+        onPlayerHit: (source) => this.handlePlayerHit(source)
       }
     );
 

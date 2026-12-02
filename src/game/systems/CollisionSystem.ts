@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { ENEMY_SPECS } from "../../data/enemies";
 import type { EnemyTier } from "../../types";
+import type { DamageSystem } from "./DamageSystem";
 import type { EnemySystem } from "./EnemySystem";
 import type { EnemyData, GameContext } from "./GameContext";
 import type { PlayerHitResult, PlayerHitSource } from "./PlayerSystem";
@@ -11,6 +12,8 @@ export interface CollisionTargets {
   playerBullets: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
   enemySystem: EnemySystem;
+  // Gây sát thương lên quái/Boss (dùng chung với kỹ năng).
+  damage: DamageSystem;
   enemyBullets: Phaser.Physics.Arcade.Group;
   // Bội số sát thương của viên đạn người chơi (tạm: Đạn Năng Lượng theo thẻ đã chọn, GĐ5 thay bằng SkillSystem).
   getBulletMultiplier: () => number;
@@ -18,25 +21,9 @@ export interface CollisionTargets {
 
 export interface CollisionCallbacks {
   onExplosion: (x: number, y: number, color: string, count: number) => void;
-  onBulletHit: (x: number, y: number) => void;
-  onFloatingText: (x: number, y: number, text: string, color: string) => void;
-  // damageRatio = sát thương / Atk thực tế (chọn cỡ số theo mốc, Juice-1).
-  onDamageNumber: (
-    x: number,
-    y: number,
-    damage: number,
-    isCrit: boolean,
-    damageRatio: number
-  ) => void;
-  // Khựng hình ảnh `ms` mili giây thời gian thật (Juice-1).
-  onHitStop: (ms: number) => void;
-  // Hiệu ứng khi quái / Boss chết (Juice-1): cầu lửa cam vàng, sóng xung kích, tàn lửa, rung theo bậc.
+  // Hiệu ứng khi quái chết do va chạm tàu (Juice-1): cầu lửa cam vàng, sóng xung kích, tàn lửa, rung theo bậc.
   onEnemyDeath: (tier: EnemyTier, x: number, y: number) => void;
-  // Quái bị đạn hạ (không gọi khi quái chết do va chạm tàu): nơi rơi hạt EXP.
-  onEnemyKilled: (tier: EnemyTier, x: number, y: number) => void;
-  onBossDeath: (x: number, y: number) => void;
   onPlayerHit: (source: PlayerHitSource) => PlayerHitResult;
-  onBossKilled: () => void;
 }
 
 export class CollisionSystem {
@@ -128,30 +115,10 @@ export class CollisionSystem {
     const enemy = enemyObj as Phaser.Physics.Arcade.Sprite;
     if (!bullet.active || !enemy.active) return;
 
-    const data = enemy.getData("enemy") as EnemyData | undefined;
-    if (!data) return;
-
     const bx = bullet.x;
     const by = bullet.y;
     bullet.disableBody(true, true);
-
-    const stats = this.ctx.stats;
-    const damage = stats.rollDamage(this.targets.getBulletMultiplier(), Math.random());
-    const isCrit = stats.lastRollWasCrit;
-    this.callbacks.onDamageNumber(bx, by, damage, isCrit, damage / stats.getEffectiveAtk());
-
-    const ex = enemy.x;
-    const ey = enemy.y;
-    if (this.targets.enemySystem.damage(enemy, damage)) {
-      this.ctx.ui.achievements.notify("kill");
-
-      this.callbacks.onEnemyDeath(data.tier, ex, ey);
-      this.callbacks.onEnemyKilled(data.tier, ex, ey);
-      this.ctx.soundMgr.playExplosion(false);
-    } else {
-      this.callbacks.onBulletHit(bx, by);
-      this.ctx.soundMgr.playHit();
-    }
+    this.targets.damage.hitEnemy(enemy, this.targets.getBulletMultiplier(), bx, by);
   }
 
   private onBulletHitBoss(
@@ -171,34 +138,10 @@ export class CollisionSystem {
       return;
     }
 
-    const btx = bullet.x;
-    const bty = bullet.y;
+    const bx = bullet.x;
+    const by = bullet.y;
     bullet.disableBody(true, true);
-    const damage = c.stats.rollDamage(this.targets.getBulletMultiplier(), Math.random());
-    const isCrit = c.stats.lastRollWasCrit;
-    this.callbacks.onDamageNumber(btx, bty, damage, isCrit, damage / c.stats.getEffectiveAtk());
-    c.bossData.hp = Math.max(0, c.bossData.hp - damage);
-    c.bossData.hitFlashUntil = c.simTime + GAME_CONFIG.BOSS.HIT_FLASH_MS;
-    c.bossData.hitPunchStart = c.simTime;
-
-    if (c.bossData.hp <= 0) {
-      const bx = boss.x;
-      const by = boss.y;
-
-      this.detachBoss();
-      this.callbacks.onBossKilled();
-
-      c.ui.achievements.notify("boss_kill");
-      this.callbacks.onHitStop(GAME_CONFIG.JUICE.HIT_STOP.BOSS_KILL_MS);
-
-      this.callbacks.onBossDeath(bx, by);
-      c.soundMgr.playExplosion(true);
-      this.callbacks.onFloatingText(bx, by, "BOSS BỊ HẠ!", "#facc15");
-      c.soundMgr.setBossMusic(false);
-    } else {
-      this.callbacks.onBulletHit(btx, bty);
-      c.soundMgr.playHit();
-    }
+    this.targets.damage.hitBoss(this.targets.getBulletMultiplier(), bx, by);
   }
 
   // Quái chỉ chết nếu thật sự gây sát thương (§2 mục 6): né hay bất tử thì quái vẫn sống.

@@ -19,7 +19,7 @@ Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu đã cài nằm 
 | Cấp | Nâng cấp |
 |---|---|
 | 2 | Số lượng +1 |
-| 3 | Sát thương +100% |
+| 3 | Sát thương +20% |
 | 4 | Hồi chiêu gốc −0.075s |
 | 5 | **Chọn 1 thuộc tính** (bên dưới) |
 | 6 | **Chọn 1 trong 2**: Số lượng +1 hoặc Sát thương +100% |
@@ -44,11 +44,11 @@ Thuộc tính Lv9:
 
 | Cấp | Nâng cấp |
 |---|---|
-| 2 | Sát thương +50%, Số lượng +1 |
-| 3 | Sát thương +50%, Hồi chiêu −10% |
-| 4 | Sát thương +50%, Số lượng +2 |
-| 5 | Sát thương +50%, Hồi chiêu −10% |
-| 6 | Sát thương +50%, Số lượng +2 |
+| 2 | Sát thương +20%, Số lượng +1 |
+| 3 | Sát thương +20%, Hồi chiêu −10% |
+| 4 | Sát thương +20%, Số lượng +2 |
+| 5 | Sát thương +20%, Hồi chiêu −10% |
+| 6 | Sát thương +20%, Số lượng +2 |
 | 7 | **Chọn 1 thuộc tính** |
 
 Thuộc tính Lv7:
@@ -62,10 +62,10 @@ Thuộc tính Lv7:
 | Cấp | Nâng cấp |
 |---|---|
 | 2 | Số lượng +1 |
-| 3 | Sát thương +100% |
+| 3 | Sát thương +50% |
 | 4 | Phạm vi nổ +20%, Hồi chiêu −10% |
 | 5 | Số lượng +1, Hồi chiêu −10% |
-| 6 | Sát thương +150% |
+| 6 | Sát thương +50% |
 | 7 | **Chọn 1 thuộc tính** |
 
 Thuộc tính Lv7:
@@ -78,11 +78,11 @@ Thuộc tính Lv7:
 
 | Cấp | Nâng cấp |
 |---|---|
-| 2 | Sát thương +50%, Số lượng +3 |
-| 3 | Sát thương +50%, Hồi chiêu −10% |
-| 4 | Sát thương +50%, Số lượng +3 |
-| 5 | Sát thương +50%, Hồi chiêu −10% |
-| 6 | Sát thương +50%, Số lượng +4 |
+| 2 | Sát thương +20%, Số lượng +3 |
+| 3 | Sát thương +20%, Hồi chiêu −10% |
+| 4 | Sát thương +20%, Số lượng +3 |
+| 5 | Sát thương +20%, Hồi chiêu −10% |
+| 6 | Sát thương +20%, Số lượng +4 |
 | 7 | **Chọn 1 thuộc tính** |
 
 Thuộc tính Lv7:
@@ -95,11 +95,11 @@ Thuộc tính Lv7:
 
 | Cấp | Nâng cấp |
 |---|---|
-| 2 | Sát thương +50%, Số lượng +1 |
-| 3 | Sát thương +50%, Hồi chiêu −10% |
-| 4 | Sát thương +50%, Số lượng +2 |
-| 5 | Sát thương +50%, Hồi chiêu −10% |
-| 6 | Sát thương +50%, Số lượng +2 |
+| 2 | Sát thương +20%, Số lượng +1 |
+| 3 | Sát thương +20%, Hồi chiêu −10% |
+| 4 | Sát thương +20%, Số lượng +2 |
+| 5 | Sát thương +20%, Hồi chiêu −10% |
+| 6 | Sát thương +20%, Số lượng +2 |
 | 7 | **Chọn 1 thuộc tính** |
 
 Thuộc tính Lv7:
@@ -112,11 +112,11 @@ Thuộc tính Lv7:
 
 | Cấp | Nâng cấp |
 |---|---|
-| 2 | Sát thương +50%, Số lượng +1 |
-| 3 | Sát thương +50%, Hồi chiêu −10% |
-| 4 | Sát thương +50%, Số lượng +2 |
-| 5 | Sát thương +50%, Hồi chiêu −10% |
-| 6 | Sát thương +50%, Số lượng +2 |
+| 2 | Sát thương +20%, Số lượng +1 |
+| 3 | Sát thương +20%, Hồi chiêu −10% |
+| 4 | Sát thương +20%, Số lượng +2 |
+| 5 | Sát thương +20%, Hồi chiêu −10% |
+| 6 | Sát thương +20%, Số lượng +2 |
 | 7 | **Chọn 1 thuộc tính** |
 
 Thuộc tính Lv7:

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { SkillSpec } from "../data/skills";
+import type { OwnedSkillState } from "../types";
 import {
   applyExpGain,
   calculateCooldown,
@@ -15,6 +17,7 @@ import {
   clamp,
   expToNextLevel,
   formatCompactNumber,
+  resolveSkillStats,
   turnToward
 } from "./formulas";
 
@@ -258,10 +261,10 @@ describe("calculateEnemySpeedMultiplier (generic step and cap)", () => {
 });
 
 describe("calculateEnemySpeedMultiplier with the current tuning (§6.1)", () => {
-  it("aimed enemies gain 10% per miss up to x1.5", () => {
-    expect(calculateEnemySpeedMultiplier(1, 0.1, 1.5)).toBeCloseTo(1.1, 6);
-    expect(calculateEnemySpeedMultiplier(5, 0.1, 1.5)).toBeCloseTo(1.5, 6);
-    expect(calculateEnemySpeedMultiplier(8, 0.1, 1.5)).toBeCloseTo(1.5, 6);
+  it("aimed enemies gain 25% per miss up to x1.5", () => {
+    expect(calculateEnemySpeedMultiplier(1, 0.25, 1.5)).toBeCloseTo(1.25, 6);
+    expect(calculateEnemySpeedMultiplier(2, 0.25, 1.5)).toBeCloseTo(1.5, 6);
+    expect(calculateEnemySpeedMultiplier(8, 0.25, 1.5)).toBeCloseTo(1.5, 6);
   });
 
   it("unaimed enemies gain 5% per miss up to x1.25", () => {
@@ -272,19 +275,20 @@ describe("calculateEnemySpeedMultiplier with the current tuning (§6.1)", () => 
 });
 
 describe("calculateSpawnInterval", () => {
+  // Khớp GAME_CONFIG.SPAWN.BAG_SPAWN_TIERS hiện tại: 0-5 quái 500ms, 6-10 quái 1500ms, 11-17 quái 2000ms.
   const tiers = [
-    { MAX_ALIVE: 4, MS: 1000 },
-    { MAX_ALIVE: 10, MS: 2000 },
-    { MAX_ALIVE: 18, MS: 3000 }
+    { MAX_ALIVE: 5, MS: 500 },
+    { MAX_ALIVE: 10, MS: 1500 },
+    { MAX_ALIVE: 18, MS: 2000 }
   ];
 
   it("picks the interval of the first tier that fits", () => {
-    expect(calculateSpawnInterval(0, tiers)).toBe(1000);
-    expect(calculateSpawnInterval(4, tiers)).toBe(1000);
-    expect(calculateSpawnInterval(5, tiers)).toBe(2000);
-    expect(calculateSpawnInterval(10, tiers)).toBe(2000);
-    expect(calculateSpawnInterval(11, tiers)).toBe(3000);
-    expect(calculateSpawnInterval(17, tiers)).toBe(3000);
+    expect(calculateSpawnInterval(0, tiers)).toBe(500);
+    expect(calculateSpawnInterval(5, tiers)).toBe(500);
+    expect(calculateSpawnInterval(6, tiers)).toBe(1500);
+    expect(calculateSpawnInterval(10, tiers)).toBe(1500);
+    expect(calculateSpawnInterval(11, tiers)).toBe(2000);
+    expect(calculateSpawnInterval(17, tiers)).toBe(2000);
   });
 
   it("stops spawning at the cap of the last tier", () => {
@@ -364,5 +368,148 @@ describe("formatCompactNumber (§4)", () => {
     expect(formatCompactNumber(-5)).toBe("0");
     expect(formatCompactNumber(Number.NaN)).toBe("0");
     expect(formatCompactNumber(Number.POSITIVE_INFINITY)).toBe("0");
+  });
+});
+
+describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
+  // Kỹ năng giả để test công thức gom hiệu ứng, không phụ thuộc số cân bằng thật.
+  const spec: SkillSpec = {
+    id: "energyBolt",
+    name: "Test",
+    summary: "",
+    maxLevel: 9,
+    baseDamageMul: 1,
+    baseCooldownSec: 0.5,
+    baseQuantity: 1,
+    milestoneLevels: [5],
+    levels: {
+      2: { desc: "", effect: { quantityAdd: 1 } },
+      3: { desc: "", effect: { damageBonus: 1 } },
+      4: { desc: "", effect: { cooldownAddSec: -0.075 } },
+      5: {
+        desc: "",
+        milestoneAttrs: [
+          {
+            id: "heavy",
+            name: "",
+            desc: "",
+            effect: { damageBonus: 0.8, sizeBonus: 1.5, speedBonus: 1.2, cdrRaw: -0.5 }
+          },
+          { id: "rapid", name: "", desc: "", effect: { quantityAdd: 2, cdrRaw: 0.2 } }
+        ]
+      },
+      6: {
+        desc: "",
+        dualOptions: [
+          { id: "qty", name: "", desc: "", effect: { quantityAdd: 1 } },
+          { id: "dmg", name: "", desc: "", effect: { damageBonus: 1 } }
+        ]
+      }
+    }
+  };
+
+  function owned(
+    level: number,
+    chosenAttrs: Record<number, string> = {},
+    dualPicks: Record<number, number> = {}
+  ): OwnedSkillState {
+    return { level, chosenAttrs, dualPicks };
+  }
+
+  it("returns the base values at level 1", () => {
+    const stats = resolveSkillStats(spec, owned(1));
+    expect(stats.damageMultiplier).toBeCloseTo(1, 6);
+    expect(stats.quantity).toBe(1);
+    expect(stats.cooldownMs).toBeCloseTo(500, 6);
+    expect(stats.sizeMul).toBe(1);
+    expect(stats.rangeMul).toBe(1);
+    expect(stats.speedMul).toBe(1);
+    expect(stats.attrs.size).toBe(0);
+  });
+
+  it("adds up level effects: quantity, damageBonus and base cooldown in seconds", () => {
+    const stats = resolveSkillStats(spec, owned(4));
+    expect(stats.quantity).toBe(2);
+    expect(stats.damageMultiplier).toBeCloseTo(2, 6);
+    expect(stats.cooldownMs).toBeCloseTo(425, 6);
+  });
+
+  it("ignores a milestone attribute that has not been chosen yet", () => {
+    const stats = resolveSkillStats(spec, owned(5));
+    expect(stats.damageMultiplier).toBeCloseTo(2, 6);
+    expect(stats.cooldownMs).toBeCloseTo(425, 6);
+    expect(stats.attrs.size).toBe(0);
+  });
+
+  it("applies the chosen attribute, treating a slowdown as negative X (no soft lock)", () => {
+    const stats = resolveSkillStats(spec, owned(5, { 5: "heavy" }));
+    expect(stats.damageMultiplier).toBeCloseTo(2.8, 6);
+    expect(stats.sizeMul).toBeCloseTo(2.5, 6);
+    expect(stats.speedMul).toBeCloseTo(2.2, 6);
+    // 0,425s x (1 + 0,5) = 637,5ms.
+    expect(stats.cooldownMs).toBeCloseTo(637.5, 4);
+    expect(stats.attrs.has("heavy")).toBe(true);
+  });
+
+  it("runs positive X through the soft lock", () => {
+    const stats = resolveSkillStats(spec, owned(5, { 5: "rapid" }));
+    expect(stats.quantity).toBe(4);
+    // X = 0,2 => CDR thực 18% => 0,425s x 0,82 = 348,5ms.
+    expect(stats.cooldownMs).toBeCloseTo(348.5, 3);
+    expect(stats.attrs.has("rapid")).toBe(true);
+  });
+
+  it("applies only the picked option of a one-of-two level", () => {
+    const qty = resolveSkillStats(spec, owned(6, {}, { 6: 0 }));
+    expect(qty.quantity).toBe(3);
+    expect(qty.damageMultiplier).toBeCloseTo(2, 6);
+    const dmg = resolveSkillStats(spec, owned(6, {}, { 6: 1 }));
+    expect(dmg.quantity).toBe(2);
+    expect(dmg.damageMultiplier).toBeCloseTo(3, 6);
+    const undecided = resolveSkillStats(spec, owned(6));
+    expect(undecided.quantity).toBe(2);
+    expect(undecided.damageMultiplier).toBeCloseTo(2, 6);
+  });
+
+  it("treats each damageFactor as one factor and applies it after damageBonus (§2 mục 22)", () => {
+    // Trợ thủ: gốc 170%, +50%, Bầy Đàn x2,5 => 1,7 x 1,5 x 2,5.
+    const swarmSpec: SkillSpec = {
+      ...spec,
+      baseDamageMul: 1.7,
+      levels: {
+        2: { desc: "", effect: { damageBonus: 0.5, damageFactor: 2.5 } }
+      }
+    };
+    expect(resolveSkillStats(swarmSpec, owned(2)).damageMultiplier).toBeCloseTo(6.375, 6);
+  });
+
+  it("multiplies the quantity after adding, and rounds to a whole number of at least 1", () => {
+    const scatterSpec: SkillSpec = {
+      ...spec,
+      baseQuantity: 2,
+      levels: {
+        2: { desc: "", effect: { quantityAdd: 1, quantityMul: 5 } },
+        3: { desc: "", effect: { quantityAdd: -10 } }
+      }
+    };
+    expect(resolveSkillStats(scatterSpec, owned(2)).quantity).toBe(15);
+    expect(resolveSkillStats(scatterSpec, owned(3)).quantity).toBe(1);
+  });
+
+  it("slows the cooldown linearly for a strongly negative X and never goes below zero", () => {
+    const slowSpec: SkillSpec = {
+      ...spec,
+      levels: {
+        2: { desc: "", effect: { cdrRaw: -5 } },
+        3: { desc: "", effect: { cooldownAddSec: -1 } }
+      }
+    };
+    // Hợp Thể: hồi chiêu +500% => x6.
+    expect(resolveSkillStats(slowSpec, owned(2)).cooldownMs).toBeCloseTo(3000, 6);
+    expect(resolveSkillStats(slowSpec, owned(3)).cooldownMs).toBe(0);
+  });
+
+  it("adds the shared cooldown X from other sources", () => {
+    expect(resolveSkillStats(spec, owned(1), 0.1).cooldownMs).toBeCloseTo(450, 6);
   });
 });

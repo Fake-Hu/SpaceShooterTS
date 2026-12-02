@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "../config";
+import type { SkillLevelDef, SkillSpec } from "../data/skills";
 import type {
   EnemyBagEntry,
   EnemyBagStage,
@@ -6,7 +7,9 @@ import type {
   EnemyShape,
   EnemyTier,
   FormationKind,
-  FormationOffset
+  FormationOffset,
+  OwnedSkillState,
+  SkillEffect
 } from "../types";
 
 // ===== GĐ1: công thức thuần theo ROGUELITE_PLAN. Tỉ lệ dùng phân số (0.1 = 10%). =====
@@ -69,6 +72,104 @@ function cooldownMultiplier(rawX: number): number {
 
 export function calculateCooldown(baseCooldown: number, rawX: number): number {
   return baseCooldown * cooldownMultiplier(rawX);
+}
+
+// ===== GĐ5: chỉ số thực tế của một kỹ năng đang có (docs/SKILLS.md "Quy ước đọc"). =====
+
+export interface ResolvedSkillStats {
+  // Bội số thực tế (§4): bội số gốc × (1 + damageBonus) × mọi thừa số xN. Chưa nhân Atk, chí mạng.
+  damageMultiplier: number;
+  quantity: number;
+  // Hồi chiêu thực tế (ms) sau soft lock (§5); có thể bằng 0 nếu hồi chiêu gốc bị chỉnh xuống ≤0.
+  cooldownMs: number;
+  sizeMul: number;
+  rangeMul: number;
+  speedMul: number;
+  // Id các thuộc tính (thẻ mốc) đã chọn, để hành vi kỹ năng rẽ nhánh.
+  attrs: ReadonlySet<string>;
+}
+
+interface SkillEffectTotals {
+  damageBonus: number;
+  factors: number[];
+  quantityAdd: number;
+  quantityMul: number;
+  cdrRaw: number;
+  cooldownAddSec: number;
+  sizeBonus: number;
+  rangeBonus: number;
+  speedBonus: number;
+}
+
+function addSkillEffect(totals: SkillEffectTotals, effect: SkillEffect | undefined): void {
+  if (!effect) return;
+  totals.damageBonus += effect.damageBonus ?? 0;
+  if (effect.damageFactor !== undefined) totals.factors.push(effect.damageFactor);
+  totals.quantityAdd += effect.quantityAdd ?? 0;
+  totals.quantityMul *= effect.quantityMul ?? 1;
+  totals.cdrRaw += effect.cdrRaw ?? 0;
+  totals.cooldownAddSec += effect.cooldownAddSec ?? 0;
+  totals.sizeBonus += effect.sizeBonus ?? 0;
+  totals.rangeBonus += effect.rangeBonus ?? 0;
+  totals.speedBonus += effect.speedBonus ?? 0;
+}
+
+// Gom hiệu ứng từ Lv2 đến `state.level` (mỗi cấp: hiệu ứng cấp + thuộc tính đã chọn + lựa chọn 1/2 đã chọn). Cấp
+// mới đạt mà chưa chọn thuộc tính thì chưa có hiệu ứng phần đó. Số lượng = (gốc + tổng cộng) × tích các "xN", làm
+// tròn, tối thiểu 1. Hồi chiêu: hồi chiêu gốc + chỉnh theo giây, rồi qua điểm X (cộng cả `extraCdrRaw` từ
+// nguồn chung) bằng `calculateCooldown`. Chỉ gọi khi đổi kỹ năng (cấp phát mảng/Set mới), không gọi mỗi frame.
+export function resolveSkillStats(
+  spec: SkillSpec,
+  state: OwnedSkillState,
+  extraCdrRaw = 0
+): ResolvedSkillStats {
+  const totals: SkillEffectTotals = {
+    damageBonus: 0,
+    factors: [],
+    quantityAdd: 0,
+    quantityMul: 1,
+    cdrRaw: extraCdrRaw,
+    cooldownAddSec: 0,
+    sizeBonus: 0,
+    rangeBonus: 0,
+    speedBonus: 0
+  };
+  const attrs = new Set<string>();
+
+  for (let level = 2; level <= state.level; level++) {
+    const def: SkillLevelDef | undefined = spec.levels[level];
+    addSkillEffect(totals, def?.effect);
+
+    const attrId: string | undefined = state.chosenAttrs[level];
+    if (attrId !== undefined) {
+      attrs.add(attrId);
+      addSkillEffect(
+        totals,
+        def?.milestoneAttrs?.find((option) => option.id === attrId)?.effect
+      );
+    }
+
+    const dualPick: number | undefined = state.dualPicks[level];
+    if (dualPick !== undefined) addSkillEffect(totals, def?.dualOptions?.[dualPick]?.effect);
+  }
+
+  const baseCooldownSec = Math.max(0, spec.baseCooldownSec + totals.cooldownAddSec);
+  return {
+    damageMultiplier: calculateSkillMultiplier(
+      spec.baseDamageMul,
+      totals.damageBonus,
+      totals.factors
+    ),
+    quantity: Math.max(
+      1,
+      Math.round((spec.baseQuantity + totals.quantityAdd) * totals.quantityMul)
+    ),
+    cooldownMs: calculateCooldown(baseCooldownSec, totals.cdrRaw) * 1000,
+    sizeMul: 1 + totals.sizeBonus,
+    rangeMul: 1 + totals.rangeBonus,
+    speedMul: 1 + totals.speedBonus,
+    attrs
+  };
 }
 
 // §8.2: EXP cần để lên từ `level` lên `level + 1`. Epsilon tránh floor() lệch do sai số số thực.
@@ -155,7 +256,7 @@ export function calculateEnemyHitDamage(
 }
 
 // §6.1: hệ số tốc độ sau `misses` lần trật. Cộng tuyến tính (không nhân lũy tiến), trần `cap` lần tốc độ gốc.
-// Hiện tại: quái nhắm perMiss 0.1 trần 1.5; quái không nhắm perMiss 0.05 trần 1.25 (cả hai chạm trần ở lần 5).
+// Hiện tại: quái nhắm perMiss 0.25 trần 1.5 (chạm trần ở lần 2); quái không nhắm perMiss 0.05 trần 1.25 (chạm trần ở lần 5).
 export function calculateEnemySpeedMultiplier(misses: number, perMiss: number, cap: number): number {
   return Math.min(cap, 1 + perMiss * Math.max(0, misses));
 }

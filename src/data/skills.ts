@@ -1,7 +1,9 @@
-import type { SkillAttrOption, SkillId } from "../types";
+import type { SkillAttrOption, SkillEffect, SkillId } from "../types";
 
 export interface SkillLevelDef {
   desc: string;
+  // Hiệu ứng số khi đạt cấp này (không gồm thuộc tính/lựa chọn 1/2: chúng có `effect` riêng trong `SkillAttrOption`).
+  effect?: SkillEffect;
   milestoneAttrs?: readonly SkillAttrOption[];
   dualOptions?: readonly SkillAttrOption[];
 }
@@ -52,7 +54,7 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
     milestoneLevels: [5, 9],
     levels: {
       2: { desc: "Số lượng +1" },
-      3: { desc: "Sát thương +100%" },
+      3: { desc: "Sát thương +20%" },
       4: { desc: "Hồi chiêu gốc −0.075s" },
       5: {
         desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
@@ -116,11 +118,11 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
     baseQuantity: 1,
     milestoneLevels: [7],
     levels: {
-      2: { desc: "Sát thương +50%, Số lượng +1" },
-      3: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      4: { desc: "Sát thương +50%, Số lượng +2" },
-      5: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      6: { desc: "Sát thương +50%, Số lượng +2" },
+      2: { desc: "Sát thương +20%, Số lượng +1" },
+      3: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      4: { desc: "Sát thương +20%, Số lượng +2" },
+      5: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      6: { desc: "Sát thương +20%, Số lượng +2" },
       7: {
         desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
         milestoneAttrs: [
@@ -155,10 +157,10 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
     milestoneLevels: [7],
     levels: {
       2: { desc: "Số lượng +1" },
-      3: { desc: "Sát thương +100%" },
+      3: { desc: "Sát thương +50%" },
       4: { desc: "Phạm vi nổ +20%, Hồi chiêu −10%" },
       5: { desc: "Số lượng +1, Hồi chiêu −10%" },
-      6: { desc: "Sát thương +150%" },
+      6: { desc: "Sát thương +50%" },
       7: {
         desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
         milestoneAttrs: [
@@ -192,11 +194,11 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
     baseQuantity: 5,
     milestoneLevels: [7],
     levels: {
-      2: { desc: "Sát thương +50%, Số lượng +3" },
-      3: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      4: { desc: "Sát thương +50%, Số lượng +3" },
-      5: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      6: { desc: "Sát thương +50%, Số lượng +4" },
+      2: { desc: "Sát thương +20%, Số lượng +3" },
+      3: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      4: { desc: "Sát thương +20%, Số lượng +3" },
+      5: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      6: { desc: "Sát thương +20%, Số lượng +4" },
       7: {
         desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
         milestoneAttrs: [
@@ -230,11 +232,11 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
     baseQuantity: 2,
     milestoneLevels: [7],
     levels: {
-      2: { desc: "Sát thương +50%, Số lượng +1" },
-      3: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      4: { desc: "Sát thương +50%, Số lượng +2" },
-      5: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      6: { desc: "Sát thương +50%, Số lượng +2" },
+      2: { desc: "Sát thương +20%, Số lượng +1" },
+      3: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      4: { desc: "Sát thương +20%, Số lượng +2" },
+      5: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      6: { desc: "Sát thương +20%, Số lượng +2" },
       7: {
         desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
         milestoneAttrs: [
@@ -268,11 +270,11 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
     baseQuantity: 1,
     milestoneLevels: [7],
     levels: {
-      2: { desc: "Sát thương +50%, Số lượng +1" },
-      3: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      4: { desc: "Sát thương +50%, Số lượng +2" },
-      5: { desc: "Sát thương +50%, Hồi chiêu −10%" },
-      6: { desc: "Sát thương +50%, Số lượng +2" },
+      2: { desc: "Sát thương +20%, Số lượng +1" },
+      3: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      4: { desc: "Sát thương +20%, Số lượng +2" },
+      5: { desc: "Sát thương +20%, Hồi chiêu −10%" },
+      6: { desc: "Sát thương +20%, Số lượng +2" },
       7: {
         desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
         milestoneAttrs: [

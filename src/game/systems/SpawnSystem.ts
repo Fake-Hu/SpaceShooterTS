@@ -19,7 +19,7 @@ interface BagEntry {
 /**
  * Spawner 3 tầng theo đồng hồ trận (§7 ROGUELITE_PLAN):
  * - Tầng 1: Túi ngẫu nhiên (Enemy Bag) theo mốc phút.
- * - Tầng 2: Format Wave định kỳ (tắt wrap quái cũ, thả đội hình vượt giới hạn quái thường).
+ * - Tầng 2: Format Wave định kỳ (thả đội hình vượt giới hạn quái thường; quái wave giữ screen wrap, không biến mất khi ra rìa).
  * - Tầng 3: Boss Wave ở phút 4, 7, 10 (dừng đồng hồ trận, thả Boss + cận vệ, thắng ở Boss phút 10).
  */
 export class SpawnSystem {
@@ -149,8 +149,6 @@ export class SpawnSystem {
     this.lastFormatWaveIndex = idx;
     const spec = FORMAT_WAVES[idx];
 
-    this.enemySystem.disableWrapForLooseEnemies();
-
     let minDx = 0;
     let maxDx = 0;
     let maxDy = 0;
@@ -188,7 +186,7 @@ export class SpawnSystem {
     const y = Math.max(-GAME_CONFIG.SPAWN.FORMAT_WAVE_MAX_OUT_OF_VIEW, Math.min(-halfH, rawY));
     const holdY = clamp(this.formatBaseHoldY + offset.dy, 70, 380);
 
-    this.enemySystem.spawnEnemy(spec.shape, spec.tier, x, y, false, holdY);
+    this.enemySystem.spawnEnemy(spec.shape, spec.tier, x, y, true, holdY);
     this.formatSpawnIndex += 1;
 
     if (this.formatSpawnIndex >= spec.offsets.length) {

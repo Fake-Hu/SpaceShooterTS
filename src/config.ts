@@ -381,13 +381,13 @@ export const GAME_CONFIG = {
     MAX_LOOSE_ENEMIES: 18,
     BAG_SPAWN_INTERVAL_MS: 1400,
     BAG_SPAWN_TIERS: [
-      { MAX_ALIVE: 4, MS: 1000 },
-      { MAX_ALIVE: 10, MS: 1800 },
-      { MAX_ALIVE: 18, MS: 2600 }
+      { MAX_ALIVE: 5, MS: 500 },
+      { MAX_ALIVE: 10, MS: 1500 },
+      { MAX_ALIVE: 18, MS: 2000 }
     ],
     // Tầng 2: Format Wave (đội hình định kỳ). Hồi chiêu chỉ tính sau khi thả xong đội hình.
     FORMAT_WAVE_FIRST_AT_MS: 45000,
-    FORMAT_WAVE_COOLDOWN_MS: 75000,
+    FORMAT_WAVE_COOLDOWN_MS: 60000,
     FORMAT_WAVE_SPAWN_INTERVAL_MS: 180,
     FORMAT_WAVE_MAX_OUT_OF_VIEW: 220,
     // Tầng 3: Boss Wave (phút 4, 7, 10). Đồng hồ trận dừng trong Boss Wave; hạ Boss phút 10 -> Chiến thắng.
@@ -440,8 +440,8 @@ export const GAME_CONFIG = {
       HOVER_JITTER_MS: 2000,
       HOVER_SPEED_X: 2.2,
       HOVER_EDGE_MARGIN: 90,
-      // Máy bay giấy đứng yên ở hàng chờ HOLD_MS rồi telegraph rồi bám đuổi (thời gian telegraph tính riêng).
-      HOLD_MS: 2000,
+      // Máy bay giấy đứng yên ở hàng chờ HOLD_MS (0,2s) rồi telegraph rồi bám đuổi (thời gian telegraph tính riêng).
+      HOLD_MS: 200,
       // Vuông lao zic-zac: đổi hướng ngang mỗi ZIGZAG_HALF_PERIOD_MS.
       ZIGZAG_SPEED_X: 2.2,
       ZIGZAG_HALF_PERIOD_MS: 650,
@@ -451,7 +451,7 @@ export const GAME_CONFIG = {
       // Máy bay giấy: tốc độ quay tối đa về phía người chơi (radian mỗi giây). Nhỏ hơn thì lao đảo rộng hơn, dễ né hơn.
       CHASE_TURN_RATE: 2.6,
       // Tăng tốc khi trật: cộng tuyến tính theo số lần trật, trần riêng cho quái nhắm và không nhắm (§6.1).
-      MISS_SPEED_STEP_AIMED: 0.1,
+      MISS_SPEED_STEP_AIMED: 0.25,
       MISS_SPEED_STEP_UNAIMED: 0.05,
       MISS_SPEED_CAP_AIMED: 1.5,
       MISS_SPEED_CAP_UNAIMED: 1.25
@@ -470,8 +470,8 @@ export const GAME_CONFIG = {
     HIT_PUNCH_MS: 140,
     // Lề texture để chừa chỗ cho glow viền neon.
     TEXTURE_PAD: 10,
-    // Chữ HP (26px) cần chỉnh lại nếu đổi ENEMY_SCALE nhiều: quái to hơn thì có thể tăng.
-    HP_LABEL_FONT_PX: 26,
+    // Chữ HP (34px, tăng nhẹ từ 30px theo yêu cầu 2026-12-02) cần chỉnh lại nếu đổi ENEMY_SCALE nhiều: quái to hơn thì có thể tăng.
+    HP_LABEL_FONT_PX: 34,
     // Dịch nhãn HP lên (px, âm = lên) để nằm ở phần rộng của hình: tam giác mũi xuống và máy bay giấy hẹp ở giữa.
     // Tấm nền tối vẽ trong texture quái cũng dùng đúng độ lệch này (xem enemyShape.ts).
     HP_LABEL_OFFSET_Y: {

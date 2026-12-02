@@ -88,10 +88,10 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 
 ## 5. Giảm hồi chiêu (CDR) và soft lock
 
-- Cooldown thực tế = Cooldown gốc × (1 − CDR_thực / 100). X (điểm hồi chiêu thô) = tổng % giảm hồi chiêu cộng dồn từ mọi nguồn của **kỹ năng đó**. Trần cứng CDR thực: **90%**.
-- Soft lock theo từng bậc 10% **CDR thực**. Hiệu suất (mỗi 1% CDR thực tốn bao nhiêu X): 0→10%: 1,0 · 10→20%: 0,8 · 20→30%: 0,64 · 30→40%: 0,512 · 40→50%: 0,3584 · 50→60%: 0,2509 · 60→70%: 0,1505 · 70→80%: 0,0903 · 80→90%: 0,0542. Duyệt từng bậc, mỗi bậc tốn `10 / hiệu_suất` điểm X để đi hết 10% CDR thực; X còn dư nhân hiệu suất bậc hiện tại.
-- **Mốc unit test bắt buộc** (X → CDR thực): 10→10 · 22,5→20 · 38,13→30 · 57,66→40 · 85,56→50 · 125,42→60 · 191,85→70 · 300→79,77 · 302,57→80 · ≥487,11→90 (trần).
-- "Hồi chiêu +50%" (làm chậm) là **X âm**: cooldown = gốc × (1 + 0,5), không qua soft lock. Soft lock chỉ áp dụng cho X dương.
+- Cooldown thực tế = Cooldown gốc × (1 − CDR_thực). `CDR_thực` và X (điểm hồi chiêu thô) dùng dạng phân số: `0.1 = 10%`. X là tổng % giảm hồi chiêu cộng dồn từ mọi nguồn của **kỹ năng đó**. Trần cứng CDR thực: **0.9 (90%)**.
+- Soft lock theo từng bậc 10% **CDR thực**. Hiệu suất đổi X sang CDR thực: 0→10%: 1,0 · 10→20%: 0,8 · 20→30%: 0,64 · 30→40%: 0,512 · 40→50%: 0,3584 · 50→60%: 0,2509 · 60→70%: 0,1505 · 70→80%: 0,0903 · 80→90%: 0,0542. Duyệt từng bậc, mỗi bậc tốn `0.1 / hiệu_suất` điểm X để đi hết 10% CDR thực; X còn dư nhân hiệu suất bậc hiện tại.
+- **Mốc unit test bắt buộc** (X → CDR thực): 0.1→10% · 0.225→20% · 0.3813→30% · 0.5766→40% · 0.8556→50% · 1.2542→60% · 1.9185→70% · 3→79,77% · 3.0257→80% · ≥4.8711→90% (trần).
+- "Hồi chiêu +50%" (làm chậm) tương ứng **X = −0.5**: cooldown = gốc × (1 + 0.5), không qua soft lock. Soft lock chỉ áp dụng cho X dương.
 
 ## 6. Quái, hành vi và HP
 

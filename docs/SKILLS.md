@@ -9,7 +9,7 @@ Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu đã cài nằm 
 - **Mỗi "xN lần sát thương" trong một nâng cấp là một thừa số duy nhất**, không nhân dồn lũy thừa (§2 mục 22). Nếu nâng cấp ghi "×k với mỗi số lượng" thì thừa số = `1 + (k−1) × n`.
 - "Số lượng +N" cộng vào số lượng. "Số lượng xN" nhân số lượng.
 - "Kích cỡ", "Phạm vi nổ", "Thời lượng": cộng % vào hệ số riêng của thuộc tính đó rồi nhân vào giá trị gốc.
-- "Hồi chiêu −X%": cộng X vào điểm hồi chiêu thô của kỹ năng. "Hồi chiêu +X%": X âm (làm chậm). "Hồi chiêu gốc ±Ns" và "Hồi chiêu +Ns": chỉnh thời gian gốc trực tiếp.
+- `cdrRaw` dùng dạng phân số: "Hồi chiêu −X%" cộng X vào điểm hồi chiêu thô (−10% → `cdrRaw: 0.1`); "Hồi chiêu +X%" là X âm (+50% → `cdrRaw: -0.5`, làm chậm). "Hồi chiêu gốc ±Ns" và "Hồi chiêu +Ns": chỉnh thời gian gốc trực tiếp.
 - Một số mô tả thuộc tính còn mơ hồ (đánh dấu ⚠). **Khi làm kỹ năng đó, hỏi người dùng trước khi code phần mơ hồ.**
 - Kỹ năng thường tối đa Lv7 (chọn 1/3 thuộc tính ở Lv7). Ngoại lệ **Đạn Năng Lượng**: 2 mốc thuộc tính (Lv5 và Lv9).
 
@@ -54,7 +54,7 @@ Thuộc tính Lv9:
 Thuộc tính Lv7:
 1. **Quân Đội**: mỗi Trợ thủ giảm hồi chiêu gốc của Trợ thủ 0.04s; Hồi chiêu −20%.
 2. **Bầy Đàn**: Trợ thủ phóng thẳng vào mục tiêu; Sát thương **x2.5**.
-3. **Hợp Thể**: hợp toàn bộ Trợ thủ thành 1 Trợ thủ duy nhất bắn ngẫu nhiên (hình nón 85°) tỏa ra phía trước, **+15 phát bắn mỗi Trợ thủ**; Hồi chiêu +500% (X = −500, cooldown ×6).
+3. **Hợp Thể**: hợp toàn bộ Trợ thủ thành 1 Trợ thủ duy nhất bắn ngẫu nhiên (hình nón 85°) tỏa ra phía trước, **+15 phát bắn mỗi Trợ thủ**; Hồi chiêu +500% (`cdrRaw = -5`, cooldown ×6).
 
 ### 9.3 Bom lửa (Lv7)
 - Gốc: sát thương **210%**, phạm vi nổ x1, số lượng **1**, hồi chiêu gốc **1,5s**. Cơ chế: bắn đạn nổ về phía kẻ địch.

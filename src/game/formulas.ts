@@ -85,6 +85,29 @@ export function expToNextLevel(level: number): number {
   return stage.BASE + stage.LINEAR * d + Math.floor(stage.QUAD * d * d + EXP_QUAD_EPSILON);
 }
 
+// §8.2, §2 mục 8: cộng `gain` EXP vào (level, exp); có thể lên nhiều cấp một lần, EXP dư sang thanh mới.
+// Chạm `levelCap` thì ngừng lên cấp và EXP về 0 (thanh EXP không tiếp tục). `gain` không hợp lệ (<= 0, NaN) thì giữ nguyên.
+export function applyExpGain(
+  level: number,
+  exp: number,
+  gain: number,
+  levelCap: number
+): { level: number; exp: number; levelsGained: number } {
+  let lv = Math.max(1, Math.floor(level));
+  let current = Math.max(0, exp);
+  if (lv >= levelCap) return { level: lv, exp: 0, levelsGained: 0 };
+  if (Number.isFinite(gain) && gain > 0) current += gain;
+  let levelsGained = 0;
+  while (lv < levelCap) {
+    const need = expToNextLevel(lv);
+    if (current < need) break;
+    current -= need;
+    lv++;
+    levelsGained++;
+  }
+  return { level: lv, exp: lv >= levelCap ? 0 : current, levelsGained };
+}
+
 // §6.2, §6.3: ĐộKhóTrongTrận = 1 + 0.25 × số Boss đã qua.
 export function calculateRunDifficulty(bossesPassed: number): number {
   return 1 + GAME_CONFIG.RUN_DIFFICULTY.PER_BOSS_PASSED * Math.max(0, bossesPassed);

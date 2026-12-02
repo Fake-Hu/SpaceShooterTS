@@ -41,6 +41,8 @@ export class PlayerSystem {
   private hitFlashUntil = 0;
   private isHitFlashing = false;
   private tiltRad = 0;
+  // Micro-pulse khi nhặt hạt EXP (§8.1): mốc simTime bắt đầu, -1 nếu không đang phình.
+  private pulseStartMs = -1;
   private dragDeltaX = 0;
   private dragDeltaY = 0;
 
@@ -141,6 +143,8 @@ export class PlayerSystem {
       this.isHitFlashing = false;
       this.sprite.clearTint();
     }
+    this.pulseStartMs = -1;
+    this.sprite.setScale(1);
     this.sprite.setRotation(0);
     this.thruster.setVisible(false);
     this.muzzle.setVisible(false);
@@ -150,6 +154,11 @@ export class PlayerSystem {
     this.sprite.setVisible(false);
     this.thruster.setVisible(false);
     this.muzzle.setVisible(false);
+  }
+
+  // Nhặt hạt EXP: tàu phình nhẹ rồi thu về (PLAYER.MICRO_PULSE_*), cùng cách với hit punch của quái.
+  triggerPickupPulse(): void {
+    this.pulseStartMs = this.ctx.simTime;
   }
 
   initRun(): void {
@@ -167,6 +176,8 @@ export class PlayerSystem {
     const W = this.scene.scale.width;
     const H = this.scene.scale.height;
     this.sprite.setPosition(W / 2, H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40);
+    this.pulseStartMs = -1;
+    this.sprite.setScale(1);
     this.sprite.setRotation(0);
     if (this.isHitFlashing) {
       this.isHitFlashing = false;
@@ -230,6 +241,19 @@ export class PlayerSystem {
     const tiltBlend = 1 - Math.exp(-tiltCfg.SMOOTH_RATE * dtSec);
     this.tiltRad += (targetTilt - this.tiltRad) * tiltBlend;
     this.sprite.setRotation(this.tiltRad);
+
+    // Micro-pulse: phình nhẹ rồi thu về (bình phương, nhanh rồi chậm). Chỉ đổi scale khi giá trị thay đổi.
+    let pulse = 1;
+    if (this.pulseStartMs >= 0) {
+      const t = (c.simTime - this.pulseStartMs) / GAME_CONFIG.PLAYER.MICRO_PULSE_MS;
+      if (t >= 1) {
+        this.pulseStartMs = -1;
+      } else {
+        const inv = 1 - t;
+        pulse = 1 + GAME_CONFIG.PLAYER.MICRO_PULSE_SCALE * inv * inv;
+      }
+    }
+    if (this.sprite.scaleX !== pulse) this.sprite.setScale(pulse);
 
     // Xử lý bắn sau khi cập nhật nghiêng để đạn và lóe nòng khớp mũi tàu
     if (c.autoFire || input.shoot) {

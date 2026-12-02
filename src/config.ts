@@ -315,7 +315,22 @@ export const GAME_CONFIG = {
     PICKUP_CHAIN_MAX: 16,
     MERGE_SCALE_STEP: 0.14,
     MERGE_SCALE_MAX: 2.2,
-    TRAIL_LEN: 18
+    TRAIL_LEN: 18,
+    // Tốc độ bẻ hướng về phía tàu (1/giây) ở nhịp 2, để hạt cong vào tàu thay vì quay vòng quanh tàu.
+    MAGNET_STEER_RATE: 8,
+    // Màu vệt đuôi (0xRRGGBB) theo cỡ hạt, khớp màu texture trong textures.ts.
+    TRAIL_COLORS: {
+      small: 0x22d3ee,
+      medium: 0xfacc15,
+      large: 0xc084fc
+    } satisfies Record<ExpOrbSize, number>,
+    // Số hạt rơi khi quái bị đạn hạ, theo bậc (§8.1, §7). Boss: 2 hạt lớn (thiết kế: 1-2) kèm nhiều hạt nhỏ.
+    DROPS: {
+      normal: { small: 1, medium: 0, large: 0 },
+      elite: { small: 0, medium: 1, large: 0 },
+      super: { small: 0, medium: 2, large: 0 },
+      boss: { small: 10, medium: 0, large: 2 }
+    } satisfies Record<EnemyTier, Record<ExpOrbSize, number>>
   },
 
   // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 50% đã có / 50% mới).

@@ -1,0 +1,144 @@
+import { GAME_CONFIG } from "../../config";
+import { SKILL_SPECS } from "../../data/skills";
+import type { SkillAttrOption, SkillId, SkillLevelChoice } from "../../types";
+import type { LevelUpCardView } from "../../ui/GameUI";
+import { applyExpGain, expToNextLevel } from "../formulas";
+import type { CardSystem } from "./CardSystem";
+import type { GameContext } from "./GameContext";
+
+export interface LevelUpCallbacks {
+  // Dừng game (physics, tween, simTime) để hiện màn chọn thẻ.
+  onOpen: () => void;
+  // Đã chọn xong mọi thẻ trong hàng đợi: ẩn màn thẻ và chạy tiếp.
+  onClose: () => void;
+}
+
+function toCardView(choice: SkillLevelChoice): LevelUpCardView {
+  return {
+    title: choice.title,
+    badge: choice.badge,
+    desc: choice.desc,
+    isMilestone: choice.isMilestone
+  };
+}
+
+// GĐ4 (§8.1, §8.2, §2 mục 7-9, 20): cộng EXP, lên cấp và luồng chọn thẻ. EXP nhặt có thể làm lên nhiều cấp
+// cùng lúc: mỗi cấp một lượt chọn, xếp hàng ở `ctx.levelUpQueue`. Mỗi lượt gồm màn 3 thẻ, có thể nối tiếp
+// màn chọn thuộc tính (thẻ mốc) hoặc chọn 1 trong 2 (Đạn Năng Lượng Lv6/Lv7). `update()` chỉ mở màn khi
+// đang chơi; lúc màn mở thì `GameScene` đã chuyển sang trạng thái tạm dừng nên `update()` không được gọi.
+export class LevelUpSystem {
+  private opened = false;
+
+  constructor(
+    private readonly ctx: GameContext,
+    private readonly cards: CardSystem,
+    private readonly callbacks: LevelUpCallbacks
+  ) {}
+
+  isOpen(): boolean {
+    return this.opened;
+  }
+
+  reset(): void {
+    this.opened = false;
+  }
+
+  // `baseAmount`: EXP gốc của hạt; nhân thêm % hiệu suất EXP. Chạm LEVEL_CAP_TEMP thì ngừng nhận EXP.
+  gainExp(baseAmount: number): void {
+    const c = this.ctx;
+    const cap = GAME_CONFIG.LEVEL_CAP_TEMP;
+    if (c.playerLevel >= cap) return;
+    const amount = Math.max(1, Math.round(baseAmount * (1 + c.stats.stats.expEfficiency)));
+    const result = applyExpGain(c.playerLevel, c.playerExp, amount, cap);
+    c.playerLevel = result.level;
+    c.playerExp = result.exp;
+    c.expToNext = expToNextLevel(result.level);
+    c.levelUpQueue += result.levelsGained;
+  }
+
+  // Gọi mỗi khung hình đang chơi: có lượt lên cấp chờ thì dừng game và mở màn chọn thẻ.
+  update(): void {
+    const c = this.ctx;
+    if (this.opened || c.levelUpQueue <= 0 || c.gameState !== "playing") return;
+    const choices = this.rollNextChoices();
+    if (choices.length === 0) {
+      // Hết thẻ để chọn (mọi kỹ năng đã tối đa): bỏ qua các lượt còn lại.
+      c.levelUpQueue = 0;
+      return;
+    }
+    this.opened = true;
+    this.callbacks.onOpen();
+    this.showChoices(choices);
+  }
+
+  private rollNextChoices(): SkillLevelChoice[] {
+    return this.cards.canOfferCards() ? this.cards.rollChoices() : [];
+  }
+
+  private showChoices(choices: SkillLevelChoice[]): void {
+    const c = this.ctx;
+    // Cấp của lượt đang chọn: các lượt chờ phía sau là những cấp cao hơn.
+    const level = c.playerLevel - c.levelUpQueue + 1;
+    c.ui.showLevelUpCards(
+      `LÊN CẤP ${level}!`,
+      "Chọn 1 nâng cấp",
+      choices.map(toCardView),
+      (index) => this.onChoicePicked(choices[index])
+    );
+  }
+
+  private onChoicePicked(choice: SkillLevelChoice): void {
+    const result = this.cards.applyChoice(choice);
+    if (result.followUp === "attributes") {
+      this.showOptions(result.skillId, result.level, result.options, true);
+    } else if (result.followUp === "dual") {
+      this.showOptions(result.skillId, result.level, result.options, false);
+    } else {
+      this.finishPick();
+    }
+  }
+
+  // Màn nối tiếp: chọn 1 trong 3 thuộc tính (thẻ mốc, nổi bật) hoặc chọn 1 trong 2 (không nhận cả hai).
+  private showOptions(
+    skillId: SkillId,
+    level: number,
+    options: readonly SkillAttrOption[],
+    isAttribute: boolean
+  ): void {
+    const views: LevelUpCardView[] = options.map((option) => ({
+      title: option.name,
+      badge: isAttribute ? "THUỘC TÍNH" : "CHỌN 1/2",
+      desc: option.desc,
+      isMilestone: isAttribute
+    }));
+    this.ctx.ui.showLevelUpCards(
+      isAttribute ? "CHỌN THUỘC TÍNH" : "CHỌN 1 TRONG 2",
+      `${SKILL_SPECS[skillId].name} • Lv ${level}`,
+      views,
+      (index) => {
+        if (isAttribute) {
+          this.cards.applyAttributeChoice(skillId, level, options[index].id);
+        } else {
+          this.cards.applyDualChoice(skillId, level, index);
+        }
+        this.finishPick();
+      }
+    );
+  }
+
+  // Xong một lượt: còn lượt chờ thì rút thẻ tiếp, hết thì đóng màn và chạy tiếp game.
+  private finishPick(): void {
+    const c = this.ctx;
+    c.levelUpQueue = Math.max(0, c.levelUpQueue - 1);
+    if (c.levelUpQueue > 0) {
+      const choices = this.rollNextChoices();
+      if (choices.length > 0) {
+        this.showChoices(choices);
+        return;
+      }
+      c.levelUpQueue = 0;
+    }
+    this.opened = false;
+    this.callbacks.onClose();
+  }
+}

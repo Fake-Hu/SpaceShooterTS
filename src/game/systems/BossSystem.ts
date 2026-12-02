@@ -44,7 +44,7 @@ export class BossSystem {
       shape: "circle",
       tier: "boss",
       minutesPlayed: c.runClockMs / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
-      playerLevel: 1,
+      playerLevel: c.playerLevel,
       bossesPassed: c.bossCount - 1,
       bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
       hpReduction: c.stats.stats.enemyHpReduction

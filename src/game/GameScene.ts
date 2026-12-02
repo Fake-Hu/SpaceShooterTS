@@ -6,15 +6,18 @@ import type { GameState } from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
 import { BossSystem } from "./systems/BossSystem";
+import { CardSystem } from "./systems/CardSystem";
 import { CollisionSystem } from "./systems/CollisionSystem";
 import { EffectsSystem } from "./systems/EffectsSystem";
 import { EnemySystem } from "./systems/EnemySystem";
+import { ExpOrbSystem } from "./systems/ExpOrbSystem";
 import {
   createInitialGameContext,
   type GameContext,
   type InputAction
 } from "./systems/GameContext";
 import { HudOverlay } from "./systems/HudOverlay";
+import { LevelUpSystem } from "./systems/LevelUpSystem";
 import {
   PlayerSystem,
   type PlayerHitCallbacks,
@@ -45,6 +48,9 @@ export class GameScene extends Phaser.Scene {
   private bossSystem!: BossSystem;
   private spawnSystem!: SpawnSystem;
   private collisionSystem!: CollisionSystem;
+  private cardSystem!: CardSystem;
+  private expOrbSystem!: ExpOrbSystem;
+  private levelUpSystem!: LevelUpSystem;
 
   private enemyBullets!: Phaser.Physics.Arcade.Group;
   // Dùng lại cho mọi đòn đánh vào người chơi (overlap gọi mỗi frame khi đang chạm nhau, không tạo closure mới).
@@ -90,6 +96,15 @@ export class GameScene extends Phaser.Scene {
       onGameOver: () => this.triggerGameOver()
     };
     this.enemySystem = new EnemySystem(this, this.ctx);
+    this.cardSystem = new CardSystem(this.ctx);
+    this.expOrbSystem = new ExpOrbSystem(this, this.ctx, {
+      onCollect: (amount) => this.levelUpSystem.gainExp(amount),
+      onPickup: () => this.playerSystem.triggerPickupPulse()
+    });
+    this.levelUpSystem = new LevelUpSystem(this.ctx, this.cardSystem, {
+      onOpen: () => this.pauseForLevelUp(),
+      onClose: () => this.resumeFromLevelUp()
+    });
     this.bossSystem = new BossSystem(this, this.ctx, this.enemyBullets, {
       onInvalidateBossHp: () => this.hud.invalidateBossHp(),
       onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
@@ -106,7 +121,8 @@ export class GameScene extends Phaser.Scene {
         playerBullets: this.playerSystem.bullets,
         enemies: this.enemySystem.group,
         enemySystem: this.enemySystem,
-        enemyBullets: this.enemyBullets
+        enemyBullets: this.enemyBullets,
+        getBulletMultiplier: () => this.cardSystem.getTempEnergyMultiplier()
       },
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
@@ -116,7 +132,11 @@ export class GameScene extends Phaser.Scene {
           this.effects.addDamageNumber(x, y, damage, isCrit, damageRatio),
         onHitStop: (ms) => this.startHitStop(ms),
         onEnemyDeath: (tier, x, y) => this.effects.spawnEnemyDeath(tier, x, y),
-        onBossDeath: (x, y) => this.effects.spawnBossDeath(x, y),
+        onEnemyKilled: (tier, x, y) => this.expOrbSystem.spawnDrops(tier, x, y),
+        onBossDeath: (x, y) => {
+          this.effects.spawnBossDeath(x, y);
+          this.expOrbSystem.spawnDrops("boss", x, y);
+        },
         onPlayerHit: (source) => this.handlePlayerHit(source),
         onBossKilled: () => this.bossSystem.reset()
       }
@@ -225,7 +245,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   resumeGame(): void {
-    if (this.ctx.gameState !== "paused") return;
+    // Lúc đang chọn thẻ lên cấp, game cũng ở trạng thái paused nhưng chỉ chọn thẻ mới được chạy tiếp.
+    if (this.ctx.gameState !== "paused" || this.levelUpSystem.isOpen()) return;
     this.clearInputs();
     this.setGameState("playing");
     this.physics.world.resume();
@@ -260,6 +281,23 @@ export class GameScene extends Phaser.Scene {
     this.onStateChange?.(state);
   }
 
+  // Dừng game để hiện màn chọn thẻ lên cấp (giống tạm dừng nhưng không mở màn tạm dừng, nhạc vẫn chạy).
+  private pauseForLevelUp(): void {
+    this.clearInputs();
+    this.setGameState("paused");
+    this.resetHitStop();
+    this.physics.world.pause();
+    this.tweens.pauseAll();
+  }
+
+  private resumeFromLevelUp(): void {
+    this.clearInputs();
+    this.setGameState("playing");
+    this.physics.world.resume();
+    this.tweens.resumeAll();
+    this.ui.showScreen("playing");
+  }
+
   private clearEntities(): void {
     this.playerSystem.reset();
     this.enemySystem.reset();
@@ -272,6 +310,9 @@ export class GameScene extends Phaser.Scene {
     this.spawnSystem.reset();
     this.hud.reset();
     this.effects.reset();
+    this.expOrbSystem.reset();
+    this.levelUpSystem.reset();
+    this.cardSystem.reset();
   }
 
   // ===== Main Phaser Update Loop =====
@@ -306,10 +347,13 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.bossSystem.update(bossDtFactor, this.playerSystem.sprite.x, this.playerSystem.sprite.y);
+    this.expOrbSystem.update(this.playerSystem.sprite.x, this.playerSystem.sprite.y, clampedDelta);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
     this.hud.updateCanvasOverlays();
     this.hud.syncDomHUD(false);
+    // Cuối cùng: có lượt lên cấp chờ thì dừng game và mở màn chọn thẻ.
+    this.levelUpSystem.update();
   }
 
   private handlePlayerHit(source: PlayerHitSource): PlayerHitResult {

@@ -31,6 +31,7 @@ src/
   data/
     achievements.ts        # Danh sách thành tựu (ACHIEVEMENTS)
     enemies.ts             # 4 hình quái: màu neon, có nhắm mục tiêu, hệ số sát thương
+    skills.ts              # Dữ liệu kỹ năng (SKILL_SPECS, SKILL_IDS) cho thẻ chọn khi lên cấp
   input/
     keyboard.ts            # Điều khiển bàn phím (hỗ trợ Unikey/EVKey)
     fullscreen.ts          # Xử lý chế độ toàn màn hình
@@ -55,11 +56,14 @@ src/
       GameContext.ts       # Trạng thái dùng chung giữa các system
       StatsSystem.ts       # Chỉ số thô của người chơi (Atk, chí mạng, né...), nối vào ctx.stats
       EffectsSystem.ts     # Cầu lửa/sóng xung kích pooled, tia lửa thoi & tro (DragProcessor), chớp trắng Boss, số sát thương
-      HudOverlay.ts        # HUD canvas (boss HP, cảnh báo, viền đỏ khi HP thấp) & DOM dirty-check thanh HP
+      HudOverlay.ts        # HUD canvas (boss HP, cảnh báo, viền đỏ khi HP thấp) & DOM dirty-check thanh HP, đồng hồ, cấp/EXP
       PlayerSystem.ts      # Di chuyển, nghiêng tàu, lửa đẩy, lóe nòng, nháy khi trúng đạn, bắn, bất tử và né
       EnemySystem.ts       # Sinh 4 hình quái theo bậc số quái đang sống, HP, hành vi theo pha, screen wrap, trôi vào giữa, chống đè nhau
       BossSystem.ts        # Spawn, di chuyển, pattern đạn, hit punch của Boss
-      CollisionSystem.ts   # Quản lý Arcade overlap, hit-stop Boss, quái chỉ chết khi thật sự gây sát thương, gỡ collider boss
+      CollisionSystem.ts   # Quản lý Arcade overlap, hit-stop Boss, quái chỉ chết khi thật sự gây sát thương, gỡ collider boss, báo quái bị đạn hạ (rơi hạt EXP)
+      ExpOrbSystem.ts      # Hạt EXP 3 cỡ (pool 50, không physics body): văng rồi hút cong vào tàu, gộp khi vượt trần, nhặt theo khoảng cách
+      LevelUpSystem.ts     # Cộng EXP, hàng đợi lên cấp, dừng game để chọn thẻ (3 thẻ, thuộc tính mốc, chọn 1/2)
+      CardSystem.ts        # Rút thẻ kỹ năng, áp lựa chọn vào ctx.ownedSkills, reset EXP/cấp/kỹ năng mỗi ván
 ```
 
 `public/fonts/` chứa font (D-DIN chỉ cho số, Barlow cho mọi chữ còn lại, giấy phép OFL kèm theo); `@font-face` nằm trong `src/style.css`, chuỗi font và danh sách nạp trước ở `GAME_CONFIG.FONT`.
@@ -68,5 +72,5 @@ src/
 
 - **Zero per-frame allocation**: Đạn, địch, vật phẩm, hạt nổ và chữ bay dùng object pool (`Group.get()` / `enableBody()` / `disableBody(true, true)`).
 - **Thời gian mô phỏng (`simTime`)**: Mọi cooldown, buff, cảnh báo và nhấp nháy chạy theo `simTime` (chỉ tăng khi `gameState === "playing"`), đảm bảo tạm dừng (`paused`) không làm trôi bộ đếm.
-- **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi máu thay đổi.
+- **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi máu, đồng hồ hoặc cấp/EXP thay đổi.
 - **Đang chuyển sang roguelite**: lõi cũ (điểm/wave, chọn tàu, bảng xếp hạng, power-up) đã bị gỡ ở GĐ0. Quy tắc làm việc nằm ở `AGENTS.md`, trạng thái và việc đang mở ở `docs/STATE.md`, thiết kế game ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`; bản cũ ở `docs/archive/`.

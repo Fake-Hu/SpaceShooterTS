@@ -24,6 +24,9 @@ export class HudOverlay {
   private lastDomHp = -1;
   private lastDomMaxHp = -1;
   private lastDomClockSec = -1;
+  private lastDomLevel = -1;
+  private lastDomExp = -1;
+  private lastDomExpToNext = -1;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -84,6 +87,9 @@ export class HudOverlay {
     this.lowHpVignette.setVisible(false);
     this.lastLowHpVisible = false;
     this.lastDomClockSec = -1;
+    this.lastDomLevel = -1;
+    this.lastDomExp = -1;
+    this.lastDomExpToNext = -1;
   }
 
   invalidateBossHp(): void {
@@ -101,6 +107,22 @@ export class HudOverlay {
     if (force || clockSec !== this.lastDomClockSec) {
       this.lastDomClockSec = clockSec;
       c.ui.updateRunClock(c.runClockMs);
+    }
+    if (
+      force ||
+      c.playerLevel !== this.lastDomLevel ||
+      c.playerExp !== this.lastDomExp ||
+      c.expToNext !== this.lastDomExpToNext
+    ) {
+      this.lastDomLevel = c.playerLevel;
+      this.lastDomExp = c.playerExp;
+      this.lastDomExpToNext = c.expToNext;
+      c.ui.updateExpHUD(
+        c.playerLevel,
+        c.playerExp,
+        c.expToNext,
+        c.playerLevel >= GAME_CONFIG.LEVEL_CAP_TEMP
+      );
     }
   }
 

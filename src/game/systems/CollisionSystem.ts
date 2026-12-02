@@ -12,6 +12,8 @@ export interface CollisionTargets {
   enemies: Phaser.Physics.Arcade.Group;
   enemySystem: EnemySystem;
   enemyBullets: Phaser.Physics.Arcade.Group;
+  // Bội số sát thương của viên đạn người chơi (tạm: Đạn Năng Lượng theo thẻ đã chọn, GĐ5 thay bằng SkillSystem).
+  getBulletMultiplier: () => number;
 }
 
 export interface CollisionCallbacks {
@@ -30,6 +32,8 @@ export interface CollisionCallbacks {
   onHitStop: (ms: number) => void;
   // Hiệu ứng khi quái / Boss chết (Juice-1): cầu lửa cam vàng, sóng xung kích, tàn lửa, rung theo bậc.
   onEnemyDeath: (tier: EnemyTier, x: number, y: number) => void;
+  // Quái bị đạn hạ (không gọi khi quái chết do va chạm tàu): nơi rơi hạt EXP.
+  onEnemyKilled: (tier: EnemyTier, x: number, y: number) => void;
   onBossDeath: (x: number, y: number) => void;
   onPlayerHit: (source: PlayerHitSource) => PlayerHitResult;
   onBossKilled: () => void;
@@ -132,7 +136,7 @@ export class CollisionSystem {
     bullet.disableBody(true, true);
 
     const stats = this.ctx.stats;
-    const damage = stats.rollDamage(GAME_CONFIG.BULLET.TEMP_SKILL_MULTIPLIER, Math.random());
+    const damage = stats.rollDamage(this.targets.getBulletMultiplier(), Math.random());
     const isCrit = stats.lastRollWasCrit;
     this.callbacks.onDamageNumber(bx, by, damage, isCrit, damage / stats.getEffectiveAtk());
 
@@ -142,6 +146,7 @@ export class CollisionSystem {
       this.ctx.ui.achievements.notify("kill");
 
       this.callbacks.onEnemyDeath(data.tier, ex, ey);
+      this.callbacks.onEnemyKilled(data.tier, ex, ey);
       this.ctx.soundMgr.playExplosion(false);
     } else {
       this.callbacks.onBulletHit(bx, by);
@@ -169,7 +174,7 @@ export class CollisionSystem {
     const btx = bullet.x;
     const bty = bullet.y;
     bullet.disableBody(true, true);
-    const damage = c.stats.rollDamage(GAME_CONFIG.BULLET.TEMP_SKILL_MULTIPLIER, Math.random());
+    const damage = c.stats.rollDamage(this.targets.getBulletMultiplier(), Math.random());
     const isCrit = c.stats.lastRollWasCrit;
     this.callbacks.onDamageNumber(btx, bty, damage, isCrit, damage / c.stats.getEffectiveAtk());
     c.bossData.hp = Math.max(0, c.bossData.hp - damage);

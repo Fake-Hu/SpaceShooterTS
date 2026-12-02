@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyExpGain,
   calculateCooldown,
   calculateDamage,
   calculateEffectiveAtk,
@@ -111,6 +112,36 @@ describe("expToNextLevel (§8.2)", () => {
 
   it("treats levels below 1 as level 1", () => {
     expect(expToNextLevel(0)).toBe(25);
+  });
+});
+
+describe("applyExpGain (§8.2)", () => {
+  it("adds EXP without levelling up below the threshold", () => {
+    expect(applyExpGain(1, 0, 24, 35)).toEqual({ level: 1, exp: 24, levelsGained: 0 });
+  });
+
+  it("levels up and carries the remainder to the new bar", () => {
+    // Lv1 -> Lv2 cần 25 EXP.
+    expect(applyExpGain(1, 20, 10, 35)).toEqual({ level: 2, exp: 5, levelsGained: 1 });
+  });
+
+  it("can gain several levels at once", () => {
+    // Lv1 cần 25, Lv2 cần 35: 65 EXP lên Lv3, dư 5.
+    expect(applyExpGain(1, 0, 65, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
+  });
+
+  it("stops at the level cap and drops the leftover EXP", () => {
+    expect(applyExpGain(34, 0, 100000, 35)).toEqual({ level: 35, exp: 0, levelsGained: 1 });
+  });
+
+  it("does nothing once the cap is reached", () => {
+    expect(applyExpGain(35, 0, 500, 35)).toEqual({ level: 35, exp: 0, levelsGained: 0 });
+  });
+
+  it("ignores non-positive or invalid gains", () => {
+    expect(applyExpGain(3, 10, 0, 35)).toEqual({ level: 3, exp: 10, levelsGained: 0 });
+    expect(applyExpGain(3, 10, -5, 35)).toEqual({ level: 3, exp: 10, levelsGained: 0 });
+    expect(applyExpGain(3, 10, Number.NaN, 35)).toEqual({ level: 3, exp: 10, levelsGained: 0 });
   });
 });
 

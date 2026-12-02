@@ -185,7 +185,6 @@ export class CollisionSystem {
 
       c.ui.achievements.notify("boss_kill");
       this.callbacks.onHitStop(GAME_CONFIG.JUICE.HIT_STOP.BOSS_KILL_MS);
-      c.nextBossAt = c.simTime + GAME_CONFIG.BOSS.TEMP_INTERVAL_MS;
 
       this.callbacks.onBossDeath(bx, by);
       c.soundMgr.playExplosion(true);
@@ -211,8 +210,7 @@ export class CollisionSystem {
     const ey = enemy.y;
     const source = this.enemyContactSource;
     source.damageMul = ENEMY_SPECS[data.shape].damageMul;
-    // Boss đang trên sân được coi là Boss Wave (GĐ3 sẽ thay bằng cờ Boss Wave thật).
-    source.isBossWaveCollision = this.ctx.bossSprite !== null;
+    source.isBossWaveCollision = this.ctx.isBossWave;
     if (this.callbacks.onPlayerHit(source) === "damaged") {
       this.targets.enemySystem.release(enemy);
       this.callbacks.onEnemyDeath(data.tier, ex, ey);

@@ -5,7 +5,8 @@ import { formatCompactNumber } from "../formulas";
 import {
   FX_FIREBALL_TEXTURE_KEY,
   FX_RING_TEXTURE_KEY,
-  FX_SCREEN_FLASH_TEXTURE_KEY
+  FX_SCREEN_FLASH_TEXTURE_KEY,
+  FX_SPARK_TEXTURE_KEY
 } from "../textures";
 import type { GameContext } from "./GameContext";
 
@@ -143,11 +144,17 @@ export class EffectsSystem {
       const cfg = death.TIER[tier];
       if (cfg.SPARKS <= 0) continue;
       const emitter = scene.add
-        .particles(0, 0, "particle_dot", {
+        .particles(0, 0, FX_SPARK_TEXTURE_KEY, {
           speed: { min: cfg.SPARK_SPEED_MIN, max: cfg.SPARK_SPEED_MAX },
           scale: { start: cfg.SPARK_SCALE, end: 0 },
           alpha: { start: 1, end: 0 },
           lifespan: cfg.SPARK_MS,
+          rotate: {
+            onEmit: (particle?: Phaser.GameObjects.Particles.Particle) =>
+              particle
+                ? Phaser.Math.RadToDeg(Math.atan2(particle.velocityY, particle.velocityX))
+                : 0
+          },
           tint: death.SPARK_COLORS,
           blendMode: "ADD",
           reserve: cfg.SPARKS * death.SPARK_RESERVE_BURSTS,

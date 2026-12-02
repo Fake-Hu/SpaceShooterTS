@@ -39,13 +39,14 @@ export class BossSystem {
     const c = this.ctx;
     const cfg = GAME_CONFIG.BOSS;
     c.bossCount += 1;
-    // Tạm thời (GĐ2a): Boss dùng công thức HP §6.2 với hình Tròn, bậc Boss, cấp 1. GĐ3 sẽ chỉnh theo Boss Wave.
+    // Boss Wave (§6.2, §7): HP tính theo đồng hồ trận (runClockMs) và ĐộKhóBoss.
     const maxHp = calculateEnemyHp({
       shape: "circle",
       tier: "boss",
-      minutesPlayed: c.simTime / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
+      minutesPlayed: c.runClockMs / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
       playerLevel: 1,
       bossesPassed: c.bossCount - 1,
+      bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
       hpReduction: c.stats.stats.enemyHpReduction
     });
 

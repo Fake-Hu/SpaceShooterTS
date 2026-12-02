@@ -1,0 +1,263 @@
+import type Phaser from "phaser";
+import { GAME_CONFIG } from "../../config";
+import { BOSS_WAVES, ENEMY_BAGS, FORMAT_WAVES } from "../../data/waves";
+import type { BossWaveSpec, EnemyShape, EnemyTier, FormatWaveSpec } from "../../types";
+import { calculateSpawnInterval, clamp, expandBagEntries, pickBagStage } from "../formulas";
+import type { BossSystem } from "./BossSystem";
+import type { EnemySystem } from "./EnemySystem";
+import type { GameContext } from "./GameContext";
+
+export interface SpawnCallbacks {
+  onVictory: () => void;
+}
+
+interface BagEntry {
+  shape: EnemyShape;
+  tier: EnemyTier;
+}
+
+/**
+ * Spawner 3 tầng theo đồng hồ trận (§7 ROGUELITE_PLAN):
+ * - Tầng 1: Túi ngẫu nhiên (Enemy Bag) theo mốc phút.
+ * - Tầng 2: Format Wave định kỳ (tắt wrap quái cũ, thả đội hình vượt giới hạn quái thường).
+ * - Tầng 3: Boss Wave ở phút 4, 7, 10 (dừng đồng hồ trận, thả Boss + cận vệ, thắng ở Boss phút 10).
+ */
+export class SpawnSystem {
+  private readonly scene: Phaser.Scene;
+  private readonly ctx: GameContext;
+  private readonly enemySystem: EnemySystem;
+  private readonly bossSystem: BossSystem;
+  private readonly callbacks: SpawnCallbacks;
+
+  // Tầng 1: Túi ngẫu nhiên
+  private currentBagStageId: string | null = null;
+  private bagQueue: BagEntry[] = [];
+  private bagCursor = 0;
+  private lastBagSpawnAt = -GAME_CONFIG.SPAWN.BAG_SPAWN_INTERVAL_MS;
+
+  // Tầng 2: Format Wave
+  private nextFormatWaveAt = GAME_CONFIG.SPAWN.FORMAT_WAVE_FIRST_AT_MS;
+  private activeFormatWave: FormatWaveSpec | null = null;
+  private formatSpawnIndex = 0;
+  private nextFormatMemberAt = 0;
+  private formatBaseX = 0;
+  private formatBaseHoldY = 0;
+  private formatMaxDy = 0;
+  private lastFormatWaveIndex = -1;
+
+  // Tầng 3: Boss Wave
+  private activeBossWave: BossWaveSpec | null = null;
+  private guardsRemaining = 0;
+  private guardSpawnIndex = 0;
+  private nextGuardSpawnAt = 0;
+
+  constructor(
+    scene: Phaser.Scene,
+    ctx: GameContext,
+    enemySystem: EnemySystem,
+    bossSystem: BossSystem,
+    callbacks: SpawnCallbacks
+  ) {
+    this.scene = scene;
+    this.ctx = ctx;
+    this.enemySystem = enemySystem;
+    this.bossSystem = bossSystem;
+    this.callbacks = callbacks;
+  }
+
+  reset(): void {
+    this.currentBagStageId = null;
+    this.bagQueue = [];
+    this.bagCursor = 0;
+    this.lastBagSpawnAt = -GAME_CONFIG.SPAWN.BAG_SPAWN_INTERVAL_MS;
+
+    this.nextFormatWaveAt = GAME_CONFIG.SPAWN.FORMAT_WAVE_FIRST_AT_MS;
+    this.activeFormatWave = null;
+    this.formatSpawnIndex = 0;
+    this.nextFormatMemberAt = 0;
+    this.formatBaseX = 0;
+    this.formatBaseHoldY = 0;
+    this.formatMaxDy = 0;
+    this.lastFormatWaveIndex = -1;
+
+    this.activeBossWave = null;
+    this.guardsRemaining = 0;
+    this.guardSpawnIndex = 0;
+    this.nextGuardSpawnAt = 0;
+  }
+
+  update(): void {
+    const c = this.ctx;
+
+    if (c.isBossWave) {
+      this.updateBossWave(c);
+      return;
+    }
+
+    if (c.bossWaveIndex < BOSS_WAVES.length) {
+      const nextBossWave = BOSS_WAVES[c.bossWaveIndex];
+      if (c.runClockMs >= nextBossWave.triggerAtMs) {
+        this.startBossWave(nextBossWave);
+        return;
+      }
+    }
+
+    if (this.activeFormatWave === null && c.runClockMs >= this.nextFormatWaveAt) {
+      this.startFormatWave(c);
+    }
+
+    if (this.activeFormatWave !== null) {
+      this.stepFormatWave(c);
+      return;
+    }
+
+    this.updateBagSpawn(c);
+  }
+
+  private updateBagSpawn(c: GameContext): void {
+    const active = this.enemySystem.activeCount();
+    if (active >= GAME_CONFIG.SPAWN.MAX_LOOSE_ENEMIES) return;
+
+    const interval = calculateSpawnInterval(active, GAME_CONFIG.SPAWN.BAG_SPAWN_TIERS);
+    if (interval === null || c.runClockMs - this.lastBagSpawnAt < interval) return;
+
+    const stage = pickBagStage(c.runClockMs, ENEMY_BAGS);
+    if (!stage) return;
+
+    if (stage.id !== this.currentBagStageId || this.bagCursor >= this.bagQueue.length) {
+      this.currentBagStageId = stage.id;
+      this.bagQueue = expandBagEntries(stage.entries);
+      this.shuffleInPlace(this.bagQueue);
+      this.bagCursor = 0;
+      if (this.bagQueue.length === 0) return;
+    }
+
+    const entry = this.bagQueue[this.bagCursor];
+    if (this.enemySystem.spawnEnemy(entry.shape, entry.tier)) {
+      this.bagCursor += 1;
+      this.lastBagSpawnAt = c.runClockMs;
+    }
+  }
+
+  private startFormatWave(c: GameContext): void {
+    if (FORMAT_WAVES.length === 0) return;
+
+    let idx = Math.floor(Math.random() * FORMAT_WAVES.length);
+    if (FORMAT_WAVES.length > 1 && idx === this.lastFormatWaveIndex) {
+      idx = (idx + 1 + Math.floor(Math.random() * (FORMAT_WAVES.length - 1))) % FORMAT_WAVES.length;
+    }
+    this.lastFormatWaveIndex = idx;
+    const spec = FORMAT_WAVES[idx];
+
+    this.enemySystem.disableWrapForLooseEnemies();
+
+    let minDx = 0;
+    let maxDx = 0;
+    let maxDy = 0;
+    for (const offset of spec.offsets) {
+      if (offset.dx < minDx) minDx = offset.dx;
+      if (offset.dx > maxDx) maxDx = offset.dx;
+      if (offset.dy > maxDy) maxDy = offset.dy;
+    }
+
+    const width = this.scene.scale.width;
+    const halfW = GAME_CONFIG.ENEMY.SIZE[spec.shape].WIDTH / 2;
+    const minBaseX = 24 + halfW - minDx;
+    const maxBaseX = width - 24 - halfW - maxDx;
+    this.formatBaseX =
+      minBaseX >= maxBaseX ? width / 2 : minBaseX + Math.random() * (maxBaseX - minBaseX);
+
+    const beh = GAME_CONFIG.ENEMY.BEHAVIOR;
+    this.formatBaseHoldY = (beh.HOLD_Y_MIN + beh.HOLD_Y_MAX) / 2;
+    this.formatMaxDy = maxDy;
+    this.activeFormatWave = spec;
+    this.formatSpawnIndex = 0;
+    this.nextFormatMemberAt = c.runClockMs;
+  }
+
+  private stepFormatWave(c: GameContext): void {
+    const spec = this.activeFormatWave;
+    if (!spec || c.runClockMs < this.nextFormatMemberAt) return;
+
+    const offset = spec.offsets[this.formatSpawnIndex];
+    const size = GAME_CONFIG.ENEMY.SIZE[spec.shape];
+    const halfW = size.WIDTH / 2;
+    const halfH = size.HEIGHT / 2;
+    const x = clamp(this.formatBaseX + offset.dx, halfW + 16, this.scene.scale.width - halfW - 16);
+    const rawY = -halfH + (offset.dy - this.formatMaxDy);
+    const y = Math.max(-GAME_CONFIG.SPAWN.FORMAT_WAVE_MAX_OUT_OF_VIEW, Math.min(-halfH, rawY));
+    const holdY = clamp(this.formatBaseHoldY + offset.dy, 70, 380);
+
+    this.enemySystem.spawnEnemy(spec.shape, spec.tier, x, y, false, holdY);
+    this.formatSpawnIndex += 1;
+
+    if (this.formatSpawnIndex >= spec.offsets.length) {
+      // Hồi chiêu Format Wave chỉ bắt đầu tính sau khi đã thả xong toàn bộ đội hình (§7).
+      this.activeFormatWave = null;
+      this.nextFormatWaveAt = c.runClockMs + GAME_CONFIG.SPAWN.FORMAT_WAVE_COOLDOWN_MS;
+    } else {
+      this.nextFormatMemberAt = c.runClockMs + GAME_CONFIG.SPAWN.FORMAT_WAVE_SPAWN_INTERVAL_MS;
+    }
+  }
+
+  private startBossWave(spec: BossWaveSpec): void {
+    const c = this.ctx;
+    c.isBossWave = true;
+    c.bossWaveIndex += 1;
+    this.activeBossWave = spec;
+    this.activeFormatWave = null;
+
+    this.enemySystem.disableWrapForLooseEnemies();
+    this.bossSystem.spawn();
+
+    this.guardsRemaining = spec.guardCount;
+    this.guardSpawnIndex = 0;
+    // Đồng hồ trận dừng trong Boss Wave nên nhịp thả cận vệ dùng simTime.
+    this.nextGuardSpawnAt = c.simTime;
+  }
+
+  private updateBossWave(c: GameContext): void {
+    if (this.guardsRemaining > 0 && c.simTime >= this.nextGuardSpawnAt && this.activeBossWave) {
+      const shapes = this.activeBossWave.guardShapes;
+      const shape = shapes[this.guardSpawnIndex % shapes.length];
+      const size = GAME_CONFIG.ENEMY.SIZE[shape];
+      const width = this.scene.scale.width;
+      const margin = size.WIDTH / 2 + 28;
+      const span = Math.max(1, width - margin * 2);
+      const total = this.activeBossWave.guardCount;
+      const x = total > 1 ? margin + (span * this.guardSpawnIndex) / (total - 1) : width / 2;
+      const y = -size.HEIGHT / 2;
+
+      if (this.enemySystem.spawnEnemy(shape, this.activeBossWave.guardTier, x, y, true)) {
+        this.guardsRemaining -= 1;
+        this.guardSpawnIndex += 1;
+        this.nextGuardSpawnAt = c.simTime + GAME_CONFIG.SPAWN.BOSS_GUARD_SPAWN_INTERVAL_MS;
+      }
+    }
+
+    if (!c.bossSprite && this.guardsRemaining === 0 && !this.enemySystem.hasActiveEnemies()) {
+      const clearedWave = this.activeBossWave;
+      c.isBossWave = false;
+      this.activeBossWave = null;
+
+      if (clearedWave?.isFinal || c.bossWaveIndex >= GAME_CONFIG.SPAWN.BOSS_WAVE_TIMES_MS.length) {
+        this.callbacks.onVictory();
+        return;
+      }
+
+      if (this.nextFormatWaveAt <= c.runClockMs) {
+        this.nextFormatWaveAt = c.runClockMs + GAME_CONFIG.SPAWN.FORMAT_WAVE_COOLDOWN_MS;
+      }
+      this.lastBagSpawnAt = c.runClockMs;
+    }
+  }
+
+  private shuffleInPlace<T>(items: T[]): void {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = items[i];
+      items[i] = items[j];
+      items[j] = tmp;
+    }
+  }
+}

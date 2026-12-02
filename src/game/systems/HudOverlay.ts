@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
+import { FX_LOW_HP_TEXTURE_KEY } from "../textures";
 import type { GameContext } from "./GameContext";
 
 export class HudOverlay {
@@ -15,9 +16,14 @@ export class HudOverlay {
   private readonly bossWarningText: Phaser.GameObjects.Text;
   private lastWarningVisible = false;
 
+  // Viền đỏ nhạt cảnh báo khi HP thấp (J1c)
+  private readonly lowHpVignette: Phaser.GameObjects.Image;
+  private lastLowHpVisible = false;
+
   // DOM HUD dirty-check cache (avoid mutating DOM 60x/s when unchanged)
   private lastDomHp = -1;
   private lastDomMaxHp = -1;
+  private lastDomClockSec = -1;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -57,6 +63,13 @@ export class HudOverlay {
       .setOrigin(0.5)
       .setDepth(26)
       .setVisible(false);
+
+    this.lowHpVignette = scene.add
+      .image(W / 2, H / 2, FX_LOW_HP_TEXTURE_KEY)
+      .setDisplaySize(W, H)
+      .setScrollFactor(0)
+      .setDepth(19)
+      .setVisible(false);
   }
 
   reset(): void {
@@ -67,6 +80,10 @@ export class HudOverlay {
     this.bossWarningGraphics.setVisible(false);
     this.bossWarningText.setVisible(false);
     this.lastWarningVisible = false;
+
+    this.lowHpVignette.setVisible(false);
+    this.lastLowHpVisible = false;
+    this.lastDomClockSec = -1;
   }
 
   invalidateBossHp(): void {
@@ -79,6 +96,11 @@ export class HudOverlay {
       this.lastDomHp = c.playerHp;
       this.lastDomMaxHp = c.playerMaxHp;
       c.ui.updateHUD(c.playerHp, c.playerMaxHp);
+    }
+    const clockSec = Math.floor(c.runClockMs / 1000);
+    if (force || clockSec !== this.lastDomClockSec) {
+      this.lastDomClockSec = clockSec;
+      c.ui.updateRunClock(c.runClockMs);
     }
   }
 
@@ -127,6 +149,22 @@ export class HudOverlay {
       this.lastWarningVisible = warningVisible;
       this.bossWarningGraphics.setVisible(warningVisible);
       this.bossWarningText.setVisible(warningVisible);
+    }
+
+    // 3. Viền đỏ cảnh báo khi HP thấp (chỉ bật khi đang chơi và HP <= ngưỡng)
+    const low = GAME_CONFIG.JUICE.LOW_HP;
+    const hpRatio = c.playerMaxHp > 0 ? c.playerHp / c.playerMaxHp : 1;
+    const lowHpVisible =
+      c.gameState === "playing" && low.THRESHOLD > 0 && c.playerHp > 0 && hpRatio <= low.THRESHOLD;
+    if (lowHpVisible !== this.lastLowHpVisible) {
+      this.lastLowHpVisible = lowHpVisible;
+      this.lowHpVignette.setVisible(lowHpVisible);
+    }
+    if (lowHpVisible) {
+      const speedMul = hpRatio <= low.CRITICAL_THRESHOLD ? 1.8 : 1;
+      const pulse = 0.5 + 0.5 * Math.sin(c.simTime * low.PULSE_SPEED * speedMul);
+      const baseAlpha = low.MIN_ALPHA + (low.MAX_ALPHA - low.MIN_ALPHA) * pulse;
+      this.lowHpVignette.setAlpha(hpRatio <= low.CRITICAL_THRESHOLD ? baseAlpha * 1.15 : baseAlpha);
     }
   }
 }

@@ -10,7 +10,9 @@ export class ScreenRouter {
   readonly startScreen = requireElement<HTMLElement>("startScreen");
   readonly pauseScreen = requireElement<HTMLElement>("pauseScreen");
   readonly settingsScreen = getOptionalElement<HTMLElement>("settingsScreen");
+  readonly levelUpScreen = getOptionalElement<HTMLElement>("levelUpScreen");
   readonly gameOverScreen = requireElement<HTMLElement>("gameOverScreen");
+  readonly victoryScreen = getOptionalElement<HTMLElement>("victoryScreen");
   readonly achScreen = requireElement<HTMLElement>("achievementsScreen");
   readonly guideScreen = getOptionalElement<HTMLElement>("guideScreen");
 
@@ -46,7 +48,9 @@ export class ScreenRouter {
     this.startScreen.classList.remove("active");
     this.pauseScreen.classList.remove("active");
     this.settingsScreen?.classList.remove("active");
+    this.levelUpScreen?.classList.remove("active");
     this.gameOverScreen.classList.remove("active");
+    this.victoryScreen?.classList.remove("active");
     this.achScreen.classList.remove("active");
     this.guideScreen?.classList.remove("active");
 
@@ -70,8 +74,12 @@ export class ScreenRouter {
       this.pauseScreen.classList.add("active");
     } else if (state === "settings") {
       this.settingsScreen?.classList.add("active");
+    } else if (state === "levelUp") {
+      this.levelUpScreen?.classList.add("active");
     } else if (state === "gameover") {
       this.gameOverScreen.classList.add("active");
+    } else if (state === "victory") {
+      this.victoryScreen?.classList.add("active");
     }
   }
 }

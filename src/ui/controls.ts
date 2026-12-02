@@ -19,6 +19,7 @@ export function setupMenuControls(
   const openSettingsBtn = requireElement<HTMLButtonElement>("openSettingsBtn");
   const mainMenuFromPauseBtn = requireElement<HTMLButtonElement>("mainMenuFromPauseBtn");
   const mainMenuFromGameOverBtn = requireElement<HTMLButtonElement>("mainMenuFromGameOverBtn");
+  const mainMenuFromVictoryBtn = getOptionalElement<HTMLButtonElement>("mainMenuFromVictoryBtn");
   const volumeSlider = getOptionalElement<HTMLInputElement>("volumeSlider");
   const volumeValueText = getOptionalElement<HTMLElement>("volumeValueText");
   const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
@@ -116,10 +117,20 @@ export function setupMenuControls(
   });
   mainMenuFromPauseBtn.addEventListener("click", () => gameScene.returnToMainMenu());
   mainMenuFromGameOverBtn.addEventListener("click", () => gameScene.returnToMainMenu());
+  mainMenuFromVictoryBtn?.addEventListener("click", () => gameScene.returnToMainMenu());
 
   document.getElementById("startBtn")?.addEventListener("click", startNewGame);
   document.getElementById("resumeBtn")?.addEventListener("click", togglePause);
   document.getElementById("restartBtn")?.addEventListener("click", startNewGame);
+  document.getElementById("victoryRestartBtn")?.addEventListener("click", startNewGame);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || !ui.isLevelUpOpen()) return;
+    if (e.key === "1" || e.key === "2" || e.key === "3") {
+      e.preventDefault();
+      ui.triggerLevelUpHotkey(Number(e.key) - 1);
+    }
+  });
 
   return {
     syncSettingsUI,

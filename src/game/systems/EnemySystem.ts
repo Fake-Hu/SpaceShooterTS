@@ -1,12 +1,11 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
-import { ENEMY_SHAPES, ENEMY_SPECS } from "../../data/enemies";
-import type { EnemyPhase, EnemyShape } from "../../types";
+import { ENEMY_SPECS } from "../../data/enemies";
+import type { EnemyPhase, EnemyShape, EnemyTier } from "../../types";
 import {
   calculateEnemyHp,
   calculateEnemySpeedMultiplier,
   calculateSeparationPush,
-  calculateSpawnInterval,
   formatCompactNumber,
   turnToward
 } from "../formulas";
@@ -19,7 +18,6 @@ export class EnemySystem {
   readonly group: Phaser.Physics.Arcade.Group;
   // Nhãn HP: mỗi sprite trong pool giữ một Text suốt đời (tạo lần đầu sprite xuất hiện, sau đó tái sử dụng).
   private readonly hpLabels = new Map<Phaser.Physics.Arcade.Sprite, Phaser.GameObjects.Text>();
-  private lastSpawnTime = 0;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -28,7 +26,6 @@ export class EnemySystem {
   }
 
   reset(): void {
-    this.lastSpawnTime = 0;
     for (const child of this.group.getChildren()) {
       const s = child as Phaser.Physics.Arcade.Sprite;
       if (s.active) this.release(s);
@@ -36,26 +33,27 @@ export class EnemySystem {
     for (const label of this.hpLabels.values()) label.setVisible(false);
   }
 
+  activeCount(): number {
+    return this.group.countActive(true);
+  }
+
+  hasActiveEnemies(): boolean {
+    return this.group.countActive(true) > 0;
+  }
+
+  // Tắt screen wrap cho mọi quái đang sống (Format Wave / Boss Wave): khi ra khỏi rìa sẽ tự tái chế.
+  disableWrapForLooseEnemies(): void {
+    for (const child of this.group.getChildren()) {
+      const enemy = child as Phaser.Physics.Arcade.Sprite;
+      if (!enemy.active) continue;
+      const data = enemy.getData("enemy") as EnemyData | undefined;
+      if (data) data.wrapEnabled = false;
+    }
+  }
+
   // Các tham số vị trí người chơi và dtMs dùng cho hành vi (Tròn khóa mục tiêu, Máy bay giấy bám đuổi).
-  update(onSpawnBoss: () => void, playerX: number, playerY: number, dtMs: number): void {
+  update(playerX: number, playerY: number, dtMs: number): void {
     const c = this.ctx;
-
-    if (c.simTime >= c.nextBossAt && !c.bossSprite) {
-      onSpawnBoss();
-    }
-
-    // Sinh theo bậc số quái đang sống (tạm thời, GĐ3 thay bằng Spawner). Không tìm được chỗ trống thì thử lại frame sau.
-    const spawnInterval = calculateSpawnInterval(
-      this.group.countActive(true),
-      GAME_CONFIG.ENEMY.SPAWN_TIERS
-    );
-    if (
-      !c.bossSprite &&
-      spawnInterval !== null &&
-      c.simTime - this.lastSpawnTime >= spawnInterval
-    ) {
-      if (this.spawn(this.pickShape())) this.lastSpawnTime = c.simTime;
-    }
 
     this.separateEnemies(dtMs);
 
@@ -321,8 +319,20 @@ export class EnemySystem {
       const exited =
         exitedBottom || enemy.y + halfH < 0 || enemy.x - halfW > width || enemy.x + halfW < 0;
       if (!exited) return;
+      if (!data.wrapEnabled) {
+        this.release(enemy);
+        return;
+      }
       data.misses++;
       this.respawnAtTop(enemy, data, playerX, playerY);
+      return;
+    }
+
+    const exitedSide = enemy.x - halfW > width || enemy.x + halfW < 0;
+    if (!data.wrapEnabled) {
+      if (exitedBottom || exitedSide) {
+        this.release(enemy);
+      }
       return;
     }
 
@@ -445,53 +455,51 @@ export class EnemySystem {
     }
   }
 
-  private pickShape(): EnemyShape {
-    const weights = GAME_CONFIG.ENEMY.TEMP_SPAWN_WEIGHTS;
-    let total = 0;
-    for (const shape of ENEMY_SHAPES) total += weights[shape];
-    let roll = Math.random() * total;
-    for (const shape of ENEMY_SHAPES) {
-      roll -= weights[shape];
-      if (roll < 0) return shape;
-    }
-    return ENEMY_SHAPES[0];
-  }
-
-  // Trả về false nếu không tìm được chỗ trống (hoặc pool hết), lúc đó không sinh và không tính nhịp sinh.
-  private spawn(shape: EnemyShape): boolean {
+  // Sinh quái do SpawnSystem gọi. Khi không truyền `x`, tự chọn chỗ trống trên mép trên (trả false nếu hết chỗ / hết pool).
+  spawnEnemy(
+    shape: EnemyShape,
+    tier: EnemyTier,
+    x?: number,
+    y?: number,
+    wrapEnabled = true,
+    holdY?: number
+  ): boolean {
     const c = this.ctx;
     const cfg = GAME_CONFIG.ENEMY;
     const beh = cfg.BEHAVIOR;
     const size = cfg.SIZE[shape];
-    const y = -size.HEIGHT / 2;
-    const x = this.pickFreeX(shape, y, null);
-    if (x === null) return false;
+    const spawnY = y ?? -size.HEIGHT / 2;
+    const spawnX = x ?? this.pickFreeX(shape, spawnY, null);
+    if (spawnX === null) return false;
     const texKey = enemyTextureKey(shape);
 
-    const enemy = this.group.get(x, y, texKey) as Phaser.Physics.Arcade.Sprite | null;
+    const enemy = this.group.get(spawnX, spawnY, texKey) as Phaser.Physics.Arcade.Sprite | null;
     if (!enemy) return false;
 
     enemy.setTexture(texKey);
     enemy.setScale(1);
     enemy.setRotation(0);
-    enemy.enableBody(true, x, y, true, true);
+    enemy.enableBody(true, spawnX, spawnY, true, true);
     enemy.setDepth(4);
     const body = enemy.body as Phaser.Physics.Arcade.Body;
     body.setSize(size.WIDTH - 6, size.HEIGHT - 6, true);
 
-    // Tạm thời (GĐ2a): chưa có EXP nên playerLevel = 1; GĐ4 lấy cấp thật.
+    // Boss đang trên sân thì chưa tính là đã qua (khớp BossSystem.spawn và PlayerSystem.handleHit).
+    const bossesPassed = c.bossSprite ? c.bossCount - 1 : c.bossCount;
+    // Tạm thời (GĐ3): chưa có EXP nên playerLevel = 1; GĐ4 lấy cấp thật.
     const hp = calculateEnemyHp({
       shape,
-      tier: "normal",
-      minutesPlayed: c.simTime / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
+      tier,
+      minutesPlayed: c.runClockMs / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
       playerLevel: 1,
-      bossesPassed: c.bossCount,
+      bossesPassed,
+      bossWaveDifficulty: c.isBossWave ? GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY : 1,
       hpReduction: c.stats.stats.enemyHpReduction
     });
 
     const data: EnemyData = {
       shape,
-      tier: "normal",
+      tier,
       hp,
       maxHp: hp,
       hitFlashUntil: 0,
@@ -500,7 +508,7 @@ export class EnemySystem {
       phase: "enter",
       phaseStart: c.simTime,
       phaseMs: 0,
-      holdY: beh.HOLD_Y_MIN + Math.random() * (beh.HOLD_Y_MAX - beh.HOLD_Y_MIN),
+      holdY: holdY ?? beh.HOLD_Y_MIN + Math.random() * (beh.HOLD_Y_MAX - beh.HOLD_Y_MIN),
       misses: 0,
       dirX: 0,
       dirY: 1,
@@ -509,7 +517,8 @@ export class EnemySystem {
       nextZigzagAt: 0,
       hoverDir: 1,
       warnShown: false,
-      centerDrift: false
+      centerDrift: false,
+      wrapEnabled
     };
     enemy.setData("enemy", data);
     // Quái nhắm trượt xuống hàng chờ; Tam giác/Vuông đi xuống ngay, không báo hiệu (§6.1).
@@ -518,7 +527,7 @@ export class EnemySystem {
     let label = this.hpLabels.get(enemy);
     if (!label) {
       label = this.scene.add
-        .text(x, y, "", {
+        .text(spawnX, spawnY, "", {
           fontFamily: GAME_CONFIG.FONT.NUMBER_CONDENSED,
           fontSize: `${cfg.HP_LABEL_FONT_PX}px`,
           fontStyle: "bold",
@@ -532,7 +541,7 @@ export class EnemySystem {
     }
     label.setText(formatCompactNumber(hp));
     label.setScale(1);
-    label.setPosition(x, y + cfg.HP_LABEL_OFFSET_Y[shape]);
+    label.setPosition(spawnX, spawnY + cfg.HP_LABEL_OFFSET_Y[shape]);
     label.setVisible(true);
     return true;
   }

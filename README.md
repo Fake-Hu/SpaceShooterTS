@@ -45,20 +45,21 @@ src/
     dom.ts                 # Tiện ích truy xuất phần tử DOM
   game/
     BootScene.ts           # Nạp font, sinh texture tại lúc khởi động
-    GameScene.ts           # Điều phối vòng lặp game & trạng thái
-    PhaserBackground.ts    # Nền không gian nhiều lớp
-    textures.ts            # Sinh texture bằng Canvas2D
-    shipShape.ts           # Hàm vẽ hình dáng tàu dùng chung
+    GameScene.ts           # Điều phối vòng lặp game, hit-stop, bloom neon (ParallelFilters) & trạng thái
+    PhaserBackground.ts    # Nền không gian phong cách Nova Drift (tinh vân ADD, hành tinh tối rim-light, sao)
+    textures.ts            # Sinh texture bằng Canvas2D (tàu, đạn, quái, Boss, hiệu ứng nổ/tàu)
+    shipShape.ts           # Hàm vẽ hình dáng tàu phong cách giáp phân mảng + lõi trắng
+    enemyShape.ts          # Hàm vẽ 4 hình quái vector phân mảng + viền neon
     formulas.ts            # Công thức thuần (sát thương, CDR soft lock, EXP, HP quái, rút gọn số) + test
     systems/
       GameContext.ts       # Trạng thái dùng chung giữa các system
       StatsSystem.ts       # Chỉ số thô của người chơi (Atk, chí mạng, né...), nối vào ctx.stats
-      EffectsSystem.ts     # Emitter nổ, chữ bay và số sát thương pooled, rung camera
-      HudOverlay.ts        # HUD canvas (boss HP, cảnh báo) & DOM dirty-check thanh HP
-      PlayerSystem.ts      # Di chuyển, bắn, nhấp nháy bất tử, nhận sát thương (công thức §6.3) và né
-      EnemySystem.ts       # Sinh 4 hình quái theo bậc số quái đang sống, HP, hành vi theo pha, screen wrap, quái không đè nhau
-      BossSystem.ts        # Spawn, di chuyển, pattern đạn của Boss
-      CollisionSystem.ts   # Quản lý Arcade overlap, quái chỉ chết khi thật sự gây sát thương, gỡ collider boss
+      EffectsSystem.ts     # Cầu lửa/sóng xung kích pooled, tia lửa thoi & tro (DragProcessor), chớp trắng Boss, số sát thương
+      HudOverlay.ts        # HUD canvas (boss HP, cảnh báo, viền đỏ khi HP thấp) & DOM dirty-check thanh HP
+      PlayerSystem.ts      # Di chuyển, nghiêng tàu, lửa đẩy, lóe nòng, nháy khi trúng đạn, bắn, bất tử và né
+      EnemySystem.ts       # Sinh 4 hình quái theo bậc số quái đang sống, HP, hành vi theo pha, screen wrap, trôi vào giữa, chống đè nhau
+      BossSystem.ts        # Spawn, di chuyển, pattern đạn, hit punch của Boss
+      CollisionSystem.ts   # Quản lý Arcade overlap, hit-stop Boss, quái chỉ chết khi thật sự gây sát thương, gỡ collider boss
 ```
 
 `public/fonts/` chứa font (D-DIN chỉ cho số, Barlow cho mọi chữ còn lại, giấy phép OFL kèm theo); `@font-face` nằm trong `src/style.css`, chuỗi font và danh sách nạp trước ở `GAME_CONFIG.FONT`.
@@ -68,4 +69,4 @@ src/
 - **Zero per-frame allocation**: Đạn, địch, vật phẩm, hạt nổ và chữ bay dùng object pool (`Group.get()` / `enableBody()` / `disableBody(true, true)`).
 - **Thời gian mô phỏng (`simTime`)**: Mọi cooldown, buff, cảnh báo và nhấp nháy chạy theo `simTime` (chỉ tăng khi `gameState === "playing"`), đảm bảo tạm dừng (`paused`) không làm trôi bộ đếm.
 - **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi máu thay đổi.
-- **Đang chuyển sang roguelite**: lõi cũ (điểm/wave, chọn tàu, bảng xếp hạng, power-up) đã bị gỡ ở GĐ0. Đặc tả và lộ trình nằm trong `ROGUELITE_PLAN.md`.
+- **Đang chuyển sang roguelite**: lõi cũ (điểm/wave, chọn tàu, bảng xếp hạng, power-up) đã bị gỡ ở GĐ0. Quy tắc làm việc nằm ở `AGENTS.md`, trạng thái và việc đang mở ở `docs/STATE.md`, thiết kế game ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`; bản cũ ở `docs/archive/`.

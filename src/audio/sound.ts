@@ -351,6 +351,14 @@ export class SoundManager {
     this.playTone("triangle", 320, 140, 0.05, 0.06);
   }
 
+  // GĐ4 (§8.1): âm "tink" giòn khi nhặt hạt EXP, cao độ tăng theo chuỗi nhặt liên tiếp (đã giới hạn).
+  playExpPickup(chainCount: number): void {
+    const maxChain = GAME_CONFIG.EXP_ORBS.PICKUP_CHAIN_MAX;
+    const clamped = Math.max(0, Math.min(maxChain, Math.floor(chainCount)));
+    const baseFreq = 780 * Math.pow(2, clamped / maxChain);
+    this.playTone("sine", baseFreq, baseFreq * 1.35, 0.065, 0.055);
+  }
+
   private explosionBufferSmall: AudioBuffer | null = null;
   private explosionBufferBig: AudioBuffer | null = null;
   private explosionBufferCtx: AudioContext | null = null;

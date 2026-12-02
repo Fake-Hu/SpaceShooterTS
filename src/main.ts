@@ -19,7 +19,7 @@ gameScene.setDependencies({ sound, ui });
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "gameMount",
-  backgroundColor: "#030712",
+  backgroundColor: "#020109",
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

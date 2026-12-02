@@ -379,11 +379,18 @@ body {
   width: 100%;
   background: linear-gradient(180deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.88) 100%);
   border-bottom: 1px solid rgba(56, 189, 248, 0.35);
-  padding: 6px 10px;
+  padding: 5px 10px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
+  width: 100%;
 }
 
 .hud-item {
@@ -466,6 +473,72 @@ body {
   font-weight: 700;
   color: #cbd5e1;
   text-align: right;
+}
+
+.time-box {
+  align-items: center;
+  padding: 2px 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  min-width: 72px;
+  flex-shrink: 0;
+}
+
+.time-box .label {
+  font-size: 8px;
+  line-height: 1.1;
+  letter-spacing: 0.9px;
+}
+
+.time-text {
+  font-family: var(--font-number);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan-bright);
+  text-shadow: 0 0 8px rgba(34, 211, 238, 0.45);
+  white-space: nowrap;
+}
+
+/* ===== Thanh EXP mảnh dưới HUD ===== */
+.exp-hud {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+
+.exp-level {
+  font-family: var(--font-number);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan-bright);
+  text-shadow: 0 0 8px rgba(34, 211, 238, 0.45);
+  white-space: nowrap;
+  min-width: 34px;
+}
+
+.exp-bar-bg {
+  flex: 1;
+  height: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+  overflow: hidden;
+}
+
+.exp-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #22d3ee 0%, #818cf8 55%, #c084fc 100%);
+  box-shadow: 0 0 8px rgba(192, 132, 252, 0.55);
+  transition: width 0.18s ease;
 }
 
 /* ===== Lớp phủ Menu với hiệu ứng chuyển cảnh mượt mà ===== */
@@ -819,21 +892,181 @@ body {
   cursor: pointer;
 }
 
-/* ===== Game Over ===== */
+/* ===== Chọn thẻ kỹ năng (Level Up) ===== */
+#levelUpScreen {
+  padding-top: 66px;
+}
+
+.levelup-title {
+  color: var(--cyan-bright) !important;
+  text-shadow: 0 0 16px rgba(34, 211, 238, 0.6) !important;
+}
+
+.levelup-subtitle {
+  margin-bottom: 2px;
+}
+
+.levelup-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 390px;
+}
+
+.skill-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 5px;
+  width: 100%;
+  padding: 12px 14px;
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  clip-path: var(--chamfer-md);
+  box-shadow: 0 0 18px rgba(14, 165, 233, 0.14), inset 0 0 14px rgba(56, 189, 248, 0.06);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.skill-card:hover,
+.skill-card:focus-visible {
+  outline: none;
+  border-color: var(--cyan-bright);
+  box-shadow: 0 0 22px rgba(34, 211, 238, 0.34), inset 0 0 16px rgba(56, 189, 248, 0.12);
+  transform: translateY(-2px);
+}
+
+.skill-card:active {
+  transform: scale(0.98);
+}
+
+.skill-card-badge {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--cyan-bright);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  padding: 2px 8px;
+  clip-path: var(--chamfer-sm);
+}
+
+.skill-card-title {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.3px;
+  color: #f8fafc;
+  padding-right: 36px;
+}
+
+.skill-card-desc {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.skill-card-key {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-family: var(--font-number);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--cyan);
+  background: rgba(2, 6, 23, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  padding: 2px 6px;
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+
+.skill-card.is-milestone {
+  background: linear-gradient(155deg, rgba(42, 30, 8, 0.92), rgba(15, 23, 42, 0.96));
+  border-color: rgba(250, 204, 21, 0.85);
+  box-shadow: 0 0 24px rgba(250, 204, 21, 0.3), inset 0 0 18px rgba(250, 204, 21, 0.12);
+}
+
+.skill-card.is-milestone:hover,
+.skill-card.is-milestone:focus-visible {
+  border-color: #fef08a;
+  box-shadow: 0 0 28px rgba(250, 204, 21, 0.48), inset 0 0 20px rgba(250, 204, 21, 0.18);
+}
+
+.skill-card.is-milestone .skill-card-badge {
+  color: #020617;
+  background: linear-gradient(135deg, #eab308, #facc15);
+  border-color: #fef08a;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+}
+
+.skill-card.is-milestone .skill-card-title {
+  color: #fef08a;
+}
+
+.skill-card.is-milestone .skill-card-key {
+  color: var(--amber);
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+/* ===== Game Over & Victory ===== */
 .gameover-title {
   color: var(--danger) !important;
   text-shadow: 0 0 14px rgba(248, 113, 113, 0.55) !important;
 }
 
-.gameover-actions {
+.gameover-actions,
+.victory-actions {
   display: flex;
   gap: 10px;
   width: 100%;
   max-width: 365px;
 }
 
-.gameover-actions button {
+.gameover-actions button,
+.victory-actions button {
   flex: 1;
+}
+
+.victory-badge {
+  color: var(--amber);
+  background: rgba(250, 204, 21, 0.12);
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+.victory-title {
+  color: var(--amber) !important;
+  text-shadow: 0 0 16px rgba(250, 204, 21, 0.6), 0 0 28px rgba(34, 211, 238, 0.35) !important;
+}
+
+.victory-summary {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  clip-path: var(--chamfer-sm);
+  padding: 10px 16px;
+  max-width: 365px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.14);
+}
+
+.victory-summary:empty {
+  display: none;
 }
 
 /* ===== Toast thông báo thành tựu & nhạc ===== */
@@ -857,7 +1090,7 @@ body {
 }
 
 .ach-toast {
-  top: 56px;
+  top: 70px;
   background: rgba(2, 6, 23, 0.94);
   border: 1px solid var(--amber);
   color: var(--amber);
@@ -896,7 +1129,30 @@ body {
   }
 
   .hud {
-    padding: 5px 8px;
+    padding: 4px 8px;
+    gap: 3px;
+  }
+
+  .hud-row {
+    gap: 4px;
+  }
+
+  .time-box {
+    padding: 2px 7px;
+    min-width: 62px;
+  }
+
+  .time-text {
+    font-size: 13px;
+  }
+
+  .skill-card {
+    padding: 10px 12px;
+    gap: 4px;
+  }
+
+  .skill-card-title {
+    font-size: 14px;
   }
 }
 
@@ -951,6 +1207,10 @@ body {
   .overlay {
     padding-top: calc(52px + env(safe-area-inset-top));
     padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  #levelUpScreen {
+    padding-top: calc(68px + env(safe-area-inset-top));
   }
 
   .overlay > :first-child {

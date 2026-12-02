@@ -1,8 +1,17 @@
 import type Phaser from "phaser";
 import type { SoundManager } from "../../audio/sound";
 import { GAME_CONFIG } from "../../config";
-import type { EnemyPhase, EnemyShape, EnemyTier, GameState } from "../../types";
+import type {
+  EnemyPhase,
+  EnemyShape,
+  EnemyTier,
+  GameState,
+  OwnedSkillState,
+  PendingCardMode,
+  SkillId
+} from "../../types";
 import type { GameUI } from "../../ui/GameUI";
+import { expToNextLevel } from "../formulas";
 import { StatsSystem } from "./StatsSystem";
 
 export type InputAction = "left" | "right" | "up" | "down" | "shoot";
@@ -39,6 +48,8 @@ export interface EnemyData {
   warnShown: boolean;
   // Trôi nhẹ về giữa khi vừa được đưa lên đỉnh trong vùng sát mép trái/phải.
   centerDrift: boolean;
+  // Tắt khi Format Wave hoặc Boss Wave bắt đầu (quái lẻ cũ / quái đội hình rời mép thì tái chế thay vì vòng lại).
+  wrapEnabled: boolean;
 }
 
 interface BossData {
@@ -65,18 +76,34 @@ export interface GameContext {
 
   gameState: GameState;
   simTime: number;
+  // Đồng hồ trận (ms): chạy khi đang chơi và KHÔNG ở trong Boss Wave (§7).
+  runClockMs: number;
+  isBossWave: boolean;
+  bossWaveIndex: number;
 
   playerMaxHp: number;
   playerHp: number;
+  // GĐ4 (§8, §9): EXP, cấp độ, kỹ năng đang có và hàng đợi chọn thẻ khi lên cấp.
+  playerLevel: number;
+  playerExp: number;
+  expToNext: number;
+  ownedSkills: Map<SkillId, OwnedSkillState>;
+  levelUpQueue: number;
+  pendingCardMode: PendingCardMode;
+
   autoFire: boolean;
   invincibleUntil: number;
 
   bossSprite: Phaser.Physics.Arcade.Sprite | null;
   bossData: BossData | null;
   bossCount: number;
-  // Tạm thời (GĐ0): mốc simTime để Boss xuất hiện lần kế tiếp. GĐ3 thay bằng Boss Wave.
-  nextBossAt: number;
   bossWarningUntil: number;
+}
+
+export function createInitialOwnedSkills(): Map<SkillId, OwnedSkillState> {
+  return new Map<SkillId, OwnedSkillState>([
+    ["energyBolt", { level: 1, chosenAttrs: {}, dualPicks: {} }]
+  ]);
 }
 
 export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): GameContext {
@@ -86,14 +113,22 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     stats: new StatsSystem(),
     gameState: "start",
     simTime: 0,
+    runClockMs: 0,
+    isBossWave: false,
+    bossWaveIndex: 0,
     playerMaxHp: GAME_CONFIG.PLAYER.MAX_HP,
     playerHp: GAME_CONFIG.PLAYER.MAX_HP,
+    playerLevel: 1,
+    playerExp: 0,
+    expToNext: expToNextLevel(1),
+    ownedSkills: createInitialOwnedSkills(),
+    levelUpQueue: 0,
+    pendingCardMode: "cards",
     autoFire: true,
     invincibleUntil: 0,
     bossSprite: null,
     bossData: null,
     bossCount: 0,
-    nextBossAt: GAME_CONFIG.BOSS.TEMP_FIRST_AT_MS,
     bossWarningUntil: 0
   };
 }

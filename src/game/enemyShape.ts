@@ -50,7 +50,8 @@ function tracePath(
   ctx.closePath();
 }
 
-// Chi tiết bên trong từng hình (vẽ trong vùng đã clip theo hình). Chỉ đặt ở rìa, tránh vùng giữa nơi có nhãn HP.
+// Chi tiết giáp vector phong cách Nova Drift (vẽ trong vùng đã clip theo hình):
+// cắt mảng giáp tối, khe sáng neon, đinh/mũi trắng bắt Bloom, chừa vùng giữa cho nhãn HP.
 function drawDetails(
   ctx: CanvasRenderingContext2D,
   shape: EnemyShape,
@@ -64,9 +65,10 @@ function drawDetails(
   const bottom = top + height;
   const cx = left + width / 2;
   const cy = top + height / 2;
-  const bright = "rgba(255, 255, 255, 0.85)";
+  const seamDark = "rgba(2, 1, 10, 0.9)";
+  const whiteCore = "rgba(255, 255, 255, 0.9)";
 
-  // Viền trong mảnh: thu nhỏ hình quanh tâm rồi vẽ lại (circle dùng vòng đứt nét riêng bên dưới).
+  // Khung giáp trong thu nhỏ + đường cắt tách mảng
   if (shape !== "circle") {
     const k = 0.72;
     const px = cx;
@@ -76,71 +78,126 @@ function drawDetails(
     ctx.scale(k, k);
     ctx.translate(-px, -py);
     tracePath(ctx, shape, left, top, width, height);
-    ctx.lineWidth = 1.5 / k;
-    ctx.strokeStyle = hexToRgba(color, 0.6);
+    ctx.lineWidth = 3.2 / k;
+    ctx.strokeStyle = seamDark;
+    ctx.stroke();
+    ctx.lineWidth = 1.4 / k;
+    ctx.strokeStyle = hexToRgba(color, 0.78);
     ctx.stroke();
     ctx.restore();
   }
 
-  ctx.fillStyle = bright;
-  ctx.strokeStyle = bright;
-
   switch (shape) {
     case "triangle": {
-      // Đinh nhọn ở mũi (phía dưới nhãn) và hai đinh tán ở góc trên.
+      // Hai khe cắt cánh trên + mũi nhọn phát sáng trắng ở đỉnh dưới
+      ctx.strokeStyle = seamDark;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(left + width * 0.28, top);
+      ctx.lineTo(cx - width * 0.14, top + height * 0.34);
+      ctx.moveTo(right - width * 0.28, top);
+      ctx.lineTo(cx + width * 0.14, top + height * 0.34);
+      ctx.stroke();
+
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(cx - width * 0.12, bottom - height * 0.3);
-      ctx.lineTo(cx + width * 0.12, bottom - height * 0.3);
+      ctx.moveTo(cx - width * 0.14, bottom - height * 0.32);
+      ctx.lineTo(cx + width * 0.14, bottom - height * 0.32);
       ctx.lineTo(cx, bottom - height * 0.04);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = bright;
+
+      ctx.fillStyle = whiteCore;
+      ctx.beginPath();
+      ctx.moveTo(cx - width * 0.06, bottom - height * 0.26);
+      ctx.lineTo(cx + width * 0.06, bottom - height * 0.26);
+      ctx.lineTo(cx, bottom - height * 0.08);
+      ctx.closePath();
+      ctx.fill();
+
       for (const sx of [left + width * 0.14, right - width * 0.14]) {
         ctx.beginPath();
-        ctx.arc(sx, top + height * 0.12, 3, 0, Math.PI * 2);
+        ctx.arc(sx, top + height * 0.11, 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
       break;
     }
     case "square": {
-      // Đinh tán ở bốn góc và hai khe ở giữa cạnh trên/dưới.
-      for (const sx of [left + 9, right - 9]) {
-        for (const sy of [top + 9, bottom - 9]) {
+      // Cắt chéo 4 mảng giáp góc + khe năng lượng sáng ở bốn cạnh
+      ctx.strokeStyle = seamDark;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(left, top + height * 0.25);
+      ctx.lineTo(left + width * 0.25, top);
+      ctx.moveTo(right - width * 0.25, top);
+      ctx.lineTo(right, top + height * 0.25);
+      ctx.moveTo(left, bottom - height * 0.25);
+      ctx.lineTo(left + width * 0.25, bottom);
+      ctx.moveTo(right - width * 0.25, bottom);
+      ctx.lineTo(right, bottom - height * 0.25);
+      ctx.stroke();
+
+      ctx.fillStyle = whiteCore;
+      for (const sx of [left + 10, right - 10]) {
+        for (const sy of [top + 10, bottom - 10]) {
           ctx.beginPath();
-          ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+          ctx.arc(sx, sy, 2.6, 0, Math.PI * 2);
           ctx.fill();
         }
       }
       ctx.fillStyle = color;
-      ctx.fillRect(cx - 9, top + 6, 18, 3);
-      ctx.fillRect(cx - 9, bottom - 9, 18, 3);
+      ctx.fillRect(cx - 11, top + 5, 22, 3.5);
+      ctx.fillRect(cx - 11, bottom - 8.5, 22, 3.5);
+      ctx.fillStyle = whiteCore;
+      ctx.fillRect(cx - 6, top + 6, 12, 1.5);
+      ctx.fillRect(cx - 6, bottom - 7.5, 12, 1.5);
       break;
     }
     case "circle": {
-      // Vòng đứt nét quanh rìa và vệt sáng phản chiếu ở góc trên trái.
+      // Vòng giáp phân đoạn đứt nét + khe năng lượng trắng ở 4 cực rìa
       const r = Math.min(width, height) / 2;
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = hexToRgba(color, 0.9);
-      ctx.setLineDash([12, 7]);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = seamDark;
+      ctx.setLineDash([14, 8]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = hexToRgba(color, 0.95);
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = bright;
+
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = whiteCore;
       ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.88, Math.PI * 1.1, Math.PI * 1.45);
+      ctx.arc(cx, cy, r * 0.89, Math.PI * 1.12, Math.PI * 1.44);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.89, Math.PI * 0.12, Math.PI * 0.44);
       ctx.stroke();
       break;
     }
     case "paperPlane": {
-      // Nếp gấp giữa thân (phía dưới nhãn) và hai múi cánh tô đậm.
-      ctx.lineWidth = 2;
+      // Sống lưng sáng trắng + hai múi cánh tách khe
+      ctx.strokeStyle = seamDark;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(cx, top + height * 0.64);
-      ctx.lineTo(cx, bottom - 4);
+      ctx.moveTo(left + width * 0.25, top + height * 0.08);
+      ctx.lineTo(cx - width * 0.12, bottom - height * 0.35);
+      ctx.moveTo(right - width * 0.25, top + height * 0.08);
+      ctx.lineTo(cx + width * 0.12, bottom - height * 0.35);
       ctx.stroke();
+
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = whiteCore;
+      ctx.beginPath();
+      ctx.moveTo(cx, top + height * 0.62);
+      ctx.lineTo(cx, bottom - 5);
+      ctx.stroke();
+
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(left, top);
@@ -212,15 +269,20 @@ export function drawEnemyShape(
   ctx.fillRect(left, top, width, height);
   ctx.restore();
 
-  // Viền neon vẽ sau cùng, không clip để glow tràn ra ngoài. Bản nháy: viền sáng hơn và glow rộng hơn (tối đa bằng lề texture).
-  const edge = flashing ? lighten(strokeColor, 0.6) : strokeColor;
+  // Viền neon vẽ sau cùng + viền trắng mảnh bên trong để nổi khối khi có Bloom.
+  const edge = flashing ? lighten(strokeColor, 0.72) : strokeColor;
   ctx.save();
   tracePath(ctx, shape, left, top, width, height);
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3.2;
   ctx.lineJoin = "round";
   ctx.strokeStyle = edge;
   ctx.shadowColor = edge;
   ctx.shadowBlur = glowBlur ?? (flashing ? 10 : 8);
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = flashing ? "#ffffff" : "rgba(255, 255, 255, 0.55)";
   ctx.stroke();
   ctx.restore();
 }

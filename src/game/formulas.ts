@@ -1,5 +1,13 @@
 import { GAME_CONFIG } from "../config";
-import type { EnemyHpInput } from "../types";
+import type {
+  EnemyBagEntry,
+  EnemyBagStage,
+  EnemyHpInput,
+  EnemyShape,
+  EnemyTier,
+  FormationKind,
+  FormationOffset
+} from "../types";
 
 // ===== GĐ1: công thức thuần theo ROGUELITE_PLAN. Tỉ lệ dùng phân số (0.1 = 10%). =====
 
@@ -185,4 +193,102 @@ export function formatCompactNumber(value: number): string {
 
   const tenth = Math.floor((n % divisor) / (divisor / 10));
   return tenth > 0 ? `${whole},${tenth}${suffix}` : `${whole}${suffix}`;
+}
+
+// ===== GĐ3: hàm thuần cho đồng hồ trận và Spawner 3 tầng (§7). =====
+
+// Định dạng đồng hồ trận (ms) thành chuỗi "MM:SS". Giá trị âm hoặc không hợp lệ -> "00:00".
+export function formatRunClock(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "00:00";
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function roundOffset(value: number): number {
+  const rounded = Math.round(value);
+  return rounded === 0 ? 0 : rounded;
+}
+
+// Tính danh sách offset (px) quanh tâm (0, 0) cho 4 kiểu đội hình Format Wave.
+// Hàng ngang ("line"), chữ V hướng xuống ("vee"), cột dọc ("column"), vòng tròn ("ring").
+export function getFormationOffsets(
+  kind: FormationKind,
+  count: number,
+  spacingX: number,
+  spacingY: number
+): FormationOffset[] {
+  const n = Math.max(0, Math.floor(count));
+  if (n === 0) return [];
+
+  const offsets: FormationOffset[] = [];
+  if (kind === "line") {
+    const center = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      offsets.push({ dx: roundOffset((i - center) * spacingX), dy: 0 });
+    }
+    return offsets;
+  }
+
+  if (kind === "column") {
+    const center = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      offsets.push({ dx: 0, dy: roundOffset((i - center) * spacingY) });
+    }
+    return offsets;
+  }
+
+  if (kind === "vee") {
+    const maxRank = Math.ceil((n - 1) / 2);
+    const centerShiftY = (maxRank * spacingY) / 2;
+    offsets.push({ dx: 0, dy: roundOffset(centerShiftY) });
+    for (let i = 1; i < n; i++) {
+      const rank = Math.ceil(i / 2);
+      const side = i % 2 === 1 ? -1 : 1;
+      offsets.push({
+        dx: roundOffset(side * rank * spacingX),
+        dy: roundOffset(centerShiftY - rank * spacingY)
+      });
+    }
+    return offsets;
+  }
+
+  // "ring": chia đều góc quanh vòng tròn/ellipse, bắt đầu từ đỉnh (-PI/2).
+  for (let i = 0; i < n; i++) {
+    const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+    offsets.push({
+      dx: roundOffset(Math.cos(angle) * spacingX),
+      dy: roundOffset(Math.sin(angle) * spacingY)
+    });
+  }
+  return offsets;
+}
+
+// Chọn bộ quái (Túi) đang hiệu lực tại mốc `runClockMs` (ms). `stages` cần sắp xếp theo `fromMs` tăng dần.
+export function pickBagStage(
+  runClockMs: number,
+  stages: readonly EnemyBagStage[]
+): EnemyBagStage | null {
+  if (stages.length === 0) return null;
+  const elapsed = Math.max(0, runClockMs);
+  let chosen = stages[0];
+  for (const stage of stages) {
+    if (elapsed >= stage.fromMs) chosen = stage;
+  }
+  return chosen;
+}
+
+// Trải danh sách EnemyBagEntry thành mảng phẳng để Spawner xáo trộn / bốc dần.
+export function expandBagEntries(
+  entries: readonly EnemyBagEntry[]
+): Array<{ shape: EnemyShape; tier: EnemyTier }> {
+  const list: Array<{ shape: EnemyShape; tier: EnemyTier }> = [];
+  for (const entry of entries) {
+    const count = Math.max(0, Math.floor(entry.count));
+    for (let i = 0; i < count; i++) {
+      list.push({ shape: entry.shape, tier: entry.tier });
+    }
+  }
+  return list;
 }

@@ -49,7 +49,96 @@ export interface PlayerStats {
 }
 
 export type GameState = "start" | "playing" | "paused" | "gameover";
-export type ScreenState = "resetPrompt" | "start" | "playing" | "paused" | "settings" | "gameover";
+export type ScreenState =
+  | "resetPrompt"
+  | "start"
+  | "playing"
+  | "paused"
+  | "levelUp"
+  | "settings"
+  | "gameover"
+  | "victory";
+
+// GĐ4 (ROGUELITE_PLAN §8, §9): Hạt EXP, cấp độ và khung thẻ kỹ năng.
+export type ExpOrbSize = "small" | "medium" | "large";
+
+export type SkillId =
+  | "energyBolt"
+  | "wingman"
+  | "fireBomb"
+  | "energyOrb"
+  | "electricShock"
+  | "sniperShot";
+
+export type PendingCardMode = "cards" | "attributes" | "dual";
+
+export interface SkillAttrOption {
+  id: string;
+  name: string;
+  desc: string;
+}
+
+export interface SkillLevelChoice {
+  kind: "upgrade" | "new" | "milestone" | "dualChoice";
+  skillId: SkillId;
+  title: string;
+  subtitle: string;
+  desc: string;
+  badge: string;
+  nextLevel: number;
+  isMilestone: boolean;
+  dualOptions?: readonly SkillAttrOption[];
+  attrChoices?: readonly SkillAttrOption[];
+}
+
+export interface OwnedSkillState {
+  level: number;
+  chosenAttrs: Record<number, string>;
+  dualPicks: Record<number, number>;
+}
+
+// GĐ3 (ROGUELITE_PLAN §7): Spawner 3 tầng (Túi ngẫu nhiên, Format Wave, Boss Wave).
+export interface EnemyBagEntry {
+  shape: EnemyShape;
+  tier: EnemyTier;
+  count: number;
+}
+
+export interface EnemyBagStage {
+  id: string;
+  label: string;
+  // Mốc đồng hồ trận (ms) bắt đầu áp dụng bộ quái này.
+  fromMs: number;
+  entries: readonly EnemyBagEntry[];
+}
+
+export type FormationKind = "line" | "vee" | "column" | "ring";
+
+export interface FormationOffset {
+  dx: number;
+  dy: number;
+}
+
+export interface FormatWaveSpec {
+  id: string;
+  kind: FormationKind;
+  shape: EnemyShape;
+  tier: EnemyTier;
+  count: number;
+  spacingX: number;
+  spacingY: number;
+  offsets: readonly FormationOffset[];
+}
+
+export interface BossWaveSpec {
+  bossIndex: number;
+  triggerAtMs: number;
+  guardCount: number;
+  guardShapes: readonly EnemyShape[];
+  guardTier: EnemyTier;
+  bossWaveDifficulty: number;
+  isFinal: boolean;
+}
 
 export interface InputState {
   left: boolean;

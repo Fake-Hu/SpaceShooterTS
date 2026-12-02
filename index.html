@@ -50,18 +50,30 @@
 
         <!-- Thanh thông tin phía trên bên trong màn hình game -->
         <header class="hud">
-          <div class="hud-actions">
-            <button id="fullscreenBtn" class="btn-hud btn-icon" type="button" title="Toàn màn hình">⛶</button>
-            <button id="pauseMenuBtn" class="btn-hud" type="button" title="Phím P hoặc Esc để mở Menu">
-              ☰ Menu
-            </button>
-          </div>
-          <div class="hud-item hp-box">
-            <span class="label">HP</span>
-            <div class="hp-bar-bg">
-              <div id="hpBarFill" class="hp-bar-fill"></div>
+          <div class="hud-row">
+            <div class="hud-actions">
+              <button id="fullscreenBtn" class="btn-hud btn-icon" type="button" title="Toàn màn hình">⛶</button>
+              <button id="pauseMenuBtn" class="btn-hud" type="button" title="Phím P hoặc Esc để mở Menu">
+                ☰ Menu
+              </button>
             </div>
-            <span id="hpText" class="hp-text">100/100</span>
+            <div class="hud-item time-box">
+              <span class="label">THỜI GIAN</span>
+              <span id="runClockText" class="time-text">00:00</span>
+            </div>
+            <div class="hud-item hp-box">
+              <span class="label">HP</span>
+              <div class="hp-bar-bg">
+                <div id="hpBarFill" class="hp-bar-fill"></div>
+              </div>
+              <span id="hpText" class="hp-text">100/100</span>
+            </div>
+          </div>
+          <div class="exp-hud">
+            <span id="levelText" class="exp-level">LV 1</span>
+            <div class="exp-bar-bg">
+              <div id="expBarFill" class="exp-bar-fill"></div>
+            </div>
           </div>
         </header>
 
@@ -166,6 +178,13 @@
           <button id="settingsBackBtn" class="btn-primary" type="button">QUAY LẠI</button>
         </div>
 
+        <!-- Màn hình Chọn thẻ kỹ năng khi Lên cấp -->
+        <div id="levelUpScreen" class="overlay levelup-overlay">
+          <h2 id="levelUpTitle" class="levelup-title">LÊN CẤP!</h2>
+          <p id="levelUpSubtitle" class="subtitle levelup-subtitle">Chọn 1 nâng cấp</p>
+          <div id="levelUpCards" class="levelup-cards"></div>
+        </div>
+
         <!-- Màn hình Kết thúc (Game Over) -->
         <div id="gameOverScreen" class="overlay">
           <h2 class="gameover-title">TRÒ CHƠI KẾT THÚC</h2>
@@ -173,6 +192,18 @@
           <div class="gameover-actions">
             <button id="restartBtn" class="btn-primary" type="button">CHƠI LẠI</button>
             <button id="mainMenuFromGameOverBtn" class="btn-secondary" type="button">MÀN HÌNH CHÍNH</button>
+          </div>
+        </div>
+
+        <!-- Màn hình Chiến thắng (Victory) -->
+        <div id="victoryScreen" class="overlay">
+          <div class="title-badge victory-badge">CHIẾN DỊCH HOÀN TẤT</div>
+          <h2 class="victory-title">CHIẾN THẮNG!</h2>
+          <p id="victorySummary" class="subtitle victory-summary"></p>
+
+          <div class="victory-actions">
+            <button id="victoryRestartBtn" class="btn-primary" type="button">CHƠI LẠI</button>
+            <button id="mainMenuFromVictoryBtn" class="btn-secondary" type="button">MÀN HÌNH CHÍNH</button>
           </div>
         </div>
       </main>

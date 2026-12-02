@@ -21,6 +21,7 @@ import {
   type PlayerHitResult,
   type PlayerHitSource
 } from "./systems/PlayerSystem";
+import { SpawnSystem } from "./systems/SpawnSystem";
 
 export type { InputAction } from "./systems/GameContext";
 
@@ -42,6 +43,7 @@ export class GameScene extends Phaser.Scene {
   private playerSystem!: PlayerSystem;
   private enemySystem!: EnemySystem;
   private bossSystem!: BossSystem;
+  private spawnSystem!: SpawnSystem;
   private collisionSystem!: CollisionSystem;
 
   private enemyBullets!: Phaser.Physics.Arcade.Group;
@@ -93,6 +95,9 @@ export class GameScene extends Phaser.Scene {
       onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
       onBossSpawned: (bossSprite) => this.collisionSystem.attachBoss(bossSprite)
     });
+    this.spawnSystem = new SpawnSystem(this, this.ctx, this.enemySystem, this.bossSystem, {
+      onVictory: () => this.triggerVictory()
+    });
     this.collisionSystem = new CollisionSystem(
       this,
       this.ctx,
@@ -118,8 +123,8 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.hud.syncDomHUD(true);
-    // Nền camera đục (#030712) để FBO của filter Bloom không bị alpha=0 làm tối đen các hiệu ứng cộng sáng (ADD).
-    this.cameras.main.setBackgroundColor(0x030712);
+    // Nền camera đục (BG_COLOR) để FBO của filter Bloom không bị alpha=0 làm tối đen các hiệu ứng cộng sáng (ADD).
+    this.cameras.main.setBackgroundColor(GAME_CONFIG.JUICE.BG_COLOR);
     this.setupBloom();
   }
 
@@ -187,9 +192,11 @@ export class GameScene extends Phaser.Scene {
     this.playerSystem.initRun();
 
     c.bossCount = 0;
-    c.nextBossAt = GAME_CONFIG.BOSS.TEMP_FIRST_AT_MS;
+    c.isBossWave = false;
+    c.bossWaveIndex = 0;
     c.bossWarningUntil = 0;
     c.simTime = 0;
+    c.runClockMs = 0;
     this.resetHitStop();
 
     this.physics.world.resume();
@@ -241,6 +248,9 @@ export class GameScene extends Phaser.Scene {
     this.playerSystem.hide();
 
     c.playerHp = c.playerMaxHp;
+    c.runClockMs = 0;
+    c.isBossWave = false;
+    c.bossWaveIndex = 0;
     this.hud.syncDomHUD(true);
     this.ui.showScreen("start");
   }
@@ -259,6 +269,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.collisionSystem.detachBoss();
     this.bossSystem.reset();
+    this.spawnSystem.reset();
     this.hud.reset();
     this.effects.reset();
   }
@@ -275,13 +286,15 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.ctx.simTime += clampedDelta;
+    if (!this.ctx.isBossWave) {
+      this.ctx.runClockMs += clampedDelta;
+    }
     this.playerSystem.update(dtFactor);
-    this.enemySystem.update(
-      () => this.bossSystem.spawn(),
-      this.playerSystem.sprite.x,
-      this.playerSystem.sprite.y,
-      clampedDelta
-    );
+    this.spawnSystem.update();
+    if ((this.ctx.gameState as GameState) !== "playing") {
+      return;
+    }
+    this.enemySystem.update(this.playerSystem.sprite.x, this.playerSystem.sprite.y, clampedDelta);
     // Hit-stop: hết mốc thì chạy tiếp physics; trong lúc khựng Boss đứng yên (dtFactor = 0).
     let bossDtFactor = dtFactor;
     if (this.hitStopActive) {
@@ -325,12 +338,28 @@ export class GameScene extends Phaser.Scene {
     this.setGameState("gameover");
     this.clearInputs();
     this.playerSystem.hide();
+    this.hud.reset();
     this.soundMgr.stopMusic();
     this.ui.hideNowPlaying();
 
     this.ui.achievements.flushSave();
     this.hud.syncDomHUD(true);
     this.ui.showScreen("gameover");
+  }
+
+  private triggerVictory(): void {
+    this.setGameState("gameover");
+    this.clearInputs();
+    this.resetHitStop();
+    this.physics.world.resume();
+    this.playerSystem.hide();
+    this.hud.reset();
+    this.soundMgr.stopMusic();
+    this.ui.hideNowPlaying();
+
+    this.ui.achievements.flushSave();
+    this.hud.syncDomHUD(true);
+    this.ui.showVictory(this.ctx.runClockMs, this.ctx.bossCount);
   }
 
   private cleanupOffscreen(): void {

@@ -35,10 +35,10 @@ interface ShootingStarState {
 }
 
 const BAND_PALETTES: Array<[number, number]> = [
-  [0x38bdf8, 0x6366f1],
-  [0xa855f7, 0x3b82f6],
-  [0x14b8a6, 0x818cf8],
-  [0xec4899, 0x6366f1]
+  [0x9333ea, 0x3b0764],
+  [0xdb2777, 0x581c87],
+  [0x4f46e5, 0x1e1b4b],
+  [0x0e7490, 0x312e81]
 ];
 
 export class PhaserBackground {
@@ -127,7 +127,8 @@ export class PhaserBackground {
           "bg_band_cloud"
         )
         .setTint(i % 2 === 0 ? palette[0] : palette[1])
-        .setAlpha(this.rand(0.045, 0.08))
+        .setBlendMode("ADD")
+        .setAlpha(this.rand(0.035, 0.065))
         .setScale((radius * 2) / 220);
       this.bandContainer.add(cloud);
     }
@@ -186,9 +187,10 @@ export class PhaserBackground {
         `bg_nebula_${texIdx}`
       )
       .setDepth(-14)
+      .setBlendMode("ADD")
       .setScale(displayScaleX, displayScaleY)
       .setRotation(this.rand(0, Math.PI * 2))
-      .setAlpha(this.rand(0.055, 0.11));
+      .setAlpha(this.rand(0.09, 0.17));
 
     this.nebulae.push({
       sprite,
@@ -209,8 +211,8 @@ export class PhaserBackground {
       )
       .setDepth(-13)
       .setScale(scale)
-      .setRotation(this.rand(-0.55, 0.55))
-      .setAlpha(this.rand(0.17, 0.28));
+      .setRotation(this.rand(-0.45, 0.45))
+      .setAlpha(this.rand(0.75, 0.92));
 
     this.planets.push({
       sprite,

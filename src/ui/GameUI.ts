@@ -1,16 +1,31 @@
 import type { SoundManager } from "../audio/sound";
 import { STORAGE_KEYS, getString } from "../core/storage";
+import { formatRunClock } from "../game/formulas";
 import type { ScreenState } from "../types";
 import { AchievementManager } from "./AchievementManager";
 import { AchievementsPanel } from "./achievementsPanel";
 import { getOptionalElement, requireElement } from "./dom";
 import { ScreenRouter } from "./screens";
 
+export interface LevelUpCardView {
+  title: string;
+  badge: string;
+  desc: string;
+  isMilestone: boolean;
+}
+
 export class GameUI {
   private sound?: SoundManager;
 
   private readonly hpBarFill = requireElement<HTMLElement>("hpBarFill");
   private readonly hpText = requireElement<HTMLElement>("hpText");
+  private readonly runClockText = getOptionalElement<HTMLElement>("runClockText");
+  private readonly levelText = getOptionalElement<HTMLElement>("levelText");
+  private readonly expBarFill = getOptionalElement<HTMLElement>("expBarFill");
+  private readonly levelUpTitle = getOptionalElement<HTMLElement>("levelUpTitle");
+  private readonly levelUpSubtitle = getOptionalElement<HTMLElement>("levelUpSubtitle");
+  private readonly levelUpCards = getOptionalElement<HTMLElement>("levelUpCards");
+  private readonly victorySummary = getOptionalElement<HTMLElement>("victorySummary");
 
   private readonly musicToast = getOptionalElement<HTMLElement>("musicToast");
   private musicToastTimer: number | null = null;
@@ -169,6 +184,95 @@ export class GameUI {
     } else {
       this.hpBarFill.style.background = "linear-gradient(90deg, #dc2626, #f87171)";
     }
+  }
+
+  updateRunClock(runClockMs: number): void {
+    if (this.runClockText) {
+      this.runClockText.textContent = formatRunClock(runClockMs);
+    }
+  }
+
+  updateExpHUD(level: number, exp: number, expToNext: number, isMaxLevel: boolean): void {
+    if (this.levelText) {
+      this.levelText.textContent = isMaxLevel ? `LV ${level} MAX` : `LV ${level}`;
+    }
+    if (this.expBarFill) {
+      const percent = isMaxLevel ? 100 : Math.min(100, Math.max(0, (exp / Math.max(1, expToNext)) * 100));
+      this.expBarFill.style.width = `${percent}%`;
+    }
+  }
+
+  showLevelUpCards(
+    title: string,
+    subtitle: string,
+    cards: LevelUpCardView[],
+    onSelect: (index: number) => void
+  ): void {
+    if (this.levelUpTitle) {
+      this.levelUpTitle.textContent = title;
+    }
+    if (this.levelUpSubtitle) {
+      this.levelUpSubtitle.textContent = subtitle;
+    }
+    if (this.levelUpCards) {
+      this.levelUpCards.replaceChildren();
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = card.isMilestone ? "skill-card is-milestone" : "skill-card";
+
+        const badgeEl = document.createElement("span");
+        badgeEl.className = "skill-card-badge";
+        badgeEl.textContent = card.badge;
+
+        const keyEl = document.createElement("span");
+        keyEl.className = "skill-card-key";
+        keyEl.textContent = `[${i + 1}]`;
+
+        const titleEl = document.createElement("span");
+        titleEl.className = "skill-card-title";
+        titleEl.textContent = card.title;
+
+        const descEl = document.createElement("span");
+        descEl.className = "skill-card-desc";
+        descEl.textContent = card.desc;
+
+        btn.append(badgeEl, keyEl, titleEl, descEl);
+        btn.addEventListener("pointerenter", (e) => {
+          if (e.pointerType === "mouse" && !btn.disabled) {
+            this.sound?.playUIHover();
+          }
+        });
+        const cardIndex = i;
+        btn.addEventListener("click", () => {
+          this.sound?.playUIClick();
+          btn.blur();
+          onSelect(cardIndex);
+        });
+        this.levelUpCards.appendChild(btn);
+      }
+    }
+    this.showScreen("levelUp");
+  }
+
+  isLevelUpOpen(): boolean {
+    return this.router.levelUpScreen?.classList.contains("active") ?? false;
+  }
+
+  triggerLevelUpHotkey(index: number): void {
+    if (!this.isLevelUpOpen() || !this.levelUpCards) return;
+    const target = this.levelUpCards.children.item(index);
+    if (target instanceof HTMLButtonElement && !target.disabled) {
+      target.click();
+    }
+  }
+
+  showVictory(runClockMs: number, bossCount: number): void {
+    if (this.victorySummary) {
+      this.victorySummary.textContent = `Thời gian: ${formatRunClock(runClockMs)} • Boss đã hạ: ${bossCount}`;
+    }
+    this.showScreen("victory");
   }
 
   showScreen(state: ScreenState): void {

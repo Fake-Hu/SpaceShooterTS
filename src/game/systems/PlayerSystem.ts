@@ -2,7 +2,12 @@ import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import type { InputState } from "../../types";
 import { calculateEnemyHitDamage } from "../formulas";
-import { BULLET_TEXTURE_KEY, PLAYER_TEXTURE_KEY } from "../textures";
+import {
+  BULLET_TEXTURE_KEY,
+  FX_MUZZLE_TEXTURE_KEY,
+  FX_THRUSTER_TEXTURE_KEY,
+  PLAYER_TEXTURE_KEY
+} from "../textures";
 import type { GameContext, InputAction } from "./GameContext";
 
 export interface PlayerHitCallbacks {
@@ -28,8 +33,16 @@ export class PlayerSystem {
 
   readonly sprite: Phaser.Physics.Arcade.Sprite;
   readonly bullets: Phaser.Physics.Arcade.Group;
+  private readonly thruster: Phaser.GameObjects.Image;
+  private readonly muzzle: Phaser.GameObjects.Image;
 
   private lastShotTime = 0;
+  private muzzleUntil = 0;
+  private hitFlashUntil = 0;
+  private isHitFlashing = false;
+  private tiltRad = 0;
+  private dragDeltaX = 0;
+  private dragDeltaY = 0;
 
   private readonly activeActions = new Set<InputAction>();
   private isPointerDown = false;
@@ -47,17 +60,29 @@ export class PlayerSystem {
 
     this.bullets = scene.physics.add.group();
 
+    this.thruster = scene.add
+      .image(0, 0, FX_THRUSTER_TEXTURE_KEY)
+      .setOrigin(0.5, 0)
+      .setBlendMode("ADD")
+      .setDepth(4)
+      .setVisible(false);
+
     this.sprite = scene.physics.add.sprite(
       W / 2,
       H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40,
       PLAYER_TEXTURE_KEY
     );
-    this.sprite.setOrigin(0.5, 0.375);
     this.sprite.setDepth(5);
     const pBody = this.sprite.body as Phaser.Physics.Arcade.Body;
-    pBody.setSize(GAME_CONFIG.PLAYER.WIDTH - 14, GAME_CONFIG.PLAYER.HEIGHT - 14);
-    pBody.setOffset(7, 7);
+    pBody.setSize(GAME_CONFIG.PLAYER.WIDTH - 14, GAME_CONFIG.PLAYER.HEIGHT - 14, true);
     this.sprite.setVisible(false);
+
+    this.muzzle = scene.add
+      .image(0, 0, FX_MUZZLE_TEXTURE_KEY)
+      .setOrigin(0.5)
+      .setBlendMode("ADD")
+      .setDepth(6)
+      .setVisible(false);
 
     scene.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.ctx.gameState !== "playing") return;
@@ -76,7 +101,11 @@ export class PlayerSystem {
       const dy = pointer.y - this.lastPointerY;
       this.lastPointerX = pointer.x;
       this.lastPointerY = pointer.y;
-      if (dx !== 0 || dy !== 0) this.moveTo(this.sprite.x + dx, this.sprite.y + dy);
+      if (dx !== 0 || dy !== 0) {
+        this.dragDeltaX += dx;
+        this.dragDeltaY += dy;
+        this.moveTo(this.sprite.x + dx, this.sprite.y + dy);
+      }
     });
     scene.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pointer.id !== this.dragPointerId) return;
@@ -94,6 +123,8 @@ export class PlayerSystem {
     this.activeActions.clear();
     this.isPointerDown = false;
     this.dragPointerId = null;
+    this.dragDeltaX = 0;
+    this.dragDeltaY = 0;
   }
 
   reset(): void {
@@ -101,10 +132,24 @@ export class PlayerSystem {
       const s = child as Phaser.Physics.Arcade.Sprite;
       if (s.active) s.disableBody(true, true);
     }
+    this.muzzleUntil = 0;
+    this.hitFlashUntil = 0;
+    this.tiltRad = 0;
+    this.dragDeltaX = 0;
+    this.dragDeltaY = 0;
+    if (this.isHitFlashing) {
+      this.isHitFlashing = false;
+      this.sprite.clearTint();
+    }
+    this.sprite.setRotation(0);
+    this.thruster.setVisible(false);
+    this.muzzle.setVisible(false);
   }
 
   hide(): void {
     this.sprite.setVisible(false);
+    this.thruster.setVisible(false);
+    this.muzzle.setVisible(false);
   }
 
   initRun(): void {
@@ -112,11 +157,21 @@ export class PlayerSystem {
     c.playerMaxHp = GAME_CONFIG.PLAYER.MAX_HP;
     c.playerHp = c.playerMaxHp;
     this.lastShotTime = 0;
+    this.muzzleUntil = 0;
+    this.hitFlashUntil = 0;
+    this.tiltRad = 0;
+    this.dragDeltaX = 0;
+    this.dragDeltaY = 0;
     c.invincibleUntil = 0;
 
     const W = this.scene.scale.width;
     const H = this.scene.scale.height;
     this.sprite.setPosition(W / 2, H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40);
+    this.sprite.setRotation(0);
+    if (this.isHitFlashing) {
+      this.isHitFlashing = false;
+      this.sprite.clearTint();
+    }
     this.sprite.setVisible(true);
     (this.sprite.body as Phaser.Physics.Arcade.Body).enable = true;
   }
@@ -164,6 +219,19 @@ export class PlayerSystem {
       );
     }
 
+    // Tàu nghiêng mượt theo hướng di chuyển (bàn phím hoặc kéo tay)
+    const tiltCfg = GAME_CONFIG.JUICE.SHIP_TILT;
+    let horizRatio = moveX;
+    if (horizRatio === 0 && this.dragDeltaX !== 0) {
+      horizRatio = Phaser.Math.Clamp(this.dragDeltaX / (tiltCfg.DRAG_REF_PX * dtFactor), -1, 1);
+    }
+    const targetTilt = horizRatio * Phaser.Math.DegToRad(tiltCfg.MAX_DEG);
+    const dtSec = (dtFactor * GAME_CONFIG.PHYSICS.FRAME_MS) / 1000;
+    const tiltBlend = 1 - Math.exp(-tiltCfg.SMOOTH_RATE * dtSec);
+    this.tiltRad += (targetTilt - this.tiltRad) * tiltBlend;
+    this.sprite.setRotation(this.tiltRad);
+
+    // Xử lý bắn sau khi cập nhật nghiêng để đạn và lóe nòng khớp mũi tàu
     if (c.autoFire || input.shoot) {
       if (c.simTime - this.lastShotTime >= GAME_CONFIG.PLAYER.SHOOT_COOLDOWN_MS) {
         this.fireBullet();
@@ -175,22 +243,79 @@ export class PlayerSystem {
     const isBlinkHidden =
       c.simTime < c.invincibleUntil && Math.floor(c.simTime / 90) % 2 === 0;
     this.sprite.setVisible(!isBlinkHidden);
+
+    const flashCfg = GAME_CONFIG.JUICE.PLAYER_HIT_FLASH;
+    const flashing = flashCfg.MS > 0 && c.simTime < this.hitFlashUntil;
+    if (flashing !== this.isHitFlashing) {
+      this.isHitFlashing = flashing;
+      if (flashing) {
+        this.sprite.setTint(flashCfg.COLOR).setTintMode(Phaser.TintModes.FILL);
+      } else {
+        this.sprite.clearTint();
+      }
+    }
+
+    const sin = Math.sin(this.tiltRad);
+    const cos = Math.cos(this.tiltRad);
+    const thr = GAME_CONFIG.JUICE.THRUSTER;
+    const goingForward = moveY < 0 || this.dragDeltaY < -1.5;
+    const goingBackward = moveY > 0 || this.dragDeltaY > 1.5;
+    const thrScaleY = goingForward
+      ? thr.FORWARD_SCALE_Y
+      : goingBackward
+        ? thr.BACKWARD_SCALE_Y
+        : thr.BASE_SCALE_Y;
+    const flicker = 1 + Math.sin(c.simTime * thr.FLICKER_SPEED) * thr.FLICKER_AMP;
+    this.thruster
+      .setPosition(this.sprite.x - thr.OFFSET_Y * sin, this.sprite.y + thr.OFFSET_Y * cos)
+      .setRotation(this.tiltRad)
+      .setScale(0.9 + 0.1 * flicker, thrScaleY * flicker)
+      .setAlpha(thr.ALPHA)
+      .setVisible(!isBlinkHidden);
+
+    const muz = GAME_CONFIG.JUICE.MUZZLE;
+    if (muz.MS > 0 && c.simTime < this.muzzleUntil && !isBlinkHidden) {
+      const leftRatio = (this.muzzleUntil - c.simTime) / muz.MS;
+      this.muzzle
+        .setPosition(this.sprite.x - muz.OFFSET_Y * sin, this.sprite.y + muz.OFFSET_Y * cos)
+        .setRotation(this.tiltRad)
+        .setScale(0.55 + 0.55 * leftRatio)
+        .setAlpha(muz.ALPHA * leftRatio)
+        .setVisible(true);
+    } else if (this.muzzle.visible) {
+      this.muzzle.setVisible(false);
+    }
+
+    this.dragDeltaX = 0;
+    this.dragDeltaY = 0;
   }
 
   // Tạm thời (GĐ0): một viên đạn thẳng. GĐ5 thay bằng Đạn Năng Lượng trong SkillSystem.
   private fireBullet(): void {
-    const x = this.sprite.x;
-    const y = this.sprite.y - GAME_CONFIG.PLAYER.HEIGHT / 2 - 4;
-    const speed = GAME_CONFIG.BULLET.SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE;
+    const muz = GAME_CONFIG.JUICE.MUZZLE;
+    const sin = Math.sin(this.tiltRad);
+    const cos = Math.cos(this.tiltRad);
+    const x = this.sprite.x - muz.OFFSET_Y * sin;
+    const y = this.sprite.y + muz.OFFSET_Y * cos;
+
+    const b = GAME_CONFIG.BULLET;
+    const bTexH = b.TEXTURE_PAD_TOP + b.HEIGHT + b.TRAIL_LEN;
+    const speed = b.SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE;
 
     const bullet = this.bullets.get(x, y, BULLET_TEXTURE_KEY) as Phaser.Physics.Arcade.Sprite | null;
     if (!bullet) return;
     bullet.setTexture(BULLET_TEXTURE_KEY);
+    bullet.setOrigin(0.5, (b.TEXTURE_PAD_TOP + b.HEIGHT / 2) / bTexH);
     bullet.enableBody(true, x, y, true, true);
     bullet.setDepth(4);
     const body = bullet.body as Phaser.Physics.Arcade.Body;
-    body.setSize(GAME_CONFIG.BULLET.WIDTH, GAME_CONFIG.BULLET.HEIGHT, true);
+    body.setSize(b.WIDTH, b.HEIGHT, false);
+    body.setOffset(b.TEXTURE_PAD_X, b.TEXTURE_PAD_TOP);
     body.setVelocity(0, -speed);
+
+    if (muz.MS > 0) {
+      this.muzzleUntil = this.ctx.simTime + muz.MS;
+    }
   }
 
   handleHit(source: PlayerHitSource, callbacks: PlayerHitCallbacks): PlayerHitResult {
@@ -224,6 +349,7 @@ export class PlayerSystem {
       callbacks.onExplosion(this.sprite.x, this.sprite.y, "#38bdf8", 22);
       callbacks.onGameOver();
     } else {
+      this.hitFlashUntil = c.simTime + GAME_CONFIG.JUICE.PLAYER_HIT_FLASH.MS;
       c.soundMgr.playPlayerHit();
       callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, `-${damage} HP`, "#f87171");
     }

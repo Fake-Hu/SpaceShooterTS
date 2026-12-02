@@ -1,4 +1,4 @@
-import type { EnemyShape, EnemyTier, MusicTrack } from "./types";
+import type { EnemyShape, EnemyTier, ExpOrbSize, MusicTrack } from "./types";
 
 // Hệ số phóng kích cỡ hình ảnh (chủ dự án chốt 2026-12-01): quái x1,6, người chơi x1,15, Boss x1,3 so với kích cỡ gốc.
 // Đổi số ở đây là đủ: kích cỡ sprite, hitbox và texture đều theo.
@@ -13,6 +13,8 @@ function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT
 export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
   CANVAS_HEIGHT: 1280,
+  // GĐ4 (§2 mục 8, §8.2): tạm thời giới hạn ở Lv35 cho tới khi toàn bộ kỹ năng hoàn thiện.
+  LEVEL_CAP_TEMP: 35,
 
   PHYSICS: {
     MAX_DELTA_MS: 50,
@@ -27,17 +29,27 @@ export const GAME_CONFIG = {
     BASE_HEIGHT: 70,
     WIDTH: Math.round(64 * PLAYER_SCALE),
     HEIGHT: Math.round(70 * PLAYER_SCALE),
+    // Lề texture để chừa chỗ cho glow viền neon của tàu.
+    TEXTURE_PAD: 10,
     SPEED: 7.5,
     MAX_HP: 100,
     SHOOT_COOLDOWN_MS: 180,
     INVINCIBLE_MS: 1200,
     // Né thành công (GĐ2): dùng chung `invincibleUntil` (nhấp nháy như khi bị đánh) nhưng ngắn hơn INVINCIBLE_MS.
-    DODGE_INVINCIBLE_MS: 600
+    DODGE_INVINCIBLE_MS: 600,
+    // GĐ4 (§8.1): bán kính nhặt hạt EXP quanh tâm tàu và nháy phình nhẹ (micro-pulse) khi nhặt.
+    EXP_PICKUP_RADIUS: 48,
+    MICRO_PULSE_SCALE: 0.08,
+    MICRO_PULSE_MS: 120
   },
 
   BULLET: {
     WIDTH: 7,
     HEIGHT: 22,
+    // Phần mở rộng texture đạn để chứa hào quang và đuôi vệt mờ phía sau (hitbox giữ nguyên WIDTH x HEIGHT ở đầu đạn).
+    TEXTURE_PAD_X: 9,
+    TEXTURE_PAD_TOP: 8,
+    TRAIL_LEN: 26,
     SPEED: 14,
     // Tạm thời (GĐ2): bội số sát thương của viên đạn thẳng (= Đạn Năng Lượng Lv1, 100%). GĐ5 thay bằng SkillSystem.
     TEMP_SKILL_MULTIPLIER: 1
@@ -45,6 +57,8 @@ export const GAME_CONFIG = {
 
   // Juice-1 (ROGUELITE_PLAN, mục Juice-1): cảm giác đã tay. Mỗi hiệu ứng có hệ số riêng để chỉnh; đặt 0 để tắt.
   JUICE: {
+    // Màu nền không gian tối sâu (phong cách Nova Drift) dùng chung cho main.ts và GameScene.
+    BG_COLOR: 0x020109,
     // Hit-stop: khựng hình ảnh cố định (ms, thời gian thật; `simTime` vẫn chạy). Chỉ còn khi hạ Boss
     // (chủ dự án bỏ hit-stop khi quái thường chết vì gây buồn nôn); đòn chí mạng không kích hoạt.
     HIT_STOP: {
@@ -57,11 +71,50 @@ export const GAME_CONFIG = {
     // Có công tắc tắt trong Cài đặt nếu tụt FPS.
     BLOOM: {
       ENABLED_DEFAULT: true,
-      THRESHOLD: 0.52,
-      BLUR_RADIUS: 2,
+      THRESHOLD: 0.58,
+      BLUR_RADIUS: 2.4,
       BLUR_STEPS: 4,
       BLUR_QUALITY: 0,
-      BLEND_AMOUNT: 0.6
+      BLEND_AMOUNT: 0.65
+    },
+    // J1c: ánh lóe ở nòng súng khi bắn (đặt MS = 0 để tắt).
+    MUZZLE: {
+      SIZE_PX: 34,
+      MS: 70,
+      ALPHA: 0.95,
+      OFFSET_Y: -Math.round(37 * PLAYER_SCALE)
+    },
+    // J1c: lửa đẩy động phía sau tàu (nhấp nháy theo simTime, kéo dài khi bay lên, co lại khi lùi).
+    THRUSTER: {
+      WIDTH_PX: 22,
+      HEIGHT_PX: 42,
+      OFFSET_Y: Math.round(30 * PLAYER_SCALE),
+      BASE_SCALE_Y: 0.9,
+      FORWARD_SCALE_Y: 1.35,
+      BACKWARD_SCALE_Y: 0.55,
+      FLICKER_AMP: 0.16,
+      FLICKER_SPEED: 0.032,
+      ALPHA: 0.92
+    },
+    // J1c: tàu nghiêng nhẹ khi di chuyển ngang (MAX_DEG = 0 để tắt).
+    SHIP_TILT: {
+      MAX_DEG: 11,
+      DRAG_REF_PX: 10,
+      SMOOTH_RATE: 14
+    },
+    // J1c: nháy sáng thân tàu khi trúng đạn (MS = 0 để tắt).
+    PLAYER_HIT_FLASH: {
+      MS: 140,
+      COLOR: 0xffffff
+    },
+    // J1c: viền đỏ nhạt khi HP thấp (THRESHOLD = tỉ lệ HP, đặt 0 để tắt).
+    LOW_HP: {
+      THRESHOLD: 0.3,
+      CRITICAL_THRESHOLD: 0.15,
+      MIN_ALPHA: 0.22,
+      MAX_ALPHA: 0.48,
+      PULSE_SPEED: 0.006,
+      VIGNETTE_TEX_PX: 256
     },
     // Đạn trúng quái / Boss (J1b làm lại theo ảnh Nova Drift): một cầu lửa nhỏ, không hạt. SIZE_PX = đường kính cỡ cuối
     // (phần sáng nhìn thấy chiếm khoảng 0,7 cỡ đó); đặt 0 để tắt.
@@ -244,6 +297,33 @@ export const GAME_CONFIG = {
     ]
   },
 
+  // GĐ4 (§8.1): Hạt EXP 3 cỡ, quỹ đạo 2 nhịp (văng giảm tốc -> hút cong), gộp hạt khi vượt MAX_ACTIVE.
+  EXP_ORBS: {
+    VALUES: {
+      small: 10,
+      medium: 50,
+      large: 250
+    } satisfies Record<ExpOrbSize, number>,
+    MAX_ACTIVE: 50,
+    SCATTER_MS: 250,
+    SCATTER_SPEED_MIN: 120,
+    SCATTER_SPEED_MAX: 240,
+    SCATTER_DRAG: 5.5,
+    MAGNET_ACCEL: 1500,
+    MAGNET_MAX_SPEED: 980,
+    PICKUP_CHAIN_WINDOW_MS: 450,
+    PICKUP_CHAIN_MAX: 16,
+    MERGE_SCALE_STEP: 0.14,
+    MERGE_SCALE_MAX: 2.2,
+    TRAIL_LEN: 18
+  },
+
+  // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 50% đã có / 50% mới).
+  CARDS: {
+    CHOICES_PER_LEVEL: 3,
+    OWNED_ROLL_CHANCE: 0.5
+  },
+
   // GĐ1 (§6.2, §6.3): ĐộKhóTrongTrận = 1 + PER_BOSS_PASSED * số Boss đã qua.
   RUN_DIFFICULTY: {
     PER_BOSS_PASSED: 0.25
@@ -278,6 +358,28 @@ export const GAME_CONFIG = {
     MAX_HP_RATIO_PER_HIT: 0.49,
     // Tạm thời (GĐ2c): hệ số sát thương của thân Boss và đạn Boss. Chủ dự án chỉnh sau.
     BOSS_DAMAGE_MUL: 1
+  },
+
+  // GĐ3 (ROGUELITE_PLAN §7): Spawner 3 tầng (Túi ngẫu nhiên, Format Wave, Boss Wave).
+  SPAWN: {
+    // Tầng 1: Túi ngẫu nhiên (Enemy Bag).
+    MAX_LOOSE_ENEMIES: 18,
+    BAG_SPAWN_INTERVAL_MS: 1400,
+    BAG_SPAWN_TIERS: [
+      { MAX_ALIVE: 4, MS: 1000 },
+      { MAX_ALIVE: 10, MS: 1800 },
+      { MAX_ALIVE: 18, MS: 2600 }
+    ],
+    // Tầng 2: Format Wave (đội hình định kỳ). Hồi chiêu chỉ tính sau khi thả xong đội hình.
+    FORMAT_WAVE_FIRST_AT_MS: 45000,
+    FORMAT_WAVE_COOLDOWN_MS: 75000,
+    FORMAT_WAVE_SPAWN_INTERVAL_MS: 180,
+    FORMAT_WAVE_MAX_OUT_OF_VIEW: 220,
+    // Tầng 3: Boss Wave (phút 4, 7, 10). Đồng hồ trận dừng trong Boss Wave; hạ Boss phút 10 -> Chiến thắng.
+    BOSS_WAVE_TIMES_MS: [240000, 420000, 600000] as readonly number[],
+    BOSS_GUARD_COUNT: 6,
+    BOSS_GUARD_SPAWN_INTERVAL_MS: 220,
+    BOSS_WAVE_DIFFICULTY: 1
   },
 
   ENEMY: {
@@ -346,8 +448,8 @@ export const GAME_CONFIG = {
       paperPlane: 1
     } satisfies Record<EnemyShape, number>,
     HIT_FLASH_MS: 70,
-    // Độ đậm lớp trắng phủ lên quái khi nháy (0 = không nháy, 1 = trắng xóa). Chỉnh thấp nếu vẫn chói mắt.
-    HIT_FLASH_STRENGTH: 0.35,
+    // Độ đậm lớp trắng phủ lên quái khi nháy (0 = không nháy, 1 = trắng xóa). Phong cách Nova Drift chớp sáng rõ.
+    HIT_FLASH_STRENGTH: 0.65,
     // Hit punch: trúng đạn thì quái phình thêm HIT_PUNCH_SCALE (0,14 = +14%) rồi thu về cỡ gốc trong HIT_PUNCH_MS.
     HIT_PUNCH_SCALE: 0.14,
     HIT_PUNCH_MS: 140,

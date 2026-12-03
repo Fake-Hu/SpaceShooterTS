@@ -3,15 +3,14 @@ import { getFormationOffsets } from "../game/formulas";
 import type { BossWaveSpec, EnemyBagStage, FormatWaveSpec } from "../types";
 
 // GĐ3 (ROGUELITE_PLAN §7): Tầng 1 — Túi ngẫu nhiên theo mốc đồng hồ trận.
-// Bộ 1 (0–2p) giữ đúng số liệu của chủ dự án (Tròn ×3, Tam giác ×2, Vuông ×1); các Bộ sau đề xuất tạm để cân bằng dần.
 export const ENEMY_BAGS: readonly EnemyBagStage[] = [
   {
     id: "bag_stage_1",
     label: "0–2 phút",
     fromMs: 0,
     entries: [
-      { shape: "circle", tier: "normal", count: 3 },
-      { shape: "triangle", tier: "normal", count: 2 },
+      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "triangle", tier: "normal", count: 3 },
       { shape: "square", tier: "normal", count: 1 }
     ]
   },
@@ -20,8 +19,8 @@ export const ENEMY_BAGS: readonly EnemyBagStage[] = [
     label: "2–3 phút",
     fromMs: 120000,
     entries: [
-      { shape: "circle", tier: "normal", count: 3 },
-      { shape: "triangle", tier: "normal", count: 3 },
+      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "triangle", tier: "normal", count: 4 },
       { shape: "square", tier: "normal", count: 2 },
       { shape: "paperPlane", tier: "normal", count: 2 }
     ]
@@ -31,8 +30,8 @@ export const ENEMY_BAGS: readonly EnemyBagStage[] = [
     label: "3–6 phút",
     fromMs: 180000,
     entries: [
-      { shape: "circle", tier: "normal", count: 3 },
-      { shape: "triangle", tier: "normal", count: 3 },
+      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "triangle", tier: "normal", count: 4 },
       { shape: "square", tier: "normal", count: 2 },
       { shape: "paperPlane", tier: "normal", count: 2 },
       { shape: "circle", tier: "elite", count: 1 },
@@ -44,8 +43,8 @@ export const ENEMY_BAGS: readonly EnemyBagStage[] = [
     label: "6–9 phút",
     fromMs: 360000,
     entries: [
-      { shape: "circle", tier: "normal", count: 3 },
-      { shape: "triangle", tier: "normal", count: 3 },
+      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "triangle", tier: "normal", count: 4 },
       { shape: "square", tier: "normal", count: 2 },
       { shape: "paperPlane", tier: "normal", count: 2 },
       { shape: "circle", tier: "elite", count: 1 },

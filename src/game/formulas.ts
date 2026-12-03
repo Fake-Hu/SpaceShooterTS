@@ -243,15 +243,16 @@ export function applyExpGain(
   return { level: lv, exp: lv >= levelCap ? 0 : current, levelsGained };
 }
 
-// §6.2, §6.3: Trong 30s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + 0,25 × số Boss đã qua.
+// §6.2, §6.3: Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + 0,2 × số Boss đã qua × ĐộKhóMàn.
 export function calculateRunDifficulty(
   bossesPassed: number,
-  runClockMs = GAME_CONFIG.RUN_DIFFICULTY.EARLY_DURATION_MS
+  runClockMs = GAME_CONFIG.RUN_DIFFICULTY.EARLY_DURATION_MS,
+  stageDifficulty = 1
 ): number {
   const cfg = GAME_CONFIG.RUN_DIFFICULTY;
   const elapsedMs = Number.isFinite(runClockMs) ? Math.max(0, runClockMs) : cfg.EARLY_DURATION_MS;
   if (elapsedMs < cfg.EARLY_DURATION_MS) return cfg.EARLY_MULTIPLIER;
-  return 1 + cfg.PER_BOSS_PASSED * Math.max(0, bossesPassed);
+  return 1 + cfg.PER_BOSS_PASSED * Math.max(0, bossesPassed) * Math.max(0, stageDifficulty);
 }
 
 // §6.2: Chu kỳ Vô tận (0 cho 0..2 Boss đã qua; 1 cho 3..5; 2 cho 6..8...).
@@ -265,23 +266,25 @@ export function calculateEndlessMultiplier(bossesPassed: number, isBossWave: boo
   return cycle === 0 ? 1 : cycle * (isBossWave ? 3 : 2);
 }
 
-// §6.2: HP quái (đã loại bỏ hoàn toàn hệ số Endless trong HP). Math.round, tối thiểu 1.
+// §6.2: HP quái & Boss (đã loại bỏ hoàn toàn hệ số Endless trong HP). Boss dùng BOSS_BASE_HP (6000) và không nhân bậc.
 export function calculateEnemyHp(input: EnemyHpInput): number {
   const cfg = GAME_CONFIG.ENEMY_HP;
   const minutes = Math.max(0, input.minutesPlayed);
   const runClockMs = minutes * cfg.MS_PER_MINUTE;
+  const stageDifficulty = input.stageDifficulty ?? 1;
+  const baseHp = input.tier === "boss" ? cfg.BOSS_BASE_HP : cfg.BASE_HP[input.shape];
   const timeFactor = Math.pow(cfg.TIME_GROWTH_PER_MINUTE, minutes);
   const levelFactor =
     1 + cfg.LEVEL_STEP * clamp(input.playerLevel, 0, cfg.LEVEL_SCALE_CAP);
   const reductionFactor = 1 - clamp(input.hpReduction, 0, cfg.MAX_REDUCTION);
   const hp =
-    cfg.BASE_HP[input.shape] *
+    baseHp *
     cfg.GLOBAL_MUL *
     cfg.TIER_MUL[input.tier] *
-    (input.stageDifficulty ?? 1) *
+    stageDifficulty *
     timeFactor *
     levelFactor *
-    calculateRunDifficulty(input.bossesPassed, runClockMs) *
+    calculateRunDifficulty(input.bossesPassed, runClockMs, stageDifficulty) *
     (input.bossWaveDifficulty ?? 1) *
     reductionFactor;
   return Math.max(1, Math.round(hp));
@@ -296,13 +299,14 @@ export function calculateEnemyHitDamage(
   damageReduction: number,
   playerMaxHp: number,
   baseDamage = GAME_CONFIG.ENEMY_DAMAGE.BASE,
-  runClockMs = GAME_CONFIG.RUN_DIFFICULTY.EARLY_DURATION_MS
+  runClockMs = GAME_CONFIG.RUN_DIFFICULTY.EARLY_DURATION_MS,
+  stageDifficulty = 1
 ): number {
   const cfg = GAME_CONFIG.ENEMY_DAMAGE;
   const reduction = clamp(damageReduction, 0, GAME_CONFIG.STATS.MAX_DAMAGE_REDUCTION);
   const raw =
     baseDamage *
-    calculateRunDifficulty(bossesPassed, runClockMs) *
+    calculateRunDifficulty(bossesPassed, runClockMs, stageDifficulty) *
     enemyDamageMul *
     (isBossWaveCollision ? cfg.BOSS_WAVE_COLLISION_MUL : 1) *
     (1 - reduction);

@@ -27,7 +27,7 @@
 | 9 | Đủ cấp mở thuộc tính: thẻ **nổi bật**; chọn sẽ mở bảng **3 tab thuộc tính** phía trên + khung chi tiết phía dưới (buff xanh lá, debuff đỏ) và nút **Xác nhận**. |
 | 10 | Màn 1 (9 phút): Boss Wave xuất hiện mỗi **3 phút** (**phút 3, 6, 9**). Thắng khi diệt Boss phút 9 → màn **Chiến thắng** và mở khóa **Chế độ Vô tận** cho màn đó. Màn kết thúc hiển thị thời gian, cấp, số quái hạ, kỷ lục, danh sách kỹ năng. |
 | 11 | Màn chơi **tự đặt hệ số độ khó**; không có selector độ khó. |
-| 12 | Base HP (`GLOBAL_MUL = 1`): **Tròn 440, Tam giác 350, Vuông 320, Máy bay giấy 250**. Boss Wave dùng hệ số riêng và Base HP của Tròn. |
+| 12 | Base HP (`GLOBAL_MUL = 1`): **Tròn 440, Tam giác 350, Vuông 320, Máy bay giấy 250**. Boss dùng **Base HP riêng = 6.000** và không nhân bậc. |
 | 13 | Chế độ **Vô tận** đã mở sau lần thắng đầu của màn (§6.2). Overlevel (Lv100+), Chúc phúc, Di vật làm **sau cùng**. |
 | 14 | Hạt năng lượng: màu vàng, **thời lượng 0,75s** (mờ dần 0,1s khi tắt), xuyên địch (mỗi mục tiêu 1 lần), bắn theo chuỗi ngắt nhịp 0,1s (hết chuỗi mới hồi chiêu). |
 | 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: chỉ 6 phép (§9). **Từ Pháo yểm trợ trở đi là W.I.P, không dùng, không cài.** |
@@ -50,7 +50,7 @@
 - Nổ quái, Boss, đạn trúng làm theo phong cách Nova Drift (cầu lửa + sóng xung kích + tàn lửa; Boss thêm tro xám và chớp trắng toàn màn hình); số sát thương to/đậm theo mốc `sát thương / Atk thực tế`.
 
 **Chưa chốt (giá trị tạm, chủ dự án chỉnh sau):**
-- Base HP riêng của Boss: tạm dùng Base HP của Tròn (440), nhân bậc Boss ×16.
+- Base HP riêng của Boss: **6.000** (không còn hệ số nhân bậc Boss).
 - Hệ số thời gian, level, độ khó trong trận, tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
 - Thời gian bất tử sau khi bị đánh (1200 ms): tạm giữ.
 - **Tỉ lệ phép bị động (tạm thời 20% cho cả nâng cấp và chọn mới khi còn kỹ năng chủ động):** giảm tỉ lệ tạm thời cho đến khi chủ dự án thêm toàn bộ kỹ năng.
@@ -118,30 +118,30 @@ Bậc quái: Thường (màu gốc theo hình), Tinh anh (chỉ thêm outline t�
 ### 6.2 Công thức HP (tạm thời)
 
 ```
-HP = BaseHP(hình) × BASE_HP_GLOBAL_MUL × Bậc × ĐộKhóMàn × Thời gian × Level
+HP = BaseHP × BASE_HP_GLOBAL_MUL × Bậc × ĐộKhóMàn × Thời gian × Level
    × ĐộKhóTrongTrận × ĐộKhóBoss × (1 − %GiảmHP)
 ```
 
-- `BASE_HP_GLOBAL_MUL` = 1. Bậc: Thường ×1, Tinh anh ×4, Siêu cấp ×8, Boss ×16. ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà).
-- Thời gian = `1,25 ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + 0,05 × min(Lv, 100)`. ĐộKhóTrongTrận: trong **30s đầu** luôn là **0,5**; sau đó = `1 + 0,25 × số Boss đã qua`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Đã loại bỏ hoàn toàn hệ số Endless trong HP. %GiảmHP cap 90%.
-- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 = 231; phút 3 Lv12 = 1.375; phút 6 Lv22 sau 1 Boss ≈ 4.406; phút 9 Lv32 sau 2 Boss ≈ 12.785. Boss phút 3 Lv12 = 22.000.
+- `BASE_HP_GLOBAL_MUL` = 1. Quái dùng BaseHP theo hình, Boss dùng **BaseHP riêng = 6.000**. Bậc: Thường ×1, Tinh anh ×3, Siêu cấp ×6, Boss ×1 (không nhân bậc). ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà).
+- Thời gian = `1,23 ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + 0,04 × min(Lv, 100)`. ĐộKhóTrongTrận: trong **10s đầu** luôn là **0,5**; sau đó = `1 + 0,2 × số Boss đã qua × ĐộKhóMàn`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Đã loại bỏ hoàn toàn hệ số Endless trong HP. %GiảmHP cap 90%.
+- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 = 229; phút 3 Lv12 = 1.212; phút 6 Lv22 sau 1 Boss ≈ 3.437; phút 9 Lv32 sau 2 Boss ≈ 9.050. Boss phút 3 Lv12 = 16.524.
 
 ### 6.3 Sát thương quái gây ra
 
 ```
-Sát thương nhận = Gốc(va chạm 30 / đạn 20) × ĐộKhóTrongTrận × HệSốSátThươngQuái
+Sát thương nhận = Gốc(va chạm 20 / đạn 15) × ĐộKhóTrongTrận × HệSốSátThươngQuái
                   × (Boss Wave và là va chạm: ×2) × (1 − %giảmSátThương)
 Sau đó chặn tối đa 49% HP tối đa người chơi cho một đòn.
 ```
 
-- Hệ số riêng từng hình quái đặt trong `data/enemies.ts`. Đạn quái/Boss gốc = 20 và không ×2 khi Boss Wave.
+- Hệ số riêng từng hình quái đặt trong `data/enemies.ts`. Đạn quái/Boss gốc = 15 và không ×2 khi Boss Wave.
 - `%né`: nếu né thì không nhận sát thương và quái **không** chết khi va chạm.
 - Bất tử sau khi bị đánh: tạm 1200 ms (`ctx.simTime`).
 
 ## 7. Spawner 3 tầng (đồng hồ trận chạy liên tục)
 
 Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts` và `data/stages.ts`.
-- **Tầng 1, Túi ngẫu nhiên (Enemy Bag):** quái gom thành Bộ (`0–2p`, `2–3p`, `3–6p`, `6–9p`); bốc ngẫu nhiên từng con, hết túi tự nạp lại. Bộ 1 (0p–2p): Tròn ×3, Tam giác ×2, Vuông ×1.
+- **Tầng 1, Túi ngẫu nhiên (Enemy Bag):** quái gom thành Bộ (`0–2p`, `2–3p`, `3–6p`, `6–9p`); bốc ngẫu nhiên từng con, hết túi tự nạp lại. Bộ 1 (0p–2p): Tròn ×5, Tam giác ×3, Vuông ×1. Nhịp thả: 0–4 quái 250ms, 5–7 quái 1000ms, 8–11 quái 1500ms, 12–18 quái 2500ms.
 - **Tầng 2, Format Wave** (đội hình định kỳ như game bắn ruồi): đồng hồ trận **vẫn chạy**; quái Format Wave **giữ screen wrap** và **vượt giới hạn quái tối đa** thông thường; hồi chiêu **45s** chỉ bắt đầu tính **sau khi đội hình thả xong**.
 - **Tầng 3, Boss Wave:** chạm mốc **mỗi 3 phút (3p, 6p, 9p)** thì **đồng hồ trận dừng hoàn toàn**, ngừng bốc túi, quái cũ trôi ra rìa biến mất. Xuất hiện Boss + tối đa **4** quái cận vệ. Hạ sạch cận vệ + Boss thì đồng hồ chạy tiếp; hạ Boss phút 9 ở chế độ Thường → Chiến thắng (Vô tận quay vòng mỗi 3p không kết thúc). Boss rơi 2 hạt EXP lớn kèm 10 hạt nhỏ.
 
@@ -163,13 +163,13 @@ Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts` và `data/stages.ts`.
 
 | Chặng | Phạm vi Lv | Công thức |
 |---|---|---|
-| 1 | 1 → 24 | `30 + 10·Lv` |
-| 2 | 25 → 49 | `300 + 20·(Lv−25) + floor(0.15·(Lv−25)²)` |
-| 3 | 50 → 74 | `820 + 35·(Lv−50) + floor(0.3·(Lv−50)²)` |
-| 4 | 75 → 99 | `1800 + 65·(Lv−75) + floor(0.6·(Lv−75)²)` |
-| 5 | 100+ | `3800 + 160·(Lv−100) + floor(2·(Lv−100)²)` |
+| 1 | 1 → 24 | `20 + 10·Lv` |
+| 2 | 25 → 49 | `260 + 15·(Lv−25) + floor(0.1·(Lv−25)²)` |
+| 3 | 50 → 74 | `640 + 20·(Lv−50) + floor(0.2·(Lv−50)²)` |
+| 4 | 75 → 99 | `1200 + 40·(Lv−75) + floor(0.4·(Lv−75)²)` |
+| 5 | 100+ | `2200 + 90·(Lv−100) + floor(1·(Lv−100)²)` |
 
-- **Mốc kiểm** (unit test): 1→2 = 40; 10→11 = 130; 24→25 = 270; 25→26 = 300; 40→41 = 633; 50→51 = 820; 65→66 = 1412; 75→76 = 1800; 99→100 = 3705; 100→101 = 3800; 110→111 = 5600; 120→121 = 7800.
+- **Mốc kiểm** (unit test): 1→2 = 30; 10→11 = 120; 24→25 = 260; 25→26 = 260; 40→41 = 507; 50→51 = 640; 65→66 = 985; 75→76 = 1200; 99→100 = 2390; 100→101 = 2200; 110→111 = 3200; 120→121 = 4400.
 - Lv 1–99: mỗi cấp chọn 1/3 thẻ kỹ năng/bị động/nâng cấp chính. Lv 100+ (làm sau): mỗi cấp chọn 1/3 **buff bị động nhỏ** cộng dồn vô hạn. Chạm `LEVEL_CAP_TEMP` (60): ngừng lên cấp (thanh EXP không tiếp tục).
 
 ### 8.3 Power-up mới (hiếm hơn hẳn; tỉ lệ rơi tạm đặt trong `config.ts`)
@@ -199,10 +199,6 @@ Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp ch
 
 Trạng thái và checklist nằm ở `docs/STATE.md`. Mỗi giai đoạn một lượt nhỏ, chạy được. Mọi số ở `config.ts`; logic mới ở `systems/` (có `reset()`); thời gian theo `ctx.simTime`; dùng pool.
 
-- **GĐ4 EXP, cấp độ, thẻ (khung):** `ExpOrbSystem.ts` (3 loại, bay 2 nhịp, gộp hạt >50, pitch tăng, micro-pulse); thanh EXP; time-stop khi lên cấp; màn chọn 3 thẻ (50-50 đã có/mới, không trùng); pool chọn thuộc tính riêng; cap Lv35. Dùng 1 kỹ năng mẫu để kiểm khung. *Xong khi:* lên cấp dừng game đúng, chọn thẻ hoạt động, hạt không vượt 50.
-- **GĐ5 Kỹ năng thật:** `SkillSystem.ts` + `data/skills.ts`; mỗi kỹ năng một lượt, thứ tự đề xuất: Đạn Năng Lượng → Đạn bắn tỉa → Sốc Điện → Bom lửa → Trợ thủ → Hạt năng lượng. Mỗi kỹ năng: dữ liệu (gốc, từng cấp, thuộc tính), hành vi, hồi chiêu riêng theo X, `damageBonus`, hiệu ứng. **Trước khi code mỗi kỹ năng, hỏi chủ dự án các điểm ⚠ trong `SKILLS.md`.** *Xong khi:* từng kỹ năng chạy từ Lv1 đến cấp thuộc tính, mỗi lựa chọn thuộc tính test được.
-- **Juice-2:** bloom neon đã đưa lên làm sớm; chỉnh âm lượng tách 3 mức (Tổng / Nhạc nền / SFX) trong Cài đặt, làm hạt EXP nhạt hơn để dịu mắt, phân tầng âm trúng/chết theo cỡ sát thương & bậc quái (không làm âm riêng cho chí mạng và không làm quang sai màu theo yêu cầu chủ dự án), thêm âm thanh biến thiên cao độ + hiệu ứng hình ảnh/rung nhẹ cho cả 6 kỹ năng thật, thêm mốc cỡ số thứ 4 (`damageRatio > 10`). *Xong khi:* bloom và 3 thanh âm lượng hoạt động ổn, hạt EXP dịu hơn, âm và hình ảnh 6 chiêu rõ ràng, chủ dự án xác nhận.
-- **GĐ6 Hoàn thiện:** 3 power-up mới (§8.3), Pause 2 tab, Dev Mode (§11), màn kết thúc, 11 thành tựu (§10), Hangar 6 tàu (Lv2 + ×1,1 ST), +300% EXP ở Lv1, màn chọn màn (Màn 1: Biển Ngân Hà + kỷ lục) & chế độ Vô tận mở sau lần thắng đầu.
 - **Sau cùng:** Overlevel Lv100+ (buff bị động vô hạn), Chúc phúc, Di vật, bỏ `LEVEL_CAP_TEMP`, các kỹ năng còn lại, thêm màn chơi mới.
 
 ## 13. Rủi ro chung

@@ -107,18 +107,18 @@ describe("calculateCooldown", () => {
 
 describe("expToNextLevel (§8.2)", () => {
   const milestones: Array<[number, number]> = [
-    [1, 40],
-    [10, 130],
-    [24, 270],
-    [25, 300],
-    [40, 633],
-    [50, 820],
-    [65, 1412],
-    [75, 1800],
-    [99, 3705],
-    [100, 3800],
-    [110, 5600],
-    [120, 7800]
+    [1, 30],
+    [10, 120],
+    [24, 260],
+    [25, 260],
+    [40, 507],
+    [50, 640],
+    [65, 985],
+    [75, 1200],
+    [99, 2390],
+    [100, 2200],
+    [110, 3200],
+    [120, 4400]
   ];
 
   it.each(milestones)("level %s needs %s EXP", (level, exp) => {
@@ -126,23 +126,23 @@ describe("expToNextLevel (§8.2)", () => {
   });
 
   it("treats levels below 1 as level 1", () => {
-    expect(expToNextLevel(0)).toBe(40);
+    expect(expToNextLevel(0)).toBe(30);
   });
 });
 
 describe("applyExpGain (§8.2)", () => {
   it("adds EXP without levelling up below the threshold", () => {
-    expect(applyExpGain(1, 0, 39, 35)).toEqual({ level: 1, exp: 39, levelsGained: 0 });
+    expect(applyExpGain(1, 0, 29, 35)).toEqual({ level: 1, exp: 29, levelsGained: 0 });
   });
 
   it("levels up and carries the remainder to the new bar", () => {
-    // Lv1 -> Lv2 cần 40 EXP.
-    expect(applyExpGain(1, 30, 15, 35)).toEqual({ level: 2, exp: 5, levelsGained: 1 });
+    // Lv1 -> Lv2 cần 30 EXP.
+    expect(applyExpGain(1, 20, 15, 35)).toEqual({ level: 2, exp: 5, levelsGained: 1 });
   });
 
   it("can gain several levels at once", () => {
-    // Lv1 cần 40, Lv2 cần 50 (30 + 10*2): 95 EXP lên Lv3, dư 5.
-    expect(applyExpGain(1, 0, 95, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
+    // Lv1 cần 30, Lv2 cần 40 (20 + 10*2): 75 EXP lên Lv3, dư 5.
+    expect(applyExpGain(1, 0, 75, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
   });
 
   it("stops at the level cap and drops the leftover EXP", () => {
@@ -161,18 +161,19 @@ describe("applyExpGain (§8.2)", () => {
 });
 
 describe("calculateRunDifficulty", () => {
-  it("returns 0.5 during the first 30 seconds regardless of bosses passed", () => {
+  it("returns 0.5 during the first 10 seconds regardless of bosses passed", () => {
     expect(calculateRunDifficulty(0, 0)).toBe(0.5);
-    expect(calculateRunDifficulty(0, 15000)).toBe(0.5);
-    expect(calculateRunDifficulty(0, 29999)).toBe(0.5);
-    expect(calculateRunDifficulty(2, 10000)).toBe(0.5);
+    expect(calculateRunDifficulty(0, 5000)).toBe(0.5);
+    expect(calculateRunDifficulty(0, 9999)).toBe(0.5);
+    expect(calculateRunDifficulty(2, 5000, 2)).toBe(0.5);
   });
 
-  it("adds 25% per boss passed from 30 seconds onward", () => {
+  it("adds 20% per boss passed times stageDifficulty from 10 seconds onward", () => {
     expect(calculateRunDifficulty(0)).toBe(1);
-    expect(calculateRunDifficulty(0, 30000)).toBe(1);
-    expect(calculateRunDifficulty(1)).toBeCloseTo(1.25, 6);
-    expect(calculateRunDifficulty(4)).toBeCloseTo(2, 6);
+    expect(calculateRunDifficulty(0, 10000)).toBe(1);
+    expect(calculateRunDifficulty(1)).toBeCloseTo(1.2, 6);
+    expect(calculateRunDifficulty(4)).toBeCloseTo(1.8, 6);
+    expect(calculateRunDifficulty(1, 10000, 2)).toBeCloseTo(1.4, 6);
     expect(calculateRunDifficulty(-3)).toBe(1);
   });
 });
@@ -199,29 +200,29 @@ describe("calculateEndlessCycle & calculateEndlessMultiplier", () => {
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the updated scaling (+5%/lv, base 440, 1.25/min, 0.5 early diff) for a normal circle", () => {
+  it("matches the updated scaling (+4%/lv, base 440, 1.23/min, 0.5 early diff) for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
-    ).toBe(231);
+    ).toBe(229);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 3, playerLevel: 12, bossesPassed: 0 })
-    ).toBe(1375);
+    ).toBe(1212);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 6, playerLevel: 22, bossesPassed: 1 })
-    ).toBe(4406);
+    ).toBe(3437);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 9, playerLevel: 32, bossesPassed: 2 })
-    ).toBe(12785);
+    ).toBe(9050);
   });
 
-  it("scales with shape (440/350/320/250) and tier (1/4/8/16)", () => {
+  it("scales with shape (440/350/320/250) and tier (1/3/6)", () => {
     const base = { minutesPlayed: 0, playerLevel: 1, bossesPassed: 0, hpReduction: 0 };
-    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(735);
-    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(168);
-    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(1050);
+    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(546);
+    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(166);
+    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(780);
   });
 
-  it("gives 22,000 HP to the first boss at minute 3 (Lv 12)", () => {
+  it("uses boss base HP 6,000 without tier multiplier (16,524 HP at minute 3, Lv 12)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -229,7 +230,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 12,
       bossesPassed: 0
     });
-    expect(hp).toBe(22000);
+    expect(hp).toBe(16524);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -237,7 +238,7 @@ describe("calculateEnemyHp (§6.2)", () => {
     expect(calculateEnemyHp({ ...base, playerLevel: 150 })).toBe(
       calculateEnemyHp({ ...base, playerLevel: 100 })
     );
-    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(116);
+    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(114);
     expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 5 })).toBe(23);
   });
 
@@ -251,7 +252,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         stageDifficulty: 2,
         bossWaveDifficulty: 1.5
       })
-    ).toBe(693);
+    ).toBe(686);
     // Hệ số Endless đã bị loại bỏ hoàn toàn khỏi HP quái:
     expect(
       calculateEnemyHp({
@@ -263,29 +264,40 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossWaveDifficulty: 1.5,
         endlessMultiplier: 2
       })
-    ).toBe(693);
+    ).toBe(686);
+    // Sau 10s và đã qua Boss, ĐộKhóMàn nhân thêm vào ĐộKhóTrongTrận:
+    expect(
+      calculateEnemyHp({
+        ...circle,
+        minutesPlayed: 1,
+        playerLevel: 1,
+        bossesPassed: 1,
+        stageDifficulty: 2
+      })
+    ).toBe(1576);
   });
 });
 
 describe("calculateEnemyHitDamage (§6.3)", () => {
-  it("applies 0.5 run difficulty in the first 30s and full 1.0 afterwards", () => {
-    expect(calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BASE, 0)).toBe(15);
+  it("applies 0.5 run difficulty in the first 10s and full 1.0 afterwards", () => {
+    expect(calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BASE, 0)).toBe(10);
+    expect(
+      calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE, 5000)
+    ).toBe(8);
+    expect(calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BASE, 10000)).toBe(20);
     expect(
       calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE, 10000)
-    ).toBe(10);
-    expect(calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BASE, 30000)).toBe(30);
-    expect(
-      calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE, 30000)
-    ).toBe(20);
+    ).toBe(15);
   });
 
-  it("scales with bosses passed, enemy multiplier and boss-wave collisions", () => {
-    expect(calculateEnemyHitDamage(2, 1, false, 0, 200)).toBe(45);
-    expect(calculateEnemyHitDamage(2, 1, true, 0, 200)).toBe(90);
+  it("scales with bosses passed, stage difficulty, enemy multiplier and boss-wave collisions", () => {
+    expect(calculateEnemyHitDamage(2, 1, false, 0, 200)).toBe(28);
+    expect(calculateEnemyHitDamage(2, 1, true, 0, 200)).toBe(56);
+    expect(calculateEnemyHitDamage(2, 1, false, 0, 200, GAME_CONFIG.ENEMY_DAMAGE.BASE, 10000, 2)).toBe(36);
   });
 
   it("applies damage reduction (clamped to the configured cap)", () => {
-    expect(calculateEnemyHitDamage(0, 1, false, 0.5, 100)).toBe(15);
+    expect(calculateEnemyHitDamage(0, 1, false, 0.5, 100)).toBe(10);
     expect(calculateEnemyHitDamage(0, 1, false, 5, 100)).toBe(
       calculateEnemyHitDamage(0, 1, false, 0.9, 100)
     );
@@ -333,20 +345,23 @@ describe("calculateEnemySpeedMultiplier with the current tuning (§6.1)", () => 
 });
 
 describe("calculateSpawnInterval", () => {
-  // Khớp GAME_CONFIG.SPAWN.BAG_SPAWN_TIERS hiện tại: 0-5 quái 300ms, 6-10 quái 1000ms, 11-17 quái 1700ms.
+  // Khớp GAME_CONFIG.SPAWN.BAG_SPAWN_TIERS hiện tại: 0-4 quái 250ms, 5-7 quái 1000ms, 8-11 quái 1500ms, 12-17 quái 2500ms.
   const tiers = [
-    { MAX_ALIVE: 5, MS: 300 },
-    { MAX_ALIVE: 10, MS: 1000 },
-    { MAX_ALIVE: 18, MS: 1700 }
+    { MAX_ALIVE: 4, MS: 250 },
+    { MAX_ALIVE: 7, MS: 1000 },
+    { MAX_ALIVE: 11, MS: 1500 },
+    { MAX_ALIVE: 18, MS: 2500 }
   ];
 
   it("picks the interval of the first tier that fits", () => {
-    expect(calculateSpawnInterval(0, tiers)).toBe(300);
-    expect(calculateSpawnInterval(5, tiers)).toBe(300);
-    expect(calculateSpawnInterval(6, tiers)).toBe(1000);
-    expect(calculateSpawnInterval(10, tiers)).toBe(1000);
-    expect(calculateSpawnInterval(11, tiers)).toBe(1700);
-    expect(calculateSpawnInterval(17, tiers)).toBe(1700);
+    expect(calculateSpawnInterval(0, tiers)).toBe(250);
+    expect(calculateSpawnInterval(4, tiers)).toBe(250);
+    expect(calculateSpawnInterval(5, tiers)).toBe(1000);
+    expect(calculateSpawnInterval(7, tiers)).toBe(1000);
+    expect(calculateSpawnInterval(8, tiers)).toBe(1500);
+    expect(calculateSpawnInterval(11, tiers)).toBe(1500);
+    expect(calculateSpawnInterval(12, tiers)).toBe(2500);
+    expect(calculateSpawnInterval(17, tiers)).toBe(2500);
   });
 
   it("stops spawning at the cap of the last tier", () => {

@@ -43,3 +43,8 @@ Chỉ ghi khi một **quyết định hoặc thiết kế đã bị thay** và c
 - Cũ: Không có màn chọn màn; Boss Wave ở 4p/7p/10p (thắng tạm ở 7p); Endless làm sau cùng; Format Wave hồi chiêu 60s; Hợp Thể +10 phát/trợ thủ; Hạt tích điện tick 0,45s; 12 thành tựu (gồm `dodge_master`); tốc độ Tam giác/Vuông cũ; HP gốc 200/160/130/100 × 2 và +4%/lv; sát thương quái và đạn chung gốc 15.
 - Mới: Thêm màn chọn màn (Màn 1: Biển Ngân Hà + lưu kỷ lục cao nhất) và mở khóa chế độ Vô tận sau khi thắng màn lần đầu; Boss mỗi 3p (3p/6p/9p), thắng ở 9p; Format Wave 45s; Hợp Thể +7; Hạt tích điện 0,5s; xóa `dodge_master` (còn 11 thành tựu); tốc độ Tam giác & Vuông `4,5`; Base HP 500/380/360/300 (`GLOBAL_MUL = 1`) và +5%/lv; sát thương va chạm 30, đạn quái/Boss 20 (tạo hình sao 8 cánh tương phản cao).
 - Lý do: chủ dự án điều chỉnh nhịp trận, độ rõ của đạn địch, tiến trình chọn màn và cân bằng chỉ số.
+
+## 2026-12-03: Cân bằng đợt 10 mục (Boss HP 6.000, độ khó 10s & EXP)
+- Cũ: Boss dùng Base HP Tròn (440) × 16; Tinh anh ×4, Siêu cấp ×8; HP quái 1,25^phút và +5%/lv; độ khó trong trận 30s đầu 0,5 sau đó 1 + 0,25 × số Boss; sát thương va chạm 30 / đạn 20; chu kỳ spawn túi 300/1000/1700 ms; đường EXP cũ (từ 30 + 10·Lv).
+- Mới: Boss dùng Base HP riêng 6.000 (không còn hệ số nhân bậc); Tinh anh ×3, Siêu cấp ×6; HP quái 1,23^phút và +4%/lv; độ khó trong trận 10s đầu 0,5 sau đó `1 + 0,2 × số Boss × ĐộKhóMàn`; sát thương va chạm 20 / đạn 15; chu kỳ spawn 0–4: 250ms, 5–7: 1000ms, 8–11: 1500ms, 12–18: 2500ms; thêm +2 Tròn thường, +1 Tam giác thường vào mọi túi quái; hạ đường EXP (từ 20 + 10·Lv).
+- Lý do: chủ dự án cân bằng lại độ khó đầu trận, áp lực sát thương địch, HP Boss/tinh anh/siêu cấp và tốc độ lên cấp.

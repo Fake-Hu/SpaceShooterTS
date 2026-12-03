@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { SHIPS } from "../../data/ships";
+import { STAGES } from "../../data/stages";
 import type { InputState } from "../../types";
 import { calculateEnemyHitDamage } from "../formulas";
 import {
@@ -387,7 +388,8 @@ export class PlayerSystem {
       c.stats.stats.damageReduction,
       c.playerMaxHp,
       source.baseDamage,
-      c.runClockMs
+      c.runClockMs,
+      STAGES[c.selectedStage].difficulty
     );
     c.playerHp = Math.max(0, c.playerHp - damage);
     c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;

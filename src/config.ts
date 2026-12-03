@@ -444,11 +444,11 @@ export const GAME_CONFIG = {
     // Ở cấp 1 nhận thêm +300% hiệu suất EXP (tổng ×4 EXP gốc).
     LEVEL_1_EFFICIENCY_BONUS: 3,
     STAGES: [
-      { FROM_LEVEL: 1, OFFSET: 0, BASE: 30, LINEAR: 10, QUAD: 0 },
-      { FROM_LEVEL: 25, OFFSET: 25, BASE: 300, LINEAR: 20, QUAD: 0.15 },
-      { FROM_LEVEL: 50, OFFSET: 50, BASE: 820, LINEAR: 35, QUAD: 0.3 },
-      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1800, LINEAR: 65, QUAD: 0.6 },
-      { FROM_LEVEL: 100, OFFSET: 100, BASE: 3800, LINEAR: 160, QUAD: 2 }
+      { FROM_LEVEL: 1, OFFSET: 0, BASE: 20, LINEAR: 10, QUAD: 0 },
+      { FROM_LEVEL: 25, OFFSET: 25, BASE: 260, LINEAR: 15, QUAD: 0.1 },
+      { FROM_LEVEL: 50, OFFSET: 50, BASE: 640, LINEAR: 20, QUAD: 0.2 },
+      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1200, LINEAR: 40, QUAD: 0.4 },
+      { FROM_LEVEL: 100, OFFSET: 100, BASE: 2200, LINEAR: 90, QUAD: 1 }
     ]
   },
 
@@ -523,14 +523,14 @@ export const GAME_CONFIG = {
     TEMP_PASSIVE_NEW_CHANCE: 0.2
   },
 
-  // GĐ1 (§6.2, §6.3): Trong 30s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + PER_BOSS_PASSED * số Boss đã qua.
+  // GĐ1 (§6.2, §6.3): Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + PER_BOSS_PASSED × số Boss đã qua × ĐộKhóMàn.
   RUN_DIFFICULTY: {
-    PER_BOSS_PASSED: 0.25,
-    EARLY_DURATION_MS: 30000,
+    PER_BOSS_PASSED: 0.2,
+    EARLY_DURATION_MS: 10000,
     EARLY_MULTIPLIER: 0.5
   },
 
-  // GĐ1 (§6.2): HP quái. GLOBAL_MUL là nút chỉnh tổng.
+  // GĐ1 (§6.2): HP quái & Boss. GLOBAL_MUL là nút chỉnh tổng. Boss dùng BOSS_BASE_HP (không còn hệ số nhân bậc).
   ENEMY_HP: {
     BASE_HP: {
       circle: 440,
@@ -538,15 +538,16 @@ export const GAME_CONFIG = {
       square: 320,
       paperPlane: 250
     } satisfies Record<EnemyShape, number>,
+    BOSS_BASE_HP: 6000,
     GLOBAL_MUL: 1,
     TIER_MUL: {
       normal: 1,
-      elite: 4,
-      super: 8,
-      boss: 16
+      elite: 3,
+      super: 6,
+      boss: 1
     } satisfies Record<EnemyTier, number>,
-    TIME_GROWTH_PER_MINUTE: 1.25,
-    LEVEL_STEP: 0.05,
+    TIME_GROWTH_PER_MINUTE: 1.23,
+    LEVEL_STEP: 0.04,
     LEVEL_SCALE_CAP: 100,
     MAX_REDUCTION: 0.9,
     MS_PER_MINUTE: 60000
@@ -554,8 +555,8 @@ export const GAME_CONFIG = {
 
   // GĐ1, GĐ2c (§6.3): sát thương quái gây ra cho người chơi. Hệ số riêng của từng hình quái nằm ở data/enemies.ts.
   ENEMY_DAMAGE: {
-    BASE: 30,
-    BULLET_BASE: 20,
+    BASE: 20,
+    BULLET_BASE: 15,
     BOSS_WAVE_COLLISION_MUL: 2,
     MAX_HP_RATIO_PER_HIT: 0.49,
     // Tạm thời (GĐ2c): hệ số sát thương của thân Boss và đạn Boss. Chủ dự án chỉnh sau.
@@ -568,9 +569,10 @@ export const GAME_CONFIG = {
     MAX_LOOSE_ENEMIES: 18,
     BAG_SPAWN_INTERVAL_MS: 1400,
     BAG_SPAWN_TIERS: [
-      { MAX_ALIVE: 5, MS: 300 },
-      { MAX_ALIVE: 10, MS: 1000 },
-      { MAX_ALIVE: 18, MS: 1700 }
+      { MAX_ALIVE: 4, MS: 250 },
+      { MAX_ALIVE: 7, MS: 1000 },
+      { MAX_ALIVE: 11, MS: 1500 },
+      { MAX_ALIVE: 18, MS: 2500 }
     ],
     // Tầng 2: Format Wave (đội hình định kỳ). Hồi chiêu chỉ tính sau khi thả xong đội hình.
     FORMAT_WAVE_FIRST_AT_MS: 45000,

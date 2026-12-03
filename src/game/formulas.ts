@@ -495,3 +495,20 @@ export function pickRunTracks<T extends { id: string }>(
   }
   return pool.slice(0, pickedCount);
 }
+
+// GĐ4 (§2 mục 7): TẠM THỜI giảm tỉ lệ phép bị động xuất hiện cho cả nâng cấp và chọn mới
+// cho đến khi chủ dự án thêm toàn bộ kỹ năng chủ động.
+export function shouldPickPassiveCard(
+  hasSkills: boolean,
+  hasPassives: boolean,
+  isOwnedPool: boolean,
+  rng: () => number = Math.random
+): boolean {
+  if (!hasPassives) return false;
+  if (!hasSkills) return true;
+  const chance = isOwnedPool
+    ? GAME_CONFIG.CARDS.TEMP_PASSIVE_UPGRADE_CHANCE
+    : GAME_CONFIG.CARDS.TEMP_PASSIVE_NEW_CHANCE;
+  return rng() < chance;
+}
+

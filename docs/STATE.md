@@ -20,5 +20,5 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
 
 ## Việc đang mở
 
-*(Chưa có việc dở; vừa bật ngẫu nhiên nhạc mỗi khi mở game và sửa lỗi tab/nghe thử mục Nhạc Trong Trận).*
+*(Chưa có việc dở; vừa giảm tạm thời tỉ lệ phép bị động cho cả nâng cấp và chọn mới đến khi thêm toàn bộ kỹ năng).*
 

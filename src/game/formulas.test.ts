@@ -25,6 +25,7 @@ import {
   formatCompactNumber,
   pickRunTracks,
   resolveSkillStats,
+  shouldPickPassiveCard,
   turnToward
 } from "./formulas";
 
@@ -757,5 +758,16 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
 
     expect(GAME_CONFIG.LEVEL_CAP_TEMP).toBe(60);
     expect(GAME_CONFIG.CARDS.OWNED_ROLL_CHANCE).toBe(0.35);
+    expect(GAME_CONFIG.CARDS.TEMP_PASSIVE_UPGRADE_CHANCE).toBe(0.2);
+    expect(GAME_CONFIG.CARDS.TEMP_PASSIVE_NEW_CHANCE).toBe(0.2);
+  });
+
+  it("applies temporary reduced passive card rate for both upgrades and new picks", () => {
+    expect(shouldPickPassiveCard(true, false, false, () => 0)).toBe(false);
+    expect(shouldPickPassiveCard(false, true, true, () => 0.99)).toBe(true);
+    expect(shouldPickPassiveCard(true, true, false, () => 0.19)).toBe(true);
+    expect(shouldPickPassiveCard(true, true, false, () => 0.2)).toBe(false);
+    expect(shouldPickPassiveCard(true, true, true, () => 0.19)).toBe(true);
+    expect(shouldPickPassiveCard(true, true, true, () => 0.2)).toBe(false);
   });
 });

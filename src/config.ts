@@ -514,9 +514,13 @@ export const GAME_CONFIG = {
   },
 
   // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 35% đã có / 65% mới).
+  // LƯU Ý TẠM THỜI: Giảm tỉ lệ phép bị động xuất hiện cho cả nâng cấp và chọn mới (20% khi còn kỹ năng chủ động)
+  // cho đến khi chủ dự án thêm toàn bộ kỹ năng chủ động.
   CARDS: {
     CHOICES_PER_LEVEL: 3,
-    OWNED_ROLL_CHANCE: 0.35
+    OWNED_ROLL_CHANCE: 0.35,
+    TEMP_PASSIVE_UPGRADE_CHANCE: 0.2,
+    TEMP_PASSIVE_NEW_CHANCE: 0.2
   },
 
   // GĐ1 (§6.2, §6.3): Trong 30s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + PER_BOSS_PASSED * số Boss đã qua.

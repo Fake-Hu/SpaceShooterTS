@@ -22,7 +22,7 @@
 | 4 | "%sát thương" tách thành **2 biến riêng**: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân nhau: `Bội số gốc × (1 + upgradeDamageBonus) × (1 + attrDamageBonus)`. Các dòng "xN lần" **nhân tiếp** theo §4. |
 | 5 | Hồi chiêu: mỗi kỹ năng có **điểm hồi chiêu thô X riêng** (nâng cấp giảm hồi chiêu của nó + nguồn chung, luôn ≥ 0 và qua soft lock, §5). Dòng kiểu "Hồi chiêu gốc −0.075s" hoặc "Hồi chiêu gốc +1.5s" là chỉnh trực tiếp thời gian gốc, không qua X. |
 | 6 | Va chạm: quái chỉ **tự chết nếu thực sự gây sát thương** cho người chơi (né/bất tử/bị chặn thì không chết). |
-| 7 | Thẻ chọn khi lên cấp: 3 thẻ ngẫu nhiên, **không trùng trong 3 lựa chọn**; tỉ lệ: 35% thẻ **đã có** (nâng cấp) và 65% thẻ **mới** (gồm cả kỹ năng chủ động và kỹ năng bị động). |
+| 7 | Thẻ chọn khi lên cấp: 3 thẻ ngẫu nhiên, **không trùng trong 3 lựa chọn**; tỉ lệ: 35% thẻ **đã có** (nâng cấp) và 65% thẻ **mới** (gồm cả kỹ năng chủ động và bị động; **tạm thời giảm tỉ lệ phép bị động** cho cả 2 nhóm cho đến khi thêm toàn bộ kỹ năng). |
 | 8 | Cấp tối đa thật: **100**. **Tạm thời cap ở Lv 60** (hằng số `LEVEL_CAP_TEMP` trong `config.ts`). |
 | 9 | Đủ cấp mở thuộc tính: thẻ **nổi bật**; chọn sẽ mở bảng **3 tab thuộc tính** phía trên + khung chi tiết phía dưới (buff xanh lá, debuff đỏ) và nút **Xác nhận**. |
 | 10 | Màn 1 (9 phút): Boss Wave xuất hiện mỗi **3 phút** (**phút 3, 6, 9**). Thắng khi diệt Boss phút 9 → màn **Chiến thắng** và mở khóa **Chế độ Vô tận** cho màn đó. Màn kết thúc hiển thị thời gian, cấp, số quái hạ, kỷ lục, danh sách kỹ năng. |
@@ -53,6 +53,7 @@
 - Base HP riêng của Boss: tạm dùng Base HP của Tròn (440), nhân bậc Boss ×16.
 - Hệ số thời gian, level, độ khó trong trận, tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
 - Thời gian bất tử sau khi bị đánh (1200 ms): tạm giữ.
+- **Tỉ lệ phép bị động (tạm thời 20% cho cả nâng cấp và chọn mới khi còn kỹ năng chủ động):** giảm tỉ lệ tạm thời cho đến khi chủ dự án thêm toàn bộ kỹ năng.
 
 ## 3. Chỉ số cơ bản
 

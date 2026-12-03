@@ -9,7 +9,7 @@ import type {
   SkillId,
   SkillLevelChoice
 } from "../../types";
-import { expToNextLevel } from "../formulas";
+import { expToNextLevel, shouldPickPassiveCard } from "../formulas";
 import type { GameContext } from "./GameContext";
 
 export type CardApplyResult =
@@ -27,10 +27,6 @@ export type CardApplyResult =
       options: readonly SkillAttrOption[];
     };
 
-type CardCandidate =
-  | { type: "skill"; id: SkillId }
-  | { type: "passive"; id: PassiveSkillId };
-
 function pickRandomFromPool<T>(pool: T[], rng: () => number): T {
   const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
   const [picked] = pool.splice(idx, 1);
@@ -39,6 +35,7 @@ function pickRandomFromPool<T>(pool: T[], rng: () => number): T {
 
 // GĐ4 (§8, §9): Khung rút thẻ khi lên cấp (3 thẻ không trùng, 35/65 đã có vs mới,
 // gồm cả 6 kỹ năng chủ động và 6 kỹ năng bị động, đánh dấu mốc thuộc tính và xử lý lựa chọn nối tiếp).
+// TẠM THỜI: giảm tỉ lệ phép bị động cho cả nâng cấp và chọn mới cho đến khi thêm toàn bộ kỹ năng.
 export class CardSystem {
   constructor(private readonly ctx: GameContext) {}
 
@@ -130,24 +127,26 @@ export class CardSystem {
   }
 
   rollChoices(rng: () => number = Math.random): SkillLevelChoice[] {
-    const ownedPool: CardCandidate[] = [];
-    const newPool: CardCandidate[] = [];
+    const ownedSkillPool: SkillId[] = [];
+    const newSkillPool: SkillId[] = [];
+    const ownedPassivePool: PassiveSkillId[] = [];
+    const newPassivePool: PassiveSkillId[] = [];
 
     for (const id of SKILL_IDS) {
       const owned = this.ctx.ownedSkills.get(id);
       if (!owned) {
-        newPool.push({ type: "skill", id });
+        newSkillPool.push(id);
       } else if (owned.level < SKILL_SPECS[id].maxLevel) {
-        ownedPool.push({ type: "skill", id });
+        ownedSkillPool.push(id);
       }
     }
 
     for (const id of PASSIVE_IDS) {
       const lvl = this.ctx.ownedPassives.get(id) ?? 0;
       if (lvl === 0) {
-        newPool.push({ type: "passive", id });
+        newPassivePool.push(id);
       } else if (lvl < PASSIVE_SPECS[id].maxLevel) {
-        ownedPool.push({ type: "passive", id });
+        ownedPassivePool.push(id);
       }
     }
 
@@ -155,22 +154,20 @@ export class CardSystem {
     const ownedChance = GAME_CONFIG.CARDS.OWNED_ROLL_CHANCE;
     const choices: SkillLevelChoice[] = [];
 
-    while (choices.length < targetCount && (ownedPool.length > 0 || newPool.length > 0)) {
-      let pickOwned: boolean;
-      if (ownedPool.length > 0 && newPool.length > 0) {
-        pickOwned = rng() < ownedChance;
-      } else {
-        pickOwned = ownedPool.length > 0;
-      }
+    while (choices.length < targetCount) {
+      const hasOwned = ownedSkillPool.length > 0 || ownedPassivePool.length > 0;
+      const hasNew = newSkillPool.length > 0 || newPassivePool.length > 0;
+      if (!hasOwned && !hasNew) break;
 
-      const candidate = pickOwned
-        ? pickRandomFromPool(ownedPool, rng)
-        : pickRandomFromPool(newPool, rng);
+      const pickOwned = hasOwned && hasNew ? rng() < ownedChance : hasOwned;
+      const skillPool = pickOwned ? ownedSkillPool : newSkillPool;
+      const passivePool = pickOwned ? ownedPassivePool : newPassivePool;
 
-      if (candidate.type === "skill") {
-        choices.push(this.buildChoice(candidate.id));
+      // TẠM THỜI: giảm tỉ lệ ra phép bị động cho cả nâng cấp và chọn mới cho đến khi thêm đủ toàn bộ kỹ năng.
+      if (shouldPickPassiveCard(skillPool.length > 0, passivePool.length > 0, pickOwned, rng)) {
+        choices.push(this.buildPassiveChoice(pickRandomFromPool(passivePool, rng)));
       } else {
-        choices.push(this.buildPassiveChoice(candidate.id));
+        choices.push(this.buildChoice(pickRandomFromPool(skillPool, rng)));
       }
     }
 

@@ -386,7 +386,8 @@ export class PlayerSystem {
       source.isBossWaveCollision,
       c.stats.stats.damageReduction,
       c.playerMaxHp,
-      source.baseDamage
+      source.baseDamage,
+      c.runClockMs
     );
     c.playerHp = Math.max(0, c.playerHp - damage);
     c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;

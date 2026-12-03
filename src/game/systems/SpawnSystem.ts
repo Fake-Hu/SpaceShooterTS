@@ -265,7 +265,7 @@ export class SpawnSystem {
     this.enemySystem.disableWrapForLooseEnemies();
     this.bossSystem.spawn();
 
-    this.guardsRemaining = spec.guardCount;
+    this.guardsRemaining = Math.min(GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT, spec.guardCount);
     this.guardSpawnIndex = 0;
     // Đồng hồ trận dừng trong Boss Wave nên nhịp thả cận vệ dùng simTime.
     this.nextGuardSpawnAt = c.simTime;
@@ -279,7 +279,7 @@ export class SpawnSystem {
       const width = this.scene.scale.width;
       const margin = size.WIDTH / 2 + 28;
       const span = Math.max(1, width - margin * 2);
-      const total = this.activeBossWave.guardCount;
+      const total = Math.min(GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT, this.activeBossWave.guardCount);
       const x = total > 1 ? margin + (span * this.guardSpawnIndex) / (total - 1) : width / 2;
       const y = -size.HEIGHT / 2;
 

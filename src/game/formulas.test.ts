@@ -160,8 +160,16 @@ describe("applyExpGain (§8.2)", () => {
 });
 
 describe("calculateRunDifficulty", () => {
-  it("adds 25% per boss passed", () => {
+  it("returns 0.5 during the first 30 seconds regardless of bosses passed", () => {
+    expect(calculateRunDifficulty(0, 0)).toBe(0.5);
+    expect(calculateRunDifficulty(0, 15000)).toBe(0.5);
+    expect(calculateRunDifficulty(0, 29999)).toBe(0.5);
+    expect(calculateRunDifficulty(2, 10000)).toBe(0.5);
+  });
+
+  it("adds 25% per boss passed from 30 seconds onward", () => {
     expect(calculateRunDifficulty(0)).toBe(1);
+    expect(calculateRunDifficulty(0, 30000)).toBe(1);
     expect(calculateRunDifficulty(1)).toBeCloseTo(1.25, 6);
     expect(calculateRunDifficulty(4)).toBeCloseTo(2, 6);
     expect(calculateRunDifficulty(-3)).toBe(1);
@@ -190,29 +198,29 @@ describe("calculateEndlessCycle & calculateEndlessMultiplier", () => {
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the updated scaling (+5%/lv, base 500) for a normal circle", () => {
+  it("matches the updated scaling (+5%/lv, base 440, 1.25/min, 0.5 early diff) for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
-    ).toBe(525);
+    ).toBe(231);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 3, playerLevel: 12, bossesPassed: 0 })
-    ).toBe(1758);
+    ).toBe(1375);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 6, playerLevel: 22, bossesPassed: 1 })
-    ).toBe(6335);
+    ).toBe(4406);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 9, playerLevel: 32, bossesPassed: 2 })
-    ).toBe(20679);
+    ).toBe(12785);
   });
 
-  it("scales with shape (500/380/360/300) and tier", () => {
+  it("scales with shape (440/350/320/250) and tier (1/4/8/16)", () => {
     const base = { minutesPlayed: 0, playerLevel: 1, bossesPassed: 0, hpReduction: 0 };
-    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(1995);
-    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(378);
-    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(3150);
+    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(735);
+    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(168);
+    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(1050);
   });
 
-  it("gives 35,152 HP to the first boss at minute 3 (Lv 12)", () => {
+  it("gives 22,000 HP to the first boss at minute 3 (Lv 12)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -220,7 +228,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 12,
       bossesPassed: 0
     });
-    expect(hp).toBe(35152);
+    expect(hp).toBe(22000);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -228,8 +236,8 @@ describe("calculateEnemyHp (§6.2)", () => {
     expect(calculateEnemyHp({ ...base, playerLevel: 150 })).toBe(
       calculateEnemyHp({ ...base, playerLevel: 100 })
     );
-    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(263);
-    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 5 })).toBe(52);
+    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(116);
+    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 5 })).toBe(23);
   });
 
   it("applies stage and boss-wave difficulty (no endless multiplier in HP)", () => {
@@ -242,7 +250,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         stageDifficulty: 2,
         bossWaveDifficulty: 1.5
       })
-    ).toBe(1575);
+    ).toBe(693);
     // Hệ số Endless đã bị loại bỏ hoàn toàn khỏi HP quái:
     expect(
       calculateEnemyHp({
@@ -254,15 +262,19 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossWaveDifficulty: 1.5,
         endlessMultiplier: 2
       })
-    ).toBe(1575);
+    ).toBe(693);
   });
 });
 
 describe("calculateEnemyHitDamage (§6.3)", () => {
-  it("deals base 30 collision damage and base 20 bullet damage at the start of a run", () => {
-    expect(calculateEnemyHitDamage(0, 1, false, 0, 100)).toBe(30);
+  it("applies 0.5 run difficulty in the first 30s and full 1.0 afterwards", () => {
+    expect(calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BASE, 0)).toBe(15);
     expect(
-      calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE)
+      calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE, 10000)
+    ).toBe(10);
+    expect(calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BASE, 30000)).toBe(30);
+    expect(
+      calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE, 30000)
     ).toBe(20);
   });
 

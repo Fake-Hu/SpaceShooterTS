@@ -519,27 +519,29 @@ export const GAME_CONFIG = {
     OWNED_ROLL_CHANCE: 0.35
   },
 
-  // GĐ1 (§6.2, §6.3): ĐộKhóTrongTrận = 1 + PER_BOSS_PASSED * số Boss đã qua.
+  // GĐ1 (§6.2, §6.3): Trong 30s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + PER_BOSS_PASSED * số Boss đã qua.
   RUN_DIFFICULTY: {
-    PER_BOSS_PASSED: 0.25
+    PER_BOSS_PASSED: 0.25,
+    EARLY_DURATION_MS: 30000,
+    EARLY_MULTIPLIER: 0.5
   },
 
   // GĐ1 (§6.2): HP quái. GLOBAL_MUL là nút chỉnh tổng.
   ENEMY_HP: {
     BASE_HP: {
-      circle: 500,
-      triangle: 380,
-      square: 360,
-      paperPlane: 300
+      circle: 440,
+      triangle: 350,
+      square: 320,
+      paperPlane: 250
     } satisfies Record<EnemyShape, number>,
     GLOBAL_MUL: 1,
     TIER_MUL: {
       normal: 1,
-      elite: 5,
-      super: 10,
-      boss: 20
+      elite: 4,
+      super: 8,
+      boss: 16
     } satisfies Record<EnemyTier, number>,
-    TIME_GROWTH_PER_MINUTE: 1.3,
+    TIME_GROWTH_PER_MINUTE: 1.25,
     LEVEL_STEP: 0.05,
     LEVEL_SCALE_CAP: 100,
     MAX_REDUCTION: 0.9,
@@ -575,7 +577,7 @@ export const GAME_CONFIG = {
     BOSS_INTERVAL_MS: 180000,
     STAGE_DURATION_MS: 540000,
     BOSS_WAVE_TIMES_MS: [180000, 360000, 540000] as readonly number[],
-    BOSS_GUARD_COUNT: 6,
+    BOSS_GUARD_COUNT: 4,
     BOSS_GUARD_SPAWN_INTERVAL_MS: 220,
     BOSS_WAVE_DIFFICULTY: 1
   },

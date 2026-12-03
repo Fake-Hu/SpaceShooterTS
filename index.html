@@ -103,6 +103,26 @@
 
         <!-- Màn hình Bắt đầu (Menu chính + Hangar chọn tàu) -->
         <div id="startScreen" class="overlay start-overlay">
+          <div class="start-corner-menu">
+            <button
+              id="startMenuToggleBtn"
+              class="btn-hud btn-corner-menu"
+              type="button"
+              title="Menu tùy chọn"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="startCornerDropdown"
+            >
+              &#9776;
+            </button>
+            <div id="startCornerDropdown" class="corner-menu-dropdown sci-panel" role="menu" hidden>
+              <button id="startSettingsBtn" class="corner-menu-item" type="button" role="menuitem">Cài đặt</button>
+              <button id="musicOpenBtn" class="corner-menu-item" type="button" role="menuitem">Nhạc</button>
+              <button id="guideOpenBtn" class="corner-menu-item" type="button" role="menuitem">Hướng dẫn</button>
+              <button id="resetProgressBtn" class="corner-menu-item is-danger" type="button" role="menuitem">Reset thành tựu</button>
+            </div>
+          </div>
+
           <header class="start-hero">
             <h1 class="game-title">CHIẾN CƠ VŨ TRỤ</h1>
             <p class="subtitle start-subtitle">Roguelite Sinh Tồn &bull; 6 Chiến Cơ &bull; Boss Wave</p>
@@ -134,11 +154,7 @@
 
           <div class="menu-actions">
             <button id="achOpenBtn" class="btn-secondary btn-compact" type="button">Thành tựu</button>
-            <button id="guideOpenBtn" class="btn-secondary btn-compact" type="button">Hướng dẫn</button>
-            <button id="musicOpenBtn" class="btn-secondary btn-compact" type="button">Nhạc</button>
             <button id="creditsOpenBtn" class="btn-secondary btn-compact" type="button">Ghi công</button>
-            <button id="startSettingsBtn" class="btn-secondary btn-compact" type="button">Cài đặt</button>
-            <button id="resetProgressBtn" class="btn-secondary btn-compact btn-danger-outline" type="button">Reset thành tựu</button>
           </div>
         </div>
 

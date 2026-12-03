@@ -41,6 +41,9 @@ export class SoundManager {
   private runPlaylistIndex = 0;
   private normalAudio: HTMLAudioElement | null = null;
   private underscoreAudio: HTMLAudioElement | null = null;
+  private isSingleStem = false;
+  private pendingSeekSec = 0;
+  private menuResumeState: { trackId: string; timeSec: number } | null = null;
 
   private musicActive = false;
   private musicPaused = false;
@@ -61,6 +64,15 @@ export class SoundManager {
     this.crossfadeMs = musicCfg.CROSSFADE_MS;
     this.syncThresholdSec = musicCfg.SYNC_THRESHOLD_SEC;
     this.tracks = musicCfg.TRACKS;
+
+    if (typeof window !== "undefined") {
+      const unlockOnGesture = () => {
+        this.ensureContext();
+        this.resumeActiveAudioIfNeeded();
+      };
+      window.addEventListener("pointerdown", unlockOnGesture, { capture: true, passive: true });
+      window.addEventListener("keydown", unlockOnGesture, { capture: true, passive: true });
+    }
   }
 
   private loadVolumeKey(key: string): number {
@@ -77,7 +89,21 @@ export class SoundManager {
     audio.volume = 0;
     audio.muted = this.muted;
     audio.addEventListener("loadedmetadata", () => {
-      if (this.musicActive && !this.musicPaused) {
+      if (audio !== this.normalAudio && audio !== this.underscoreAudio) return;
+      if (this.pendingSeekSec > 0 && audio === this.normalAudio) {
+        const targetSec = this.pendingSeekSec;
+        this.pendingSeekSec = 0;
+        try {
+          const maxSec =
+            Number.isFinite(audio.duration) && audio.duration > 0.2
+              ? audio.duration - 0.1
+              : targetSec;
+          audio.currentTime = Math.max(0, Math.min(targetSec, maxSec));
+        } catch {
+          // Bỏ qua nếu không thể tua
+        }
+      }
+      if (!this.isSingleStem && this.musicActive && !this.musicPaused) {
         this.syncTracks(true);
       }
     });
@@ -95,12 +121,39 @@ export class SoundManager {
     this.underscoreAudio = null;
   }
 
-  private loadTrackPair(track: MusicTrack): void {
+  private loadTrackPair(track: MusicTrack, resumeTimeSec = 0): void {
     this.disposeAudioPair();
     this.currentTrack = track;
     this.lastTrackId = track.id;
+    this.isSingleStem = track.normalSrc === track.underscoreSrc;
+    this.pendingSeekSec = resumeTimeSec > 0 ? resumeTimeSec : 0;
     this.normalAudio = this.createMusicTrack(track.normalSrc);
-    this.underscoreAudio = this.createMusicTrack(track.underscoreSrc);
+    this.underscoreAudio = this.isSingleStem ? null : this.createMusicTrack(track.underscoreSrc);
+  }
+
+  private snapshotMenuResumePosition(nextTrackId: string): void {
+    if (!this.musicActive || !this.currentTrack || !this.normalAudio) return;
+    const selectedMenuId = this.getMenuTrack().id;
+    if (this.currentTrack.id === selectedMenuId && nextTrackId !== selectedMenuId) {
+      const pos = this.normalAudio.currentTime;
+      if (Number.isFinite(pos) && pos > 0.25) {
+        this.menuResumeState = { trackId: selectedMenuId, timeSec: pos };
+      }
+    }
+  }
+
+  private resumeActiveAudioIfNeeded(): void {
+    if (!this.musicActive || this.musicPaused || !this.normalAudio) return;
+    if (this.isSingleStem || !this.underscoreAudio) {
+      if (this.normalAudio.paused) {
+        this.normalAudio.play().catch(() => {});
+      }
+      return;
+    }
+    this.syncTracks(true);
+    if (this.normalAudio.paused) this.normalAudio.play().catch(() => {});
+    if (this.underscoreAudio.paused) this.underscoreAudio.play().catch(() => {});
+    this.startMusicLoop();
   }
 
   getTrackById(trackId: string | null): MusicTrack | null {
@@ -140,31 +193,78 @@ export class SoundManager {
     const found = menuTracks.find((t) => t.id === trackId);
     if (!found) return null;
     setString(STORAGE_KEYS.MENU_MUSIC_ID, found.id);
+    if (this.menuResumeState && this.menuResumeState.trackId !== found.id) {
+      this.menuResumeState = null;
+    }
     return found;
+  }
+
+  getCurrentTrackId(): string | null {
+    return this.musicActive && this.currentTrack ? this.currentTrack.id : null;
   }
 
   startMenuMusic(trackId?: string): MusicTrack {
     const track = trackId
       ? GAME_CONFIG.MUSIC.MENU_TRACKS.find((t) => t.id === trackId) || this.getMenuTrack()
       : this.getMenuTrack();
-    this.loadTrackPair(track);
+
+    // Nhạc thông minh: bài đang chọn đã/đang phát thì không nạp lại hay tua về đầu
+    if (this.musicActive && this.currentTrack?.id === track.id && this.normalAudio) {
+      this.musicPaused = false;
+      this.isBossMusic = false;
+      this.musicBlend = 1;
+      this.applyMusicVolumes();
+      this.resumeActiveAudioIfNeeded();
+      if (this.isSingleStem) this.stopMusicLoop();
+      return this.currentTrack;
+    }
+
+    this.snapshotMenuResumePosition(track.id);
+    const resumeAtSec =
+      this.menuResumeState && this.menuResumeState.trackId === track.id
+        ? this.menuResumeState.timeSec
+        : 0;
+    if (this.menuResumeState?.trackId === track.id) {
+      this.menuResumeState = null;
+    }
+
+    this.loadTrackPair(track, resumeAtSec);
     this.musicActive = true;
     this.musicPaused = false;
     this.isBossMusic = false;
     this.musicBlend = 1;
 
-    try {
-      if (this.normalAudio) this.normalAudio.currentTime = 0;
-      if (this.underscoreAudio) this.underscoreAudio.currentTime = 0;
-    } catch {
-      // Bỏ qua nếu metadata chưa nạp
+    if (resumeAtSec <= 0) {
+      try {
+        if (this.normalAudio) this.normalAudio.currentTime = 0;
+        if (this.underscoreAudio) this.underscoreAudio.currentTime = 0;
+      } catch {
+        // Bỏ qua nếu metadata chưa nạp
+      }
     }
 
     this.applyMusicVolumes();
     this.normalAudio?.play().catch(() => {});
-    this.underscoreAudio?.play().catch(() => {});
+    if (!this.isSingleStem) {
+      this.underscoreAudio?.play().catch(() => {});
+    }
     this.stopMusicLoop();
     return track;
+  }
+
+  previewGameTrack(trackId: string): MusicTrack | null {
+    const track = this.getTrackById(trackId);
+    if (!track) return null;
+
+    if (this.musicActive && this.currentTrack?.id === track.id && this.normalAudio) {
+      this.musicPaused = false;
+      this.applyMusicVolumes();
+      this.resumeActiveAudioIfNeeded();
+      return this.currentTrack;
+    }
+
+    this.snapshotMenuResumePosition(track.id);
+    return this.startMusic(false, track.id);
   }
 
   getTrackByIdAny(trackId: string): MusicTrack | null {
@@ -179,6 +279,7 @@ export class SoundManager {
     trackCount = GAME_CONFIG.MUSIC.RUN_TRACK_COUNT,
     isBossActive = false
   ): MusicTrack {
+    this.menuResumeState = null;
     this.runPlaylist = pickRunTracks(this.tracks, trackCount, this.lastTrackId);
     this.runPlaylistIndex = 0;
     const first = this.runPlaylist[0];
@@ -200,8 +301,13 @@ export class SoundManager {
   }
 
   private applyMusicVolumes(): void {
-    if (!this.normalAudio || !this.underscoreAudio) return;
+    if (!this.normalAudio) return;
     const effectiveMusicVol = this.baseMusicVolume * this.masterVolume * this.musicVolume;
+    if (this.isSingleStem || !this.underscoreAudio) {
+      this.normalAudio.volume = Math.max(0, Math.min(1, effectiveMusicVol));
+      this.normalAudio.muted = this.muted;
+      return;
+    }
     const normalVol = Math.max(0, Math.min(1, effectiveMusicVol * this.musicBlend));
     const underVol = Math.max(0, Math.min(1, effectiveMusicVol * (1 - this.musicBlend)));
     this.normalAudio.volume = normalVol;
@@ -231,7 +337,7 @@ export class SoundManager {
   }
 
   private syncTracks(forceTargetToActive = true): void {
-    if (!this.normalAudio || !this.underscoreAudio) return;
+    if (this.isSingleStem || !this.normalAudio || !this.underscoreAudio) return;
     const active = this.isBossMusic ? this.normalAudio : this.underscoreAudio;
     const inactive = this.isBossMusic ? this.underscoreAudio : this.normalAudio;
 
@@ -248,10 +354,14 @@ export class SoundManager {
   }
 
   private startMusicLoop(): void {
+    if (this.isSingleStem || !this.normalAudio || !this.underscoreAudio) {
+      this.stopMusicLoop();
+      return;
+    }
     if (this.rafId !== null) return;
     this.lastMusicTick = performance.now();
     const tick = (now: number) => {
-      if (!this.musicActive || this.musicPaused) {
+      if (!this.musicActive || this.musicPaused || this.isSingleStem) {
         this.rafId = null;
         return;
       }
@@ -294,7 +404,7 @@ export class SoundManager {
     this.musicActive = true;
     this.musicPaused = false;
     this.isBossMusic = Boolean(isBossActive);
-    this.musicBlend = this.isBossMusic ? 1 : 0;
+    this.musicBlend = this.isSingleStem || this.isBossMusic ? 1 : 0;
 
     try {
       if (this.normalAudio) this.normalAudio.currentTime = 0;
@@ -305,13 +415,16 @@ export class SoundManager {
 
     this.applyMusicVolumes();
     this.normalAudio?.play().catch(() => {});
-    this.underscoreAudio?.play().catch(() => {});
+    if (!this.isSingleStem) {
+      this.underscoreAudio?.play().catch(() => {});
+    }
     this.lastSyncCheck = performance.now();
     this.startMusicLoop();
     return track;
   }
 
   setBossMusic(isBossActive: boolean): void {
+    if (this.isSingleStem) return;
     const nextState = Boolean(isBossActive);
     if (this.isBossMusic === nextState) return;
 
@@ -342,18 +455,17 @@ export class SoundManager {
   }
 
   resumeMusic(): void {
-    if (!this.musicActive || !this.musicPaused || !this.normalAudio || !this.underscoreAudio) return;
+    if (!this.musicActive || !this.musicPaused || !this.normalAudio) return;
+    if (!this.isSingleStem && !this.underscoreAudio) return;
     this.musicPaused = false;
-    this.syncTracks(true);
     this.applyMusicVolumes();
-    this.normalAudio.play().catch(() => {});
-    this.underscoreAudio.play().catch(() => {});
-    this.startMusicLoop();
+    this.resumeActiveAudioIfNeeded();
   }
 
   stopMusic(): void {
     this.musicActive = false;
     this.musicPaused = false;
+    this.pendingSeekSec = 0;
     this.runPlaylist = [];
     this.runPlaylistIndex = 0;
     this.stopMusicLoop();
@@ -398,12 +510,7 @@ export class SoundManager {
     this.applyMusicVolumes();
     if (!this.muted) {
       this.ensureContext();
-      if (this.musicActive && !this.musicPaused && this.normalAudio && this.underscoreAudio) {
-        this.syncTracks(true);
-        if (this.normalAudio.paused) this.normalAudio.play().catch(() => {});
-        if (this.underscoreAudio.paused) this.underscoreAudio.play().catch(() => {});
-        this.startMusicLoop();
-      }
+      this.resumeActiveAudioIfNeeded();
     }
     return this.muted;
   }

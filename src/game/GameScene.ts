@@ -532,8 +532,8 @@ export class GameScene extends Phaser.Scene {
     this.resetHitStop();
     this.physics.world.resume();
     this.tweens.resumeAll();
-    this.soundMgr.stopMusic();
-    this.ui.hideNowPlaying();
+    const menuTrack = this.soundMgr.startMenuMusic();
+    this.ui.hideNowPlaying(menuTrack.title);
 
     this.clearEntities();
     this.playerSystem.hide();

@@ -27,7 +27,7 @@
 | 9 | Đủ cấp mở thuộc tính: thẻ **nổi bật**; chọn sẽ mở bảng **3 tab thuộc tính** phía trên + khung chi tiết phía dưới (buff xanh lá, debuff đỏ) và nút **Xác nhận**. |
 | 10 | Màn 1 (9 phút): Boss Wave xuất hiện mỗi **3 phút** (**phút 3, 6, 9**). Thắng khi diệt Boss phút 9 → màn **Chiến thắng** và mở khóa **Chế độ Vô tận** cho màn đó. Màn kết thúc hiển thị thời gian, cấp, số quái hạ, kỷ lục, danh sách kỹ năng. |
 | 11 | Màn chơi **tự đặt hệ số độ khó**; không có selector độ khó. |
-| 12 | Base HP (`GLOBAL_MUL = 1`): **Tròn 500, Tam giác 380, Vuông 360, Máy bay giấy 300**. Boss Wave dùng hệ số riêng và Base HP của Tròn. |
+| 12 | Base HP (`GLOBAL_MUL = 1`): **Tròn 440, Tam giác 350, Vuông 320, Máy bay giấy 250**. Boss Wave dùng hệ số riêng và Base HP của Tròn. |
 | 13 | Chế độ **Vô tận** đã mở sau lần thắng đầu của màn (§6.2). Overlevel (Lv100+), Chúc phúc, Di vật làm **sau cùng**. |
 | 14 | Hạt năng lượng: màu vàng, **thời lượng 0,75s** (mờ dần 0,1s khi tắt), xuyên địch (mỗi mục tiêu 1 lần), bắn theo chuỗi ngắt nhịp 0,1s (hết chuỗi mới hồi chiêu). |
 | 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: chỉ 6 phép (§9). **Từ Pháo yểm trợ trở đi là W.I.P, không dùng, không cài.** |
@@ -50,7 +50,7 @@
 - Nổ quái, Boss, đạn trúng làm theo phong cách Nova Drift (cầu lửa + sóng xung kích + tàn lửa; Boss thêm tro xám và chớp trắng toàn màn hình); số sát thương to/đậm theo mốc `sát thương / Atk thực tế`.
 
 **Chưa chốt (giá trị tạm, chủ dự án chỉnh sau):**
-- Base HP riêng của Boss: tạm dùng Base HP của Tròn (500), nhân bậc Boss ×20.
+- Base HP riêng của Boss: tạm dùng Base HP của Tròn (440), nhân bậc Boss ×16.
 - Hệ số thời gian, level, độ khó trong trận, tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
 - Thời gian bất tử sau khi bị đánh (1200 ms): tạm giữ.
 
@@ -107,10 +107,10 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 
 | Hình | Base HP | Hành vi |
 |---|---|---|
-| Tam giác | 380 | Đi thẳng đứng xuống ngay từ lúc xuất hiện (tốc độ `4,5`, không nhắm, không báo hiệu). |
-| Vuông | 360 | Đi xuống theo quỹ đạo zic-zac ngang (tốc độ `4,5`, không nhắm, không báo hiệu). |
-| Tròn | 500 | Trượt xuống hàng chờ, lảng vảng 5-7s → khựng 0,8s → khóa vị trí người chơi và lao xuống (nhắm). |
-| Máy bay giấy | 300 | Trượt xuống hàng chờ, đứng yên 0,2s → khựng 0,8s → bay lượn bám đuổi liên tục tọa độ người chơi (nhắm). |
+| Tam giác | 350 | Đi thẳng đứng xuống ngay từ lúc xuất hiện (tốc độ `4,5`, không nhắm, không báo hiệu). |
+| Vuông | 320 | Đi xuống theo quỹ đạo zic-zac ngang (tốc độ `4,5`, không nhắm, không báo hiệu). |
+| Tròn | 440 | Trượt xuống hàng chờ, lảng vảng 5-7s → khựng 0,8s → khóa vị trí người chơi và lao xuống (nhắm). |
+| Máy bay giấy | 250 | Trượt xuống hàng chờ, đứng yên 0,2s → khựng 0,8s → bay lượn bám đuổi liên tục tọa độ người chơi (nhắm). |
 
 Bậc quái: Thường (màu gốc theo hình), Tinh anh (chỉ thêm outline tím neon #c084fc, số HP tím nhạt), Siêu cấp (chỉ thêm outline đỏ neon #ef4444, số HP đỏ nhạt), Boss. Đạn quái/Boss dùng tia sao 8 cánh + viền tối/sáng tương phản cao ở depth 14 để luôn nổi bật.
 
@@ -121,9 +121,9 @@ HP = BaseHP(hình) × BASE_HP_GLOBAL_MUL × Bậc × ĐộKhóMàn × Thời gia
    × ĐộKhóTrongTrận × ĐộKhóBoss × (1 − %GiảmHP)
 ```
 
-- `BASE_HP_GLOBAL_MUL` = 1. Bậc: Thường ×1, Tinh anh ×5, Siêu cấp ×10, Boss ×20. ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà).
-- Thời gian = `1,30 ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + 0,05 × min(Lv, 100)`. ĐộKhóTrongTrận = `1 + 0,25 × số Boss đã qua`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Đã loại bỏ hoàn toàn hệ số Endless trong HP. %GiảmHP cap 90%.
-- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 = 525; phút 3 Lv12 ≈ 1.758; phút 6 Lv22 sau 1 Boss ≈ 6.335; phút 9 Lv32 sau 2 Boss ≈ 20.679. Boss phút 3 Lv12 = 35.152.
+- `BASE_HP_GLOBAL_MUL` = 1. Bậc: Thường ×1, Tinh anh ×4, Siêu cấp ×8, Boss ×16. ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà).
+- Thời gian = `1,25 ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + 0,05 × min(Lv, 100)`. ĐộKhóTrongTrận: trong **30s đầu** luôn là **0,5**; sau đó = `1 + 0,25 × số Boss đã qua`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Đã loại bỏ hoàn toàn hệ số Endless trong HP. %GiảmHP cap 90%.
+- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 = 231; phút 3 Lv12 = 1.375; phút 6 Lv22 sau 1 Boss ≈ 4.406; phút 9 Lv32 sau 2 Boss ≈ 12.785. Boss phút 3 Lv12 = 22.000.
 
 ### 6.3 Sát thương quái gây ra
 
@@ -142,7 +142,7 @@ Sau đó chặn tối đa 49% HP tối đa người chơi cho một đòn.
 Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts` và `data/stages.ts`.
 - **Tầng 1, Túi ngẫu nhiên (Enemy Bag):** quái gom thành Bộ (`0–2p`, `2–3p`, `3–6p`, `6–9p`); bốc ngẫu nhiên từng con, hết túi tự nạp lại. Bộ 1 (0p–2p): Tròn ×3, Tam giác ×2, Vuông ×1.
 - **Tầng 2, Format Wave** (đội hình định kỳ như game bắn ruồi): đồng hồ trận **vẫn chạy**; quái Format Wave **giữ screen wrap** và **vượt giới hạn quái tối đa** thông thường; hồi chiêu **45s** chỉ bắt đầu tính **sau khi đội hình thả xong**.
-- **Tầng 3, Boss Wave:** chạm mốc **mỗi 3 phút (3p, 6p, 9p)** thì **đồng hồ trận dừng hoàn toàn**, ngừng bốc túi, quái cũ trôi ra rìa biến mất. Xuất hiện Boss + 6 quái cận vệ. Hạ sạch cận vệ + Boss thì đồng hồ chạy tiếp; hạ Boss phút 9 ở chế độ Thường → Chiến thắng (Vô tận quay vòng mỗi 3p không kết thúc). Boss rơi 2 hạt EXP lớn kèm 10 hạt nhỏ.
+- **Tầng 3, Boss Wave:** chạm mốc **mỗi 3 phút (3p, 6p, 9p)** thì **đồng hồ trận dừng hoàn toàn**, ngừng bốc túi, quái cũ trôi ra rìa biến mất. Xuất hiện Boss + tối đa **4** quái cận vệ. Hạ sạch cận vệ + Boss thì đồng hồ chạy tiếp; hạ Boss phút 9 ở chế độ Thường → Chiến thắng (Vô tận quay vòng mỗi 3p không kết thúc). Boss rơi 2 hạt EXP lớn kèm 10 hạt nhỏ.
 
 ## 8. EXP, cấp độ, thẻ, power-up
 

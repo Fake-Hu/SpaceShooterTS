@@ -38,6 +38,8 @@ export function setupMenuControls(
   gameScene: GameScene
 ): MenuControlsHandle {
   const pauseMenuBtn = requireElement<HTMLButtonElement>("pauseMenuBtn");
+  const startMenuToggleBtn = getOptionalElement<HTMLButtonElement>("startMenuToggleBtn");
+  const startCornerDropdown = getOptionalElement<HTMLElement>("startCornerDropdown");
   const startSettingsBtn = getOptionalElement<HTMLButtonElement>("startSettingsBtn");
   const openSettingsBtn = requireElement<HTMLButtonElement>("openSettingsBtn");
   const openDevToolsBtn = getOptionalElement<HTMLButtonElement>("openDevToolsBtn");
@@ -500,6 +502,44 @@ export function setupMenuControls(
     ui.showScreen("stageSelect", false);
   }
 
+  function setCornerMenuOpen(open: boolean): void {
+    if (!startCornerDropdown || !startMenuToggleBtn) return;
+    startCornerDropdown.hidden = !open;
+    startMenuToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    startMenuToggleBtn.classList.toggle("is-open", open);
+  }
+
+  startMenuToggleBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = startCornerDropdown ? !startCornerDropdown.hidden : false;
+    setCornerMenuOpen(!isOpen);
+    startMenuToggleBtn.blur();
+  });
+
+  startCornerDropdown?.addEventListener("click", (e) => {
+    if (e.target instanceof HTMLElement && e.target.closest("button")) {
+      setCornerMenuOpen(false);
+    }
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    if (!startCornerDropdown || startCornerDropdown.hidden) return;
+    const target = e.target;
+    if (
+      target instanceof Node &&
+      !startCornerDropdown.contains(target) &&
+      !startMenuToggleBtn?.contains(target)
+    ) {
+      setCornerMenuOpen(false);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && startCornerDropdown && !startCornerDropdown.hidden) {
+      setCornerMenuOpen(false);
+    }
+  });
+
   pauseMenuBtn.addEventListener("click", () => {
     const state = gameScene.getGameState();
     if (state === "playing" || state === "paused") {
@@ -509,6 +549,7 @@ export function setupMenuControls(
   });
 
   startSettingsBtn?.addEventListener("click", () => {
+    setCornerMenuOpen(false);
     settingsReturnTo = "start";
     syncSettingsUI();
     ui.showScreen("settings", false);
@@ -623,38 +664,60 @@ export function setupMenuControls(
   const shipListContainer = getOptionalElement<HTMLElement>("shipListContainer");
   const shipListCloseBtn = getOptionalElement<HTMLButtonElement>("shipListCloseBtn");
 
+  function renderShipIcon(canvas: HTMLCanvasElement, shipId: ShipId): void {
+    const logicalSize = 56;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const targetPx = Math.round(logicalSize * dpr);
+    canvas.width = targetPx;
+    canvas.height = targetPx;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const baseW = GAME_CONFIG.PLAYER.BASE_WIDTH;
+    const baseH = GAME_CONFIG.PLAYER.BASE_HEIGHT;
+    const scale = (logicalSize - 10) / Math.max(baseW, baseH);
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    ctx.clearRect(0, 0, logicalSize / scale, logicalSize / scale);
+    const drawX = (logicalSize / scale - baseW) / 2;
+    const drawY = (logicalSize / scale - baseH) / 2;
+    drawShipShape(ctx, drawX, drawY, baseW, baseH, shipId);
+  }
+
   function renderShipList(): void {
     if (!shipListContainer) return;
+    const selectedShip = gameScene.getSelectedShip();
+    const dmgFactorStr = String(GAME_CONFIG.PLAYER.SHIP_SKILL_DAMAGE_FACTOR).replace(".", ",");
     const nodes: HTMLElement[] = [];
     for (const id of SHIP_IDS) {
       const spec = SHIPS[id];
       const skill = SKILL_SPECS[spec.skillId];
+      const isSelected = selectedShip === id;
       const item = document.createElement("div");
-      item.className = "ship-list-item";
+      item.className = isSelected ? "ship-list-item is-selected" : "ship-list-item";
+      item.style.setProperty("--ship-accent", spec.accentColor);
 
-      const head = document.createElement("div");
-      head.className = "ship-list-head";
+      const iconWrap = document.createElement("div");
+      iconWrap.className = "ship-list-icon-wrap";
+      const iconCanvas = document.createElement("canvas");
+      iconCanvas.className = "ship-list-icon";
+      renderShipIcon(iconCanvas, id);
+      iconWrap.appendChild(iconCanvas);
+
+      const info = document.createElement("div");
+      info.className = "ship-list-info";
       const nameEl = document.createElement("span");
       nameEl.className = "ship-list-name";
       nameEl.textContent = spec.name;
-      const roleEl = document.createElement("span");
-      roleEl.className = "ship-list-role";
-      roleEl.textContent = spec.role.toUpperCase();
-      head.append(nameEl, roleEl);
-
       const skillEl = document.createElement("div");
       skillEl.className = "ship-list-skill";
-      const dmgFactorStr = String(GAME_CONFIG.PLAYER.SHIP_SKILL_DAMAGE_FACTOR).replace(".", ",");
-      skillEl.textContent = `Kỹ năng: ${skill.name} • Lv ${GAME_CONFIG.PLAYER.SHIP_START_SKILL_LEVEL} • ×${dmgFactorStr} ST`;
-
-      const descEl = document.createElement("p");
-      descEl.className = "ship-list-desc";
-      descEl.textContent = spec.desc;
+      skillEl.textContent = `${skill.name} • Lv ${GAME_CONFIG.PLAYER.SHIP_START_SKILL_LEVEL} • ×${dmgFactorStr} ST`;
+      info.append(nameEl, skillEl);
 
       const selectBtn = document.createElement("button");
-      selectBtn.className = "btn-primary btn-compact";
+      selectBtn.className = isSelected
+        ? "btn-secondary btn-compact ship-list-select-btn"
+        : "btn-primary btn-compact ship-list-select-btn";
       selectBtn.type = "button";
-      selectBtn.textContent = gameScene.getSelectedShip() === id ? "ĐANG CHỌN" : "CHỌN CHIẾN CƠ NÀY";
+      selectBtn.textContent = isSelected ? "ĐANG CHỌN" : "CHỌN";
       ui.bindDynamicButtonSound(selectBtn);
       selectBtn.addEventListener("click", () => {
         selectShip(id);
@@ -662,13 +725,14 @@ export function setupMenuControls(
         selectBtn.blur();
       });
 
-      item.append(head, skillEl, descEl, selectBtn);
+      item.append(iconWrap, info, selectBtn);
       nodes.push(item);
     }
     shipListContainer.replaceChildren(...nodes);
   }
 
   shipListOpenBtn?.addEventListener("click", () => {
+    setCornerMenuOpen(false);
     renderShipList();
     ui.showScreen("shipList", false);
     shipListOpenBtn.blur();
@@ -707,19 +771,25 @@ export function setupMenuControls(
 
   function renderMusicLists(): void {
     const currentMenuTrackId = sound.getMenuTrack().id;
+    const playingTrackId = sound.getCurrentTrackId();
 
     if (musicMenuList) {
       const menuTracks = sound.getMenuTracks();
       const nodes: HTMLElement[] = [];
       for (const t of menuTracks) {
+        const isMenuSelected = t.id === currentMenuTrackId;
+        const isPlaying = t.id === playingTrackId;
         const row = document.createElement("div");
         row.className = "music-track-row";
-        if (t.id === currentMenuTrackId) {
+        if (isMenuSelected) {
           row.classList.add("is-current");
         }
 
         const titleEl = document.createElement("span");
-        titleEl.textContent = t.title + (t.id === currentMenuTrackId ? " (Nhạc menu)" : "");
+        const tags: string[] = [];
+        if (isMenuSelected) tags.push("Nhạc menu");
+        if (isPlaying) tags.push("Đang phát");
+        titleEl.textContent = tags.length > 0 ? `${t.title} (${tags.join(" • ")})` : t.title;
 
         const actions = document.createElement("div");
         actions.className = "music-track-actions";
@@ -727,23 +797,24 @@ export function setupMenuControls(
         const previewBtn = document.createElement("button");
         previewBtn.className = "btn-secondary btn-compact";
         previewBtn.type = "button";
-        previewBtn.textContent = "Nghe thử";
+        previewBtn.textContent = isPlaying ? "Đang phát" : "Nghe thử";
         ui.bindDynamicButtonSound(previewBtn);
         previewBtn.addEventListener("click", () => {
-          sound.startMenuMusic(t.id);
-          ui.showNowPlaying(t.title);
+          const track = sound.startMenuMusic(t.id);
+          ui.showNowPlaying(track.title);
+          renderMusicLists();
           previewBtn.blur();
         });
 
         const setMenuBtn = document.createElement("button");
-        setMenuBtn.className = "btn-primary btn-compact";
+        setMenuBtn.className = isMenuSelected ? "btn-secondary btn-compact" : "btn-primary btn-compact";
         setMenuBtn.type = "button";
-        setMenuBtn.textContent = "Đặt làm nhạc menu";
+        setMenuBtn.textContent = isMenuSelected ? "Đang chọn" : "Đặt làm nhạc menu";
         ui.bindDynamicButtonSound(setMenuBtn);
         setMenuBtn.addEventListener("click", () => {
           sound.setMenuTrack(t.id);
-          sound.startMenuMusic(t.id);
-          ui.showNowPlaying(`Đã đặt làm nhạc menu: ${t.title}`);
+          const track = sound.startMenuMusic(t.id);
+          ui.showNowPlaying(`Đã đặt làm nhạc menu: ${track.title}`);
           renderMusicLists();
           setMenuBtn.blur();
         });
@@ -759,11 +830,12 @@ export function setupMenuControls(
       const gameTracks = sound.getInGameTracks();
       const nodes: HTMLElement[] = [];
       for (const t of gameTracks) {
+        const isPlaying = t.id === playingTrackId;
         const row = document.createElement("div");
-        row.className = "music-track-row";
+        row.className = isPlaying ? "music-track-row is-current" : "music-track-row";
 
         const titleEl = document.createElement("span");
-        titleEl.textContent = t.title;
+        titleEl.textContent = isPlaying ? `${t.title} (Đang phát)` : t.title;
 
         const actions = document.createElement("div");
         actions.className = "music-track-actions";
@@ -771,11 +843,12 @@ export function setupMenuControls(
         const previewBtn = document.createElement("button");
         previewBtn.className = "btn-secondary btn-compact";
         previewBtn.type = "button";
-        previewBtn.textContent = "Nghe thử";
+        previewBtn.textContent = isPlaying ? "Đang phát" : "Nghe thử";
         ui.bindDynamicButtonSound(previewBtn);
         previewBtn.addEventListener("click", () => {
-          sound.startMusic(false, t.id);
-          ui.showNowPlaying(t.title);
+          const track = sound.previewGameTrack(t.id);
+          if (track) ui.showNowPlaying(track.title);
+          renderMusicLists();
           previewBtn.blur();
         });
 
@@ -788,13 +861,15 @@ export function setupMenuControls(
   }
 
   musicOpenBtn?.addEventListener("click", () => {
+    setCornerMenuOpen(false);
     renderMusicLists();
     ui.showScreen("music", false);
     musicOpenBtn.blur();
   });
   musicCloseBtn?.addEventListener("click", () => {
     ui.showScreen("start", false);
-    sound.startMenuMusic();
+    const track = sound.startMenuMusic();
+    ui.setSideTrackName(track.title);
     musicCloseBtn.blur();
   });
 

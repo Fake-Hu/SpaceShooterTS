@@ -233,10 +233,14 @@ export class GameUI {
     this.router.playIntroSplash(durationMs);
   }
 
-  showNowPlaying(trackTitle: string, durationMs = 3000): void {
+  setSideTrackName(trackTitle: string): void {
     if (this.sideTrackName) {
-      this.sideTrackName.textContent = trackTitle.toUpperCase();
+      this.sideTrackName.textContent = trackTitle ? trackTitle.toUpperCase() : "CHỜ KHỞI HÀNH";
     }
+  }
+
+  showNowPlaying(trackTitle: string, durationMs = 3000): void {
+    this.setSideTrackName(trackTitle);
     if (!this.musicToast || !trackTitle) return;
     if (this.musicToastTimer !== null) {
       clearTimeout(this.musicToastTimer);
@@ -250,9 +254,9 @@ export class GameUI {
     }, durationMs);
   }
 
-  hideNowPlaying(): void {
+  hideNowPlaying(nextLabel = "CHỜ KHỞI HÀNH"): void {
     if (this.sideTrackName) {
-      this.sideTrackName.textContent = "CHỜ KHỞI HÀNH";
+      this.sideTrackName.textContent = nextLabel ? nextLabel.toUpperCase() : "CHỜ KHỞI HÀNH";
     }
     if (this.musicToastTimer !== null) {
       clearTimeout(this.musicToastTimer);

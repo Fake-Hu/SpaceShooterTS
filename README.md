@@ -57,13 +57,16 @@ src/
       StatsSystem.ts       # Chỉ số thô của người chơi (Atk, chí mạng, né...), nối vào ctx.stats
       EffectsSystem.ts     # Cầu lửa/sóng xung kích pooled, tia lửa thoi & tro (DragProcessor), chớp trắng Boss, số sát thương
       HudOverlay.ts        # HUD canvas (boss HP, cảnh báo, viền đỏ khi HP thấp) & DOM dirty-check thanh HP, đồng hồ, cấp/EXP
-      PlayerSystem.ts      # Di chuyển, nghiêng tàu, lửa đẩy, lóe nòng, nháy khi trúng đạn, bắn, bất tử và né
+      PlayerSystem.ts      # Di chuyển, nghiêng tàu, lửa đẩy, lóe nòng, nháy khi trúng đạn, giữ bắn, bất tử và né
       EnemySystem.ts       # Sinh 4 hình quái theo bậc số quái đang sống, HP, hành vi theo pha, screen wrap, trôi vào giữa, chống đè nhau
       BossSystem.ts        # Spawn, di chuyển, pattern đạn, hit punch của Boss
-      CollisionSystem.ts   # Quản lý Arcade overlap, hit-stop Boss, quái chỉ chết khi thật sự gây sát thương, gỡ collider boss, báo quái bị đạn hạ (rơi hạt EXP)
+      CollisionSystem.ts   # Quản lý Arcade overlap giữa người chơi và quái/Boss/đạn địch
+      DamageSystem.ts      # Nơi duy nhất gây sát thương lên quái/Boss, số nhảy, hiệu ứng chết, hit-stop Boss, rơi hạt EXP
+      SkillSystem.ts       # Điều phối hồi chiêu theo simTime và 6 hành vi kỹ năng trong skills/
+      skills/              # 6 kỹ năng GĐ5 (energyBolt, sniperShot, electricShock, fireBomb, wingman, energyOrb) + skillTargets.ts
       ExpOrbSystem.ts      # Hạt EXP 3 cỡ (pool 50, không physics body): văng rồi hút cong vào tàu, gộp khi vượt trần, nhặt theo khoảng cách
       LevelUpSystem.ts     # Cộng EXP, hàng đợi lên cấp, dừng game để chọn thẻ (3 thẻ, thuộc tính mốc, chọn 1/2)
-      CardSystem.ts        # Rút thẻ kỹ năng, áp lựa chọn vào ctx.ownedSkills, reset EXP/cấp/kỹ năng mỗi ván
+      CardSystem.ts        # Rút thẻ kỹ năng, áp lựa chọn vào ctx.ownedSkills, hỗ trợ DEV_GRANT_SKILLS, reset EXP/cấp/kỹ năng mỗi ván
 ```
 
 `public/fonts/` chứa font (D-DIN chỉ cho số, Barlow cho mọi chữ còn lại, giấy phép OFL kèm theo); `@font-face` nằm trong `src/style.css`, chuỗi font và danh sách nạp trước ở `GAME_CONFIG.FONT`.

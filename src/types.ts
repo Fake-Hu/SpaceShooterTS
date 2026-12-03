@@ -82,14 +82,18 @@ export interface SkillEffect {
   // "Số lượng +N" và "Số lượng xN".
   quantityAdd?: number;
   quantityMul?: number;
-  // Cộng vào điểm hồi chiêu thô X của kỹ năng ("Hồi chiêu −X%" là +X; "Hồi chiêu +X%" là −X, §2 mục 5 và 21).
+  // Cộng vào điểm hồi chiêu thô X của kỹ năng ("Hồi chiêu −N%" là +X, luôn ≥ 0 và qua soft lock, §2 mục 5 & §5).
   cdrRaw?: number;
+  // Cộng dồn vào hệ số làm chậm hồi chiêu ("Hồi chiêu +N%", vd +50% → 0.5), nhân (1 + tổng) tách riêng khỏi X (§2 mục 21).
+  cooldownSlow?: number;
   // Chỉnh thẳng hồi chiêu gốc theo giây, không qua X ("Hồi chiêu gốc −0.075s" là -0.075).
   cooldownAddSec?: number;
   // Cộng % vào hệ số riêng của kích cỡ, phạm vi nổ, tốc độ bay.
   sizeBonus?: number;
   rangeBonus?: number;
   speedBonus?: number;
+  // Chỉnh thẳng thời lượng hiệu ứng theo giây ("Thời lượng +0.5s" là 0.5).
+  durationAddSec?: number;
 }
 
 export interface SkillAttrOption {
@@ -116,6 +120,13 @@ export interface OwnedSkillState {
   level: number;
   chosenAttrs: Record<number, string>;
   dualPicks: Record<number, number>;
+}
+
+export interface DevSkillGrant {
+  id: SkillId;
+  level: number;
+  chosenAttrs?: Record<number, string>;
+  dualPicks?: Record<number, number>;
 }
 
 // GĐ3 (ROGUELITE_PLAN §7): Spawner 3 tầng (Túi ngẫu nhiên, Format Wave, Boss Wave).

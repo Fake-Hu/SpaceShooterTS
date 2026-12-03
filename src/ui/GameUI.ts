@@ -12,6 +12,7 @@ export interface LevelUpCardView {
   badge: string;
   desc: string;
   isMilestone: boolean;
+  isUpgrade?: boolean;
 }
 
 export class GameUI {
@@ -220,7 +221,11 @@ export class GameUI {
         const card = cards[i];
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = card.isMilestone ? "skill-card is-milestone" : "skill-card";
+        btn.className = card.isMilestone
+          ? "skill-card is-milestone"
+          : card.isUpgrade
+            ? "skill-card is-upgrade"
+            : "skill-card";
 
         const badgeEl = document.createElement("span");
         badgeEl.className = "skill-card-badge";

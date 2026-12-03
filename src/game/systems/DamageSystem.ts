@@ -94,7 +94,10 @@ export class DamageSystem {
       this.callbacks.onBossDeath(bx, by);
       c.soundMgr.playExplosion(true);
       this.callbacks.onFloatingText(bx, by, "BOSS BỊ HẠ!", "#facc15");
-      c.soundMgr.setBossMusic(false);
+      const nextTrack = c.soundMgr.advanceRunTrack();
+      if (nextTrack?.title) {
+        c.ui.showNowPlaying(nextTrack.title, GAME_CONFIG.MUSIC.NOW_PLAYING_DURATION_MS || 3000);
+      }
       return true;
     }
     this.callbacks.onHit(x, y);

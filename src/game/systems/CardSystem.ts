@@ -43,7 +43,22 @@ export class CardSystem {
     c.levelUpQueue = 0;
     c.pendingCardMode = "cards";
     c.ownedSkills.clear();
-    c.ownedSkills.set("energyBolt", { level: 1, chosenAttrs: {}, dualPicks: {} });
+
+    const devGrants = GAME_CONFIG.DEV_GRANT_SKILLS;
+    if (devGrants.length === 0) {
+      c.ownedSkills.set("energyBolt", { level: 1, chosenAttrs: {}, dualPicks: {} });
+      return;
+    }
+
+    for (const grant of devGrants) {
+      const spec = SKILL_SPECS[grant.id];
+      const level = Math.max(1, Math.min(spec.maxLevel, Math.floor(grant.level)));
+      c.ownedSkills.set(grant.id, {
+        level,
+        chosenAttrs: grant.chosenAttrs ? { ...grant.chosenAttrs } : {},
+        dualPicks: grant.dualPicks ? { ...grant.dualPicks } : {}
+      });
+    }
   }
 
   canOfferCards(): boolean {
@@ -136,23 +151,6 @@ export class CardSystem {
       state.dualPicks[level] = optionIndex;
     }
     this.ctx.pendingCardMode = "cards";
-  }
-
-  // Hệ số sát thương tạm cho Đạn Năng Lượng trong GĐ4 trước khi GĐ5 cài SkillSystem đầy đủ.
-  getTempEnergyMultiplier(): number {
-    const spec = SKILL_SPECS.energyBolt;
-    const state = this.ctx.ownedSkills.get("energyBolt");
-    if (!state) return spec.baseDamageMul;
-
-    let damageBonus = 0;
-    if (state.level >= 3) damageBonus += 1.0;
-    if (state.dualPicks[6] === 1) damageBonus += 1.0;
-    if (state.dualPicks[7] === 1) damageBonus += 1.0;
-    if (state.chosenAttrs[5] === "wolfram") damageBonus += 0.8;
-    if (state.chosenAttrs[9] === "detonator") damageBonus += 0.8;
-    if (state.chosenAttrs[9] === "scatter") damageBonus += 0.5;
-
-    return spec.baseDamageMul * (1 + damageBonus);
   }
 
   private buildChoice(skillId: SkillId): SkillLevelChoice {

@@ -1,10 +1,12 @@
-import type { EnemyShape, EnemyTier, ExpOrbSize, MusicTrack } from "./types";
+import type { DevSkillGrant, EnemyShape, EnemyTier, ExpOrbSize, MusicTrack } from "./types";
 
 // Hệ số phóng kích cỡ hình ảnh (chủ dự án chốt 2026-12-01): quái x1,6, người chơi x1,15, Boss x1,3 so với kích cỡ gốc.
 // Đổi số ở đây là đủ: kích cỡ sprite, hitbox và texture đều theo.
 const PLAYER_SCALE = 1.15;
 const ENEMY_SCALE = 1.6;
 const BOSS_SCALE = 1.3;
+// Sốc Điện gấp đôi độ dài (260 -> 520 px); Bầy Đàn của Trợ Thủ dùng chung bán kính này.
+const ELECTRIC_SHOCK_BASE_LENGTH_PX = 520;
 
 function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT: number } {
   return { WIDTH: Math.round(width * ENEMY_SCALE), HEIGHT: Math.round(height * ENEMY_SCALE) };
@@ -13,8 +15,11 @@ function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT
 export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
   CANVAS_HEIGHT: 1280,
-  // GĐ4 (§2 mục 8, §8.2): tạm thời giới hạn ở Lv35 cho tới khi toàn bộ kỹ năng hoàn thiện.
-  LEVEL_CAP_TEMP: 35,
+  // GĐ4 (§2 mục 8, §8.2): tạm thời giới hạn ở Lv40 cho tới khi toàn bộ kỹ năng hoàn thiện.
+  LEVEL_CAP_TEMP: 40,
+  // GĐ5 (test nhanh mốc kỹ năng): để mảng rỗng `[]` khi chơi thường.
+  // Ví dụ test: [{ id: "energyBolt", level: 9, chosenAttrs: { 5: "wolfram", 9: "detonator" }, dualPicks: { 6: 0, 7: 1 } }]
+  DEV_GRANT_SKILLS: [] as readonly DevSkillGrant[],
 
   PHYSICS: {
     MAX_DELTA_MS: 50,
@@ -33,7 +38,6 @@ export const GAME_CONFIG = {
     TEXTURE_PAD: 10,
     SPEED: 7.5,
     MAX_HP: 100,
-    SHOOT_COOLDOWN_MS: 180,
     INVINCIBLE_MS: 1200,
     // Né thành công (GĐ2): dùng chung `invincibleUntil` (nhấp nháy như khi bị đánh) nhưng ngắn hơn INVINCIBLE_MS.
     DODGE_INVINCIBLE_MS: 600,
@@ -44,15 +48,152 @@ export const GAME_CONFIG = {
   },
 
   BULLET: {
-    WIDTH: 7,
-    HEIGHT: 22,
-    // Phần mở rộng texture đạn để chứa hào quang và đuôi vệt mờ phía sau (hitbox giữ nguyên WIDTH x HEIGHT ở đầu đạn).
-    TEXTURE_PAD_X: 9,
-    TEXTURE_PAD_TOP: 8,
-    TRAIL_LEN: 26,
-    SPEED: 14,
-    // Tạm thời (GĐ2): bội số sát thương của viên đạn thẳng (= Đạn Năng Lượng Lv1, 100%). GĐ5 thay bằng SkillSystem.
-    TEMP_SKILL_MULTIPLIER: 1
+    WIDTH: 9,
+    HEIGHT: 26,
+    // Phần mở rộng texture đạn để chứa hào quang rực và đuôi vệt mờ phía sau (Đạn Năng Lượng).
+    TEXTURE_PAD_X: 16,
+    TEXTURE_PAD_TOP: 14,
+    TRAIL_LEN: 38,
+    SPEED: 15.4
+  },
+
+  // GĐ5: thông số hình ảnh, pool và hành vi của 6 kỹ năng (cân bằng khớp HP quái hiện tại).
+  SKILLS: {
+    ENERGY_BOLT: {
+      POOL_SIZE: 200,
+      HIT_RADIUS: 12,
+      PARALLEL_SPACING_PX: 14,
+      SCATTER_CONE_DEG: 85,
+      HOMING_TURN_RATE_RAD: 5.5,
+      DETONATOR_AOE_RADIUS_PX: 85,
+      DETONATOR_RING_MS: 220,
+      DETONATOR_RING_COLOR: 0xf97316,
+      DETONATOR_CORE_RING_COLOR: 0xfde047,
+      HOMING_COLOR: 0xe879f9,
+      WOLFRAM_COLOR: 0xbae6fd,
+      WOLFRAM_PIERCE_RING_PX: 24,
+      WOLFRAM_PIERCE_RING_MS: 110
+    },
+    WINGMAN: {
+      POOL_MAX_DRONES: 8,
+      BULLET_POOL_SIZE: 128,
+      DRONE_TEX_PX: 32,
+      BULLET_TEX_W: 32,
+      BULLET_TEX_H: 44,
+      BULLET_HIT_RADIUS: 12,
+      BULLET_SPEED: 18.2,
+      ORBIT_RADIUS_PX: 64,
+      ORBIT_ANGULAR_SPEED: 1.6,
+      CHAIN_INTERVAL_MS: 100,
+      LEGION_COOLDOWN_REDUCTION_PER_QTY_SEC: 0.04,
+      SWARM_DASH_SPEED: 18,
+      SWARM_RETURN_SPEED: 14,
+      SWARM_HIT_RADIUS: 18,
+      SWARM_RANGE_PX: ELECTRIC_SHOCK_BASE_LENGTH_PX,
+      SWARM_SLASH_RING_PX: 34,
+      SWARM_SLASH_RING_MS: 140,
+      FUSION_BASE_SHOTS: 1,
+      FUSION_SHOTS_PER_WINGMAN: 10,
+      FUSION_CONE_DEG: 85,
+      FUSION_SCALE: 1.45,
+      LEGION_COLOR: 0x38bdf8,
+      SWARM_COLOR: 0xf43f5e,
+      FUSION_COLOR: 0xfacc15
+    },
+    FIRE_BOMB: {
+      POOL_SIZE: 36,
+      CLOUD_POOL_SIZE: 18,
+      TEXTURE_PX: 50,
+      CLOUD_TEXTURE_PX: 128,
+      HIT_RADIUS: 17,
+      SPEED: 11.4,
+      TARGET_CONE_DEG: 85,
+      EXPLOSION_RADIUS_PX: 110,
+      EXPLOSION_RING_MS: 280,
+      BASE_COLOR: 0xf97316,
+      EXPLOSION_RING_COLOR: 0xf97316,
+      CORROSIVE_COLOR: 0x84cc16,
+      THERMONUCLEAR_COLOR: 0x38bdf8,
+      THERMONUCLEAR_CORE_COLOR: 0xe879f9,
+      FIREWORKS_COLORS: [0xf472b6, 0xfacc15, 0x38bdf8] as readonly number[],
+      FIREWORKS_SPLIT_RING_COLOR: 0xfde047,
+      GAS_BASE_DURATION_MS: 3000,
+      GAS_TICK_MS: 500,
+      GAS_DAMAGE_RATIO_PER_TICK: 0.5,
+      THERMONUCLEAR_PER_QTY: 0.15,
+      FIREWORKS_SPLIT_DELAY_MS: 200,
+      FIREWORKS_SPREAD_DEG: 40,
+      FIREWORKS_SUB_COUNT: 3
+    },
+    ENERGY_ORB: {
+      POOL_SIZE: 72,
+      TEXTURE_PX: 42,
+      HIT_RADIUS: 12,
+      BASE_DURATION_MS: 750,
+      FADE_OUT_MS: 100,
+      CHAIN_INTERVAL_MS: 100,
+      SPEED: 8.8,
+      CONE_DEG: 55,
+      FLARE_CONE_DEG: 85,
+      RETURN_SPEED: 14,
+      RETURN_CAPTURE_RADIUS_PX: 24,
+      FLARE_RADIUS_PX: 80,
+      FLARE_DAMAGE_MUL: 2,
+      FLARE_RING_MS: 240,
+      BASE_COLOR: 0xfacc15,
+      MAGNETIC_COLOR: 0xc084fc,
+      MAGNETIC_RETURN_COLOR: 0xe879f9,
+      FLARE_ORB_COLOR: 0xf97316,
+      FLARE_COLOR: 0xfb7185,
+      CHARGED_ORB_COLOR: 0x38bdf8,
+      CHARGED_TICK_MS: 450,
+      CHARGED_ZAP_INTERVAL_MS: 450,
+      CHARGED_ZAP_RANGE_PX: 143,
+      CHARGED_ZAP_BOLT_POOL_SIZE: 48,
+      CHARGED_ZAP_BOLT_DURATION_MS: 150,
+      CHARGED_ZAP_BOLT_COLOR: 0x38bdf8
+    },
+    ELECTRIC_SHOCK: {
+      BOLT_POOL_SIZE: 48,
+      BASE_LENGTH_PX: ELECTRIC_SHOCK_BASE_LENGTH_PX,
+      BASE_HALF_WIDTH_PX: 14,
+      BOLT_DURATION_MS: 180,
+      CONE_FALLBACK_DEG: 50,
+      INDUCTION_CHAIN_MIN: 1,
+      INDUCTION_CHAIN_MAX: 3,
+      INDUCTION_CHAIN_RANGE_PX: 220,
+      INDUCTION_COLOR: 0x2dd4bf,
+      INDUCTION_CHAIN_COLOR: 0x67e8f9,
+      INDUCTION_SPARK_RING_PX: 22,
+      SUPERCONDUCTOR_HIT_RING_PX: 30,
+      HIGH_VOLTAGE_COLOR: 0xfacc15,
+      COLOR: 0x38bdf8,
+      SUPERCONDUCTOR_COLOR: 0xc084fc
+    },
+    SNIPER_SHOT: {
+      BEAM_POOL_SIZE: 32,
+      BEAM_DURATION_MS: 150,
+      BEAM_WIDTH_PX: 5,
+      BEAM_COLOR: 0xfde047,
+      STARDUST_MIN_BURSTS: 1,
+      STARDUST_MAX_BURSTS: 3,
+      STARDUST_BURST_INTERVAL_MS: 110,
+      STARDUST_COLORS: [0x67e8f9, 0xe879f9] as readonly number[],
+      CARPET_RADIUS_PX: 95,
+      CARPET_CONE_DEG: 85,
+      CARPET_MIN_RANGE_PX: 180,
+      CARPET_MAX_RANGE_PX: 860,
+      CARPET_SHOT_INTERVAL_MS: 70,
+      CARPET_COLOR: 0xf43f5e,
+      CARPET_RING_COLOR: 0xfb7185,
+      EXCAVATE_BASE_RADIUS_MUL: 2.5,
+      EXCAVATE_RADIUS_PER_QTY: 0.2,
+      EXCAVATE_CORE_RATIO: 0.45,
+      EXCAVATE_OUTER_DAMAGE_RATIO: 0.5,
+      EXCAVATE_RING_MS: 320,
+      EXCAVATE_COLOR: 0xf97316,
+      EXCAVATE_CORE_RING_COLOR: 0xfde047
+    }
   },
 
   // Juice-1 (ROGUELITE_PLAN, mục Juice-1): cảm giác đã tay. Mỗi hiệu ứng có hệ số riêng để chỉnh; đặt 0 để tắt.
@@ -127,7 +268,7 @@ export const GAME_CONFIG = {
       FIREBALL: { POOL_SIZE: 32, TEXTURE_PX: 128, START_RATIO: 0.25 },
       // Sóng xung kích: vòng mảnh nở nhanh rồi mờ, sống lâu hơn cầu lửa. Đường kính cỡ cuối = RING_RADIUS * 2
       // (vòng vẽ trong texture chiếm khoảng 0,8 cỡ đó).
-      SHOCKWAVE: { POOL_SIZE: 8, TEXTURE_PX: 128, START_RATIO: 0.2, COLOR: "#fb923c" },
+      SHOCKWAVE: { POOL_SIZE: 36, TEXTURE_PX: 128, START_RATIO: 0.2, COLOR: "#fb923c" },
       // Tàn lửa: hạt nhỏ giảm tốc theo hàm mũ (vận tốc nhân exp(-DRAG * giây)). Màu chọn ngẫu nhiên trong SPARK_COLORS
       // (số 0xRRGGBB). SPARK_RESERVE_BURSTS: số đợt nổ cấp trước cho mỗi emitter theo bậc. Số lượng, tốc độ,
       // thời gian sống nằm trong bảng TIER.
@@ -359,8 +500,8 @@ export const GAME_CONFIG = {
       super: 10,
       boss: 25
     } satisfies Record<EnemyTier, number>,
-    TIME_GROWTH_PER_MINUTE: 1.1,
-    LEVEL_STEP: 0.01,
+    TIME_GROWTH_PER_MINUTE: 1.3,
+    LEVEL_STEP: 0.04,
     LEVEL_SCALE_CAP: 100,
     MAX_REDUCTION: 0.9,
     MS_PER_MINUTE: 60000
@@ -512,7 +653,9 @@ export const GAME_CONFIG = {
     HIT_FLASH_STRENGTH: 0.3,
     WARNING_DURATION_MS: 2200,
     SHOOT_INTERVAL_MS: 1150,
-    BULLET_SPEED: 6.4
+    BULLET_SPEED: 6.4,
+    BULLET_PINK_RADIUS: 8,
+    BULLET_ORANGE_RADIUS: 10
   },
 
   // Font (§11b). Các family khai báo bằng @font-face trong style.css (file ở public/fonts/).
@@ -569,6 +712,7 @@ export const GAME_CONFIG = {
     CROSSFADE_MS: 600,
     SYNC_THRESHOLD_SEC: 0.04,
     NOW_PLAYING_DURATION_MS: 3000,
+    RUN_TRACK_COUNT: 3,
     TRACKS: [
       {
         id: "ablaze",

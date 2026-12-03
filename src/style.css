@@ -1019,6 +1019,33 @@ body {
   border-color: rgba(250, 204, 21, 0.55);
 }
 
+.skill-card.is-upgrade {
+  background: linear-gradient(155deg, rgba(20, 42, 14, 0.92), rgba(2, 6, 23, 0.96));
+  border-color: rgba(163, 230, 53, 0.72);
+  box-shadow: 0 0 20px rgba(132, 204, 22, 0.2), inset 0 0 14px rgba(163, 230, 53, 0.08);
+}
+
+.skill-card.is-upgrade:hover,
+.skill-card.is-upgrade:focus-visible {
+  border-color: #bef264;
+  box-shadow: 0 0 24px rgba(163, 230, 53, 0.4), inset 0 0 18px rgba(163, 230, 53, 0.14);
+}
+
+.skill-card.is-upgrade .skill-card-badge {
+  color: #bef264;
+  background: rgba(132, 204, 22, 0.16);
+  border-color: rgba(163, 230, 53, 0.5);
+}
+
+.skill-card.is-upgrade .skill-card-title {
+  color: #ecfccb;
+}
+
+.skill-card.is-upgrade .skill-card-key {
+  color: #a3e635;
+  border-color: rgba(163, 230, 53, 0.5);
+}
+
 /* ===== Game Over & Victory ===== */
 .gameover-title {
   color: var(--danger) !important;

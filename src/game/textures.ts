@@ -7,6 +7,12 @@ import { drawShipShape } from "./shipShape";
 
 export const PLAYER_TEXTURE_KEY = "ship_player";
 export const BULLET_TEXTURE_KEY = "bullet_player";
+export const BULLET_WOLFRAM_TEXTURE_KEY = "bullet_wolfram";
+export const BULLET_SMG_TEXTURE_KEY = "bullet_smg";
+export const BULLET_HOMING_TEXTURE_KEY = "bullet_homing";
+export const BULLET_DETONATOR_TEXTURE_KEY = "bullet_detonator";
+export const BULLET_SCATTER_TEXTURE_KEY = "bullet_scatter";
+export const BULLET_RAPID_TEXTURE_KEY = "bullet_rapid";
 // Hiệu ứng nổ, trúng đạn, tàu & đạn (Juice-1).
 export const FX_FIREBALL_TEXTURE_KEY = "fx_fireball";
 export const FX_RING_TEXTURE_KEY = "fx_ring";
@@ -15,6 +21,25 @@ export const FX_SPARK_TEXTURE_KEY = "fx_spark";
 export const FX_THRUSTER_TEXTURE_KEY = "fx_thruster";
 export const FX_MUZZLE_TEXTURE_KEY = "fx_muzzle";
 export const FX_LOW_HP_TEXTURE_KEY = "fx_low_hp";
+// Texture kỹ năng (GĐ5).
+export const SKILL_FIRE_BOMB_TEXTURE_KEY = "skill_fire_bomb";
+export const SKILL_FIRE_BOMB_CORROSIVE_KEY = "skill_fire_bomb_corrosive";
+export const SKILL_FIRE_BOMB_THERMO_KEY = "skill_fire_bomb_thermo";
+export const SKILL_FIRE_BOMB_FW_PINK_KEY = "skill_fire_bomb_fw_pink";
+export const SKILL_FIRE_BOMB_FW_GOLD_KEY = "skill_fire_bomb_fw_gold";
+export const SKILL_FIRE_BOMB_FW_CYAN_KEY = "skill_fire_bomb_fw_cyan";
+export const SKILL_GAS_CLOUD_TEXTURE_KEY = "skill_gas_cloud";
+export const SKILL_WINGMAN_TEXTURE_KEY = "skill_wingman_drone";
+export const SKILL_WINGMAN_LEGION_TEXTURE_KEY = "skill_wingman_drone_legion";
+export const SKILL_WINGMAN_SWARM_TEXTURE_KEY = "skill_wingman_drone_swarm";
+export const SKILL_WINGMAN_FUSION_TEXTURE_KEY = "skill_wingman_drone_fusion";
+export const SKILL_WINGMAN_BULLET_TEXTURE_KEY = "skill_wingman_bullet";
+export const SKILL_WINGMAN_BULLET_LEGION_KEY = "skill_wingman_bullet_legion";
+export const SKILL_WINGMAN_BULLET_FUSION_KEY = "skill_wingman_bullet_fusion";
+export const SKILL_ENERGY_ORB_TEXTURE_KEY = "skill_energy_orb";
+export const SKILL_ENERGY_ORB_MAGNETIC_KEY = "skill_energy_orb_magnetic";
+export const SKILL_ENERGY_ORB_FLARE_KEY = "skill_energy_orb_flare";
+export const SKILL_ENERGY_ORB_CHARGED_KEY = "skill_energy_orb_charged";
 
 export function enemyTextureKey(shape: EnemyShape, hit = false): string {
   return hit ? `enemy_${shape}_hit` : `enemy_${shape}`;
@@ -64,52 +89,116 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     }
   );
 
-  // 2. Đạn người chơi (đầu năng lượng lõi trắng + hào quang cyan + đuôi vệt mờ dần phía sau)
+  // 2. Đạn người chơi (hào quang ADD rực sáng, cánh năng lượng, sợi lõi trắng nóng + đuôi plasma)
   const b = GAME_CONFIG.BULLET;
   const bTexW = b.WIDTH + b.TEXTURE_PAD_X * 2;
   const bTexH = b.TEXTURE_PAD_TOP + b.HEIGHT + b.TRAIL_LEN;
   const bCx = bTexW / 2;
   const bTop = b.TEXTURE_PAD_TOP;
-  createCanvasTexture(scene, BULLET_TEXTURE_KEY, bTexW, bTexH, (ctx) => {
-    ctx.save();
-    // Đuôi vệt mờ dần
-    const tailGrad = ctx.createLinearGradient(bCx, bTop + b.HEIGHT * 0.4, bCx, bTexH);
-    tailGrad.addColorStop(0, "rgba(56, 189, 248, 0.85)");
-    tailGrad.addColorStop(0.45, "rgba(34, 211, 238, 0.35)");
-    tailGrad.addColorStop(1, "rgba(34, 211, 238, 0)");
-    ctx.fillStyle = tailGrad;
-    ctx.beginPath();
-    ctx.moveTo(bCx - b.WIDTH * 0.45, bTop + b.HEIGHT * 0.45);
-    ctx.lineTo(bCx + b.WIDTH * 0.45, bTop + b.HEIGHT * 0.45);
-    ctx.lineTo(bCx + 1.2, bTexH);
-    ctx.lineTo(bCx - 1.2, bTexH);
-    ctx.closePath();
-    ctx.fill();
+  const drawBoltVariant = (
+    key: string,
+    headColor: string,
+    tailRgb: string,
+    style: "normal" | "rail" | "crescent" | "warhead" = "normal"
+  ): void => {
+    createCanvasTexture(scene, key, bTexW, bTexH, (ctx) => {
+      ctx.save();
+      // Hào quang rộng quanh đầu đạn để kích hoạt Bloom mượt mà
+      const headCy = bTop + b.HEIGHT * 0.48;
+      const aura = ctx.createRadialGradient(bCx, headCy, 1, bCx, headCy, b.WIDTH * 1.9);
+      aura.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+      aura.addColorStop(0.32, `rgba(${tailRgb}, 0.72)`);
+      aura.addColorStop(0.68, `rgba(${tailRgb}, 0.22)`);
+      aura.addColorStop(1, `rgba(${tailRgb}, 0)`);
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, bTexW, bTop + b.HEIGHT + 12);
 
-    // Đầu đạn mũi nhọn cyan có glow + lõi trắng rực (bắt Bloom)
-    ctx.fillStyle = "#22d3ee";
-    ctx.shadowColor = "#22d3ee";
-    ctx.shadowBlur = 7;
-    ctx.beginPath();
-    ctx.moveTo(bCx, bTop);
-    ctx.lineTo(bCx + b.WIDTH / 2 + 1, bTop + b.HEIGHT * 0.52);
-    ctx.lineTo(bCx + b.WIDTH * 0.32, bTop + b.HEIGHT);
-    ctx.lineTo(bCx - b.WIDTH * 0.32, bTop + b.HEIGHT);
-    ctx.lineTo(bCx - b.WIDTH / 2 - 1, bTop + b.HEIGHT * 0.52);
-    ctx.closePath();
-    ctx.fill();
+      // Đuôi plasma hai lớp (ngoài mềm + lõi mảnh sáng)
+      const tailGrad = ctx.createLinearGradient(bCx, headCy, bCx, bTexH);
+      tailGrad.addColorStop(0, `rgba(${tailRgb}, 0.92)`);
+      tailGrad.addColorStop(0.4, `rgba(${tailRgb}, 0.42)`);
+      tailGrad.addColorStop(1, `rgba(${tailRgb}, 0)`);
+      ctx.fillStyle = tailGrad;
+      ctx.beginPath();
+      ctx.moveTo(bCx - b.WIDTH * 0.5, headCy);
+      ctx.lineTo(bCx + b.WIDTH * 0.5, headCy);
+      ctx.lineTo(bCx + 1.4, bTexH);
+      ctx.lineTo(bCx - 1.4, bTexH);
+      ctx.closePath();
+      ctx.fill();
 
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(bCx, bTop + 2);
-    ctx.lineTo(bCx + b.WIDTH * 0.3, bTop + b.HEIGHT * 0.52);
-    ctx.lineTo(bCx, bTop + b.HEIGHT * 0.9);
-    ctx.lineTo(bCx - b.WIDTH * 0.3, bTop + b.HEIGHT * 0.52);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  });
+      const filamentGrad = ctx.createLinearGradient(bCx, headCy, bCx, bTexH * 0.88);
+      filamentGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      filamentGrad.addColorStop(0.45, `rgba(${tailRgb}, 0.55)`);
+      filamentGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = filamentGrad;
+      ctx.beginPath();
+      ctx.moveTo(bCx - 1.6, headCy);
+      ctx.lineTo(bCx + 1.6, headCy);
+      ctx.lineTo(bCx, bTexH * 0.88);
+      ctx.closePath();
+      ctx.fill();
+
+      // Thân mũi nhọn neon + cánh phụ theo từng biến thể
+      ctx.fillStyle = headColor;
+      ctx.shadowColor = headColor;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(bCx, bTop - 1);
+      ctx.lineTo(bCx + b.WIDTH * 0.68, bTop + b.HEIGHT * 0.52);
+      ctx.lineTo(bCx + b.WIDTH * 0.3, bTop + b.HEIGHT);
+      ctx.lineTo(bCx, bTop + b.HEIGHT * 0.82);
+      ctx.lineTo(bCx - b.WIDTH * 0.3, bTop + b.HEIGHT);
+      ctx.lineTo(bCx - b.WIDTH * 0.68, bTop + b.HEIGHT * 0.52);
+      ctx.closePath();
+      ctx.fill();
+
+      if (style === "rail") {
+        ctx.shadowBlur = 6;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bCx - b.WIDTH * 0.72, bTop + b.HEIGHT * 0.22);
+        ctx.lineTo(bCx - b.WIDTH * 0.72, bTop + b.HEIGHT * 0.96);
+        ctx.moveTo(bCx + b.WIDTH * 0.72, bTop + b.HEIGHT * 0.22);
+        ctx.lineTo(bCx + b.WIDTH * 0.72, bTop + b.HEIGHT * 0.96);
+        ctx.stroke();
+      } else if (style === "crescent") {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bCx - b.WIDTH * 0.85, bTop + b.HEIGHT * 0.75);
+        ctx.quadraticCurveTo(bCx, bTop + b.HEIGHT * 0.12, bCx + b.WIDTH * 0.85, bTop + b.HEIGHT * 0.75);
+        ctx.stroke();
+      } else if (style === "warhead") {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bCx, bTop + b.HEIGHT * 0.52, b.WIDTH * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Lõi trắng rực sáng ở tâm mũi đạn
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(bCx, bTop + 2);
+      ctx.lineTo(bCx + b.WIDTH * 0.34, bTop + b.HEIGHT * 0.5);
+      ctx.lineTo(bCx, bTop + b.HEIGHT * 0.9);
+      ctx.lineTo(bCx - b.WIDTH * 0.34, bTop + b.HEIGHT * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+  };
+  drawBoltVariant(BULLET_TEXTURE_KEY, "#22d3ee", "34, 211, 238");
+  drawBoltVariant(BULLET_WOLFRAM_TEXTURE_KEY, "#bae6fd", "186, 230, 253", "rail");
+  drawBoltVariant(BULLET_SMG_TEXTURE_KEY, "#34d399", "52, 211, 153");
+  drawBoltVariant(BULLET_HOMING_TEXTURE_KEY, "#e879f9", "232, 121, 249", "crescent");
+  drawBoltVariant(BULLET_DETONATOR_TEXTURE_KEY, "#f97316", "249, 115, 22", "warhead");
+  drawBoltVariant(BULLET_SCATTER_TEXTURE_KEY, "#facc15", "250, 204, 21");
+  drawBoltVariant(BULLET_RAPID_TEXTURE_KEY, "#f43f5e", "244, 63, 94");
 
   // 3. Quái (4 hình neon; mỗi hình có bản bình thường, bản nháy trắng khi trúng đạn và bản cảnh báo telegraph)
   const enemyPad = GAME_CONFIG.ENEMY.TEXTURE_PAD;
@@ -178,8 +267,8 @@ export function generateGameTextures(scene: Phaser.Scene): void {
       ctx.restore();
     });
   };
-  drawEnemyBullet("ebullet_pink", "#fb7185", 7);
-  drawEnemyBullet("ebullet_orange", "#f97316", 9);
+  drawEnemyBullet("ebullet_pink", "#fb7185", GAME_CONFIG.BOSS.BULLET_PINK_RADIUS);
+  drawEnemyBullet("ebullet_orange", "#f97316", GAME_CONFIG.BOSS.BULLET_ORANGE_RADIUS);
 
   // 6. Boss (giáp đa giác phân mảng phong cách Nova Drift: thân tối, khe năng lượng, pháo cánh và lõi trắng).
   // Bản nháy (flashStrength > 0) phủ trắng lên phần đã vẽ để chớp sáng rõ khi trúng đạn.
@@ -644,4 +733,196 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.fill();
     ctx.restore();
   });
+
+  // 13. Texture kỹ năng (GĐ5): Bom Lửa sao plasma, Khí Ăn Mòn, Trợ Thủ + đạn, Hạt Năng Lượng tinh thể.
+  const bombPx = GAME_CONFIG.SKILLS.FIRE_BOMB.TEXTURE_PX;
+  const bombC = bombPx / 2;
+  const drawFireBombVariant = (key: string, ringColor: string, haloRgb: string): void => {
+    createCanvasTexture(scene, key, bombPx, bombPx, (ctx) => {
+      ctx.save();
+      const halo = ctx.createRadialGradient(bombC, bombC, 1, bombC, bombC, bombC);
+      halo.addColorStop(0, "rgba(255, 255, 255, 1)");
+      halo.addColorStop(0.28, `rgba(${haloRgb}, 0.92)`);
+      halo.addColorStop(0.62, `rgba(${haloRgb}, 0.48)`);
+      halo.addColorStop(1, `rgba(${haloRgb}, 0)`);
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, bombPx, bombPx);
+
+      // Vòng năng lượng ngoài + 4 tia sao xoay sắc nét
+      ctx.strokeStyle = ringColor;
+      ctx.shadowColor = ringColor;
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(bombC, bombC, bombC * 0.56, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 6;
+      const rOut = bombC * 0.68;
+      const rIn = bombC * 0.24;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI / 4) * i;
+        const r = i % 2 === 0 ? rOut : rIn;
+        const px = bombC + Math.cos(ang) * r;
+        const py = bombC + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+  };
+  drawFireBombVariant(SKILL_FIRE_BOMB_TEXTURE_KEY, "#fb923c", "249, 115, 22");
+  drawFireBombVariant(SKILL_FIRE_BOMB_CORROSIVE_KEY, "#a3e635", "132, 204, 22");
+  drawFireBombVariant(SKILL_FIRE_BOMB_THERMO_KEY, "#67e8f9", "56, 189, 248");
+  drawFireBombVariant(SKILL_FIRE_BOMB_FW_PINK_KEY, "#f472b6", "244, 114, 182");
+  drawFireBombVariant(SKILL_FIRE_BOMB_FW_GOLD_KEY, "#fde047", "250, 204, 21");
+  drawFireBombVariant(SKILL_FIRE_BOMB_FW_CYAN_KEY, "#38bdf8", "56, 189, 248");
+
+  const gasPx = GAME_CONFIG.SKILLS.FIRE_BOMB.CLOUD_TEXTURE_PX;
+  const gasC = gasPx / 2;
+  createCanvasTexture(scene, SKILL_GAS_CLOUD_TEXTURE_KEY, gasPx, gasPx, (ctx) => {
+    const cloud = ctx.createRadialGradient(gasC, gasC, gasC * 0.1, gasC, gasC, gasC);
+    cloud.addColorStop(0, "rgba(163, 230, 53, 0.48)");
+    cloud.addColorStop(0.55, "rgba(34, 197, 94, 0.32)");
+    cloud.addColorStop(0.85, "rgba(22, 163, 74, 0.16)");
+    cloud.addColorStop(1, "rgba(22, 163, 74, 0)");
+    ctx.fillStyle = cloud;
+    ctx.fillRect(0, 0, gasPx, gasPx);
+
+    ctx.strokeStyle = "rgba(190, 242, 100, 0.65)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(gasC, gasC, gasC * 0.9, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  const dronePx = GAME_CONFIG.SKILLS.WINGMAN.DRONE_TEX_PX;
+  const droneC = dronePx / 2;
+  const drawWingmanDrone = (key: string, edgeColor: string, bodyFill: string): void => {
+    createCanvasTexture(scene, key, dronePx, dronePx, (ctx) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(droneC, 3);
+      ctx.lineTo(dronePx - 4, dronePx - 6);
+      ctx.lineTo(droneC, dronePx - 10);
+      ctx.lineTo(4, dronePx - 6);
+      ctx.closePath();
+      ctx.fillStyle = bodyFill;
+      ctx.fill();
+      ctx.strokeStyle = edgeColor;
+      ctx.shadowColor = edgeColor;
+      ctx.shadowBlur = 6;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(droneC, droneC + 1, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  };
+  drawWingmanDrone(SKILL_WINGMAN_TEXTURE_KEY, "#34d399", "#082f49");
+  drawWingmanDrone(SKILL_WINGMAN_LEGION_TEXTURE_KEY, "#38bdf8", "#0c1e3e");
+  drawWingmanDrone(SKILL_WINGMAN_SWARM_TEXTURE_KEY, "#f43f5e", "#2d0718");
+  drawWingmanDrone(SKILL_WINGMAN_FUSION_TEXTURE_KEY, "#facc15", "#291803");
+
+  const wbW = GAME_CONFIG.SKILLS.WINGMAN.BULLET_TEX_W;
+  const wbH = GAME_CONFIG.SKILLS.WINGMAN.BULLET_TEX_H;
+  const wbC = wbW / 2;
+  const drawWingmanBullet = (key: string, bodyColor: string, glowRgb: string): void => {
+    createCanvasTexture(scene, key, wbW, wbH, (ctx) => {
+      ctx.save();
+      const aura = ctx.createRadialGradient(wbC, wbH * 0.42, 1, wbC, wbH * 0.42, wbW * 0.52);
+      aura.addColorStop(0, "rgba(255, 255, 255, 0.78)");
+      aura.addColorStop(0.45, `rgba(${glowRgb}, 0.55)`);
+      aura.addColorStop(1, `rgba(${glowRgb}, 0)`);
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, wbW, wbH);
+
+      const tailGrad = ctx.createLinearGradient(wbC, 4, wbC, wbH);
+      tailGrad.addColorStop(0, bodyColor);
+      tailGrad.addColorStop(0.55, `rgba(${glowRgb}, 0.65)`);
+      tailGrad.addColorStop(1, `rgba(${glowRgb}, 0)`);
+      ctx.fillStyle = tailGrad;
+      ctx.shadowColor = bodyColor;
+      ctx.shadowBlur = 9;
+      ctx.beginPath();
+      ctx.moveTo(wbC, 3);
+      ctx.lineTo(wbC + wbW * 0.27, wbH * 0.42);
+      ctx.lineTo(wbC + wbW * 0.09, wbH - 2);
+      ctx.lineTo(wbC, wbH * 0.78);
+      ctx.lineTo(wbC - wbW * 0.09, wbH - 2);
+      ctx.lineTo(wbC - wbW * 0.27, wbH * 0.42);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 5;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(wbC, 5);
+      ctx.lineTo(wbC + wbW * 0.13, wbH * 0.42);
+      ctx.lineTo(wbC, wbH * 0.76);
+      ctx.lineTo(wbC - wbW * 0.13, wbH * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+  };
+  drawWingmanBullet(SKILL_WINGMAN_BULLET_TEXTURE_KEY, "#34d399", "52, 211, 153");
+  drawWingmanBullet(SKILL_WINGMAN_BULLET_LEGION_KEY, "#38bdf8", "56, 189, 248");
+  drawWingmanBullet(SKILL_WINGMAN_BULLET_FUSION_KEY, "#facc15", "250, 204, 21");
+
+  const orbPx = GAME_CONFIG.SKILLS.ENERGY_ORB.TEXTURE_PX;
+  const orbC = orbPx / 2;
+  const drawEnergyOrbVariant = (key: string, ringColor: string, haloRgb: string): void => {
+    createCanvasTexture(scene, key, orbPx, orbPx, (ctx) => {
+      ctx.save();
+      const glow = ctx.createRadialGradient(orbC, orbC, 0, orbC, orbC, orbC);
+      glow.addColorStop(0, "rgba(255, 255, 255, 1)");
+      glow.addColorStop(0.28, `rgba(${haloRgb}, 0.92)`);
+      glow.addColorStop(0.65, `rgba(${haloRgb}, 0.36)`);
+      glow.addColorStop(1, `rgba(${haloRgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, orbPx, orbPx);
+
+      // Vòng plasma rực + chớp sao 4 cánh trắng ở lõi
+      ctx.strokeStyle = ringColor;
+      ctx.shadowColor = ringColor;
+      ctx.shadowBlur = 7;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(orbC, orbC, orbC * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 6;
+      const rLong = orbC * 0.56;
+      const rShort = orbC * 0.18;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI / 4) * i;
+        const r = i % 2 === 0 ? rLong : rShort;
+        const px = orbC + Math.cos(ang) * r;
+        const py = orbC + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+  };
+  drawEnergyOrbVariant(SKILL_ENERGY_ORB_TEXTURE_KEY, "#fde047", "250, 204, 21");
+  drawEnergyOrbVariant(SKILL_ENERGY_ORB_MAGNETIC_KEY, "#e879f9", "192, 132, 252");
+  drawEnergyOrbVariant(SKILL_ENERGY_ORB_FLARE_KEY, "#fb7185", "249, 115, 22");
+  drawEnergyOrbVariant(SKILL_ENERGY_ORB_CHARGED_KEY, "#67e8f9", "56, 189, 248");
 }

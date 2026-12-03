@@ -64,14 +64,16 @@ export function cdrFromRaw(rawX: number): number {
   return MAX_CDR;
 }
 
-// Hệ số nhân vào hồi chiêu gốc. X dương: qua soft lock. X âm (làm chậm, §2 mục 21): cộng thẳng,
-// ví dụ X = -0.5 → ×1.5, X = -5 → ×6.
-function cooldownMultiplier(rawX: number): number {
-  return rawX >= 0 ? 1 - cdrFromRaw(rawX) : 1 - rawX;
-}
-
-export function calculateCooldown(baseCooldown: number, rawX: number): number {
-  return baseCooldown * cooldownMultiplier(rawX);
+// §5, §2 mục 21: Cooldown thực tế = Cooldown gốc × (1 − CDR_thực(X)) × (1 + tổng làm chậm).
+// X dương qua soft lock; phần làm chậm tách riêng nên không triệt tiêu X dương và không qua soft lock.
+export function calculateCooldown(
+  baseCooldown: number,
+  rawX: number,
+  cooldownSlow = 0
+): number {
+  const cdrMul = 1 - cdrFromRaw(rawX);
+  const slowMul = 1 + Math.max(0, cooldownSlow);
+  return baseCooldown * cdrMul * slowMul;
 }
 
 // ===== GĐ5: chỉ số thực tế của một kỹ năng đang có (docs/SKILLS.md "Quy ước đọc"). =====
@@ -85,6 +87,7 @@ export interface ResolvedSkillStats {
   sizeMul: number;
   rangeMul: number;
   speedMul: number;
+  durationAddSec: number;
   // Id các thuộc tính (thẻ mốc) đã chọn, để hành vi kỹ năng rẽ nhánh.
   attrs: ReadonlySet<string>;
 }
@@ -95,10 +98,12 @@ interface SkillEffectTotals {
   quantityAdd: number;
   quantityMul: number;
   cdrRaw: number;
+  cooldownSlow: number;
   cooldownAddSec: number;
   sizeBonus: number;
   rangeBonus: number;
   speedBonus: number;
+  durationAddSec: number;
 }
 
 function addSkillEffect(totals: SkillEffectTotals, effect: SkillEffect | undefined): void {
@@ -108,16 +113,18 @@ function addSkillEffect(totals: SkillEffectTotals, effect: SkillEffect | undefin
   totals.quantityAdd += effect.quantityAdd ?? 0;
   totals.quantityMul *= effect.quantityMul ?? 1;
   totals.cdrRaw += effect.cdrRaw ?? 0;
+  totals.cooldownSlow += effect.cooldownSlow ?? 0;
   totals.cooldownAddSec += effect.cooldownAddSec ?? 0;
   totals.sizeBonus += effect.sizeBonus ?? 0;
   totals.rangeBonus += effect.rangeBonus ?? 0;
   totals.speedBonus += effect.speedBonus ?? 0;
+  totals.durationAddSec += effect.durationAddSec ?? 0;
 }
 
 // Gom hiệu ứng từ Lv2 đến `state.level` (mỗi cấp: hiệu ứng cấp + thuộc tính đã chọn + lựa chọn 1/2 đã chọn). Cấp
 // mới đạt mà chưa chọn thuộc tính thì chưa có hiệu ứng phần đó. Số lượng = (gốc + tổng cộng) × tích các "xN", làm
-// tròn, tối thiểu 1. Hồi chiêu: hồi chiêu gốc + chỉnh theo giây, rồi qua điểm X (cộng cả `extraCdrRaw` từ
-// nguồn chung) bằng `calculateCooldown`. Chỉ gọi khi đổi kỹ năng (cấp phát mảng/Set mới), không gọi mỗi frame.
+// tròn, tối thiểu 1. Hồi chiêu: hồi chiêu gốc + chỉnh theo giây, rồi nhân CDR từ X (cộng cả `extraCdrRaw` từ
+// nguồn chung) và hệ số làm chậm tách riêng qua `calculateCooldown`. Chỉ gọi khi đổi kỹ năng (không gọi mỗi frame).
 export function resolveSkillStats(
   spec: SkillSpec,
   state: OwnedSkillState,
@@ -129,10 +136,12 @@ export function resolveSkillStats(
     quantityAdd: 0,
     quantityMul: 1,
     cdrRaw: extraCdrRaw,
+    cooldownSlow: 0,
     cooldownAddSec: 0,
     sizeBonus: 0,
     rangeBonus: 0,
-    speedBonus: 0
+    speedBonus: 0,
+    durationAddSec: 0
   };
   const attrs = new Set<string>();
 
@@ -153,21 +162,30 @@ export function resolveSkillStats(
     if (dualPick !== undefined) addSkillEffect(totals, def?.dualOptions?.[dualPick]?.effect);
   }
 
-  const baseCooldownSec = Math.max(0, spec.baseCooldownSec + totals.cooldownAddSec);
+  const quantity = Math.max(
+    1,
+    Math.round((spec.baseQuantity + totals.quantityAdd) * totals.quantityMul)
+  );
+  const legionReductionSec =
+    spec.id === "wingman" && attrs.has("legion")
+      ? quantity * GAME_CONFIG.SKILLS.WINGMAN.LEGION_COOLDOWN_REDUCTION_PER_QTY_SEC
+      : 0;
+  const baseCooldownSec = Math.max(
+    0,
+    spec.baseCooldownSec + totals.cooldownAddSec - legionReductionSec
+  );
   return {
     damageMultiplier: calculateSkillMultiplier(
       spec.baseDamageMul,
       totals.damageBonus,
       totals.factors
     ),
-    quantity: Math.max(
-      1,
-      Math.round((spec.baseQuantity + totals.quantityAdd) * totals.quantityMul)
-    ),
-    cooldownMs: calculateCooldown(baseCooldownSec, totals.cdrRaw) * 1000,
-    sizeMul: 1 + totals.sizeBonus,
-    rangeMul: 1 + totals.rangeBonus,
-    speedMul: 1 + totals.speedBonus,
+    quantity,
+    cooldownMs: calculateCooldown(baseCooldownSec, totals.cdrRaw, totals.cooldownSlow) * 1000,
+    sizeMul: Math.max(0.1, 1 + totals.sizeBonus),
+    rangeMul: Math.max(0.1, 1 + totals.rangeBonus),
+    speedMul: Math.max(0.1, 1 + totals.speedBonus),
+    durationAddSec: totals.durationAddSec,
     attrs
   };
 }
@@ -415,4 +433,28 @@ export function expandBagEntries(
     }
   }
   return list;
+}
+
+// Chọn `count` bài nhạc không trùng nhau ngay khi vào trận (ưu tiên bài đầu khác `avoidFirstId` của ván trước nếu đủ bài).
+export function pickRunTracks<T extends { id: string }>(
+  tracks: readonly T[],
+  count: number,
+  avoidFirstId: string | null = null,
+  rng: () => number = Math.random
+): T[] {
+  const pool = [...tracks];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+  const pickedCount = Math.min(Math.max(0, Math.floor(count)), pool.length);
+  if (pickedCount > 0 && avoidFirstId && pool.length > 1 && pool[0].id === avoidFirstId) {
+    const swapIdx = pool.length > pickedCount ? pickedCount : 1;
+    const tmp = pool[0];
+    pool[0] = pool[swapIdx];
+    pool[swapIdx] = tmp;
+  }
+  return pool.slice(0, pickedCount);
 }

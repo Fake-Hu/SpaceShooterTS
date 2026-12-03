@@ -259,6 +259,35 @@ export class EffectsSystem {
     this.startFireball(x, y, hit.SIZE_PX, hit.MS);
   }
 
+  // Vòng nổ AoE dùng chung cho kỹ năng (tái sử dụng ringPool + fireballPool, không tạo đối tượng mới).
+  spawnSkillBlast(
+    x: number,
+    y: number,
+    radiusPx: number,
+    colorNum: number,
+    durationMs: number,
+    fireballPx = 0
+  ): void {
+    const death = GAME_CONFIG.JUICE.DEATH;
+    if (radiusPx > 0 && durationMs > 0) {
+      // Vòng vẽ trong texture chiếm ~0,8126 đường kính texture nên chia theo hệ số này để khớp bán kính thật.
+      const ringTo = (radiusPx * 2) / (death.SHOCKWAVE.TEXTURE_PX * 0.8126);
+      this.startFx(
+        this.ringPool,
+        x,
+        y,
+        ringTo * death.SHOCKWAVE.START_RATIO,
+        ringTo,
+        0.85,
+        colorNum,
+        durationMs
+      );
+    }
+    if (fireballPx > 0) {
+      this.startFireball(x, y, fireballPx, Math.min(220, durationMs));
+    }
+  }
+
   // Quái chết (Juice-1): cầu lửa cam vàng + sóng xung kích mảnh + tàn lửa + rung, mức độ theo bậc quái.
   spawnEnemyDeath(tier: EnemyTier, x: number, y: number): void {
     this.spawnDeathExplosion(tier, x, y);

@@ -18,3 +18,13 @@ Chỉ ghi khi một **quyết định hoặc thiết kế đã bị thay** và c
 - Cũ: Tam giác và Vuông có telegraph; quái trật +50% (nhắm) / +25% (không nhắm), trần ×3,5; trần 14 quái cùng lúc.
 - Mới: Tam giác và Vuông không telegraph, chỉ đi xuống; quái trật +10% / +5%, trần ×1,5 / ×1,25; sinh quái theo bậc số quái đang sống, tối đa 18.
 - Lý do: chủ dự án chốt 6 điểm khi hoàn thiện GĐ2 (sau đó chỉnh thêm Máy bay giấy đứng yên 3,5s → 2s, Vuông zic-zac ngang 1,6 → 1,0).
+
+## 2026-12-02: Hồi chiêu làm chậm tách riêng khỏi điểm hồi chiêu X
+- Cũ: "Hồi chiêu +N%" (làm chậm) là X âm cộng chung vào điểm hồi chiêu thô X (`docs/DESIGN.md` §2 mục 21 cũ).
+- Mới: tách riêng làm chậm (`cooldownSlow`) khỏi `X` (`cdrRaw`); cooldown = `(gốc + chỉnh giây) × (1 − CDR_thực(X)) × (1 + tổng làm chậm)`.
+- Lý do: chủ dự án chốt không để làm chậm triệt tiêu thẳng vào X dương (tránh việc các cấp −10% CDR bị vô nghĩa khi gặp Hợp Thể +500% hoặc phá soft lock).
+
+## 2026-12-03: Cân bằng Hạt Năng Lượng, Đạn Chùm, Trợ Thủ, Sốc Điện và HP quái
+- Cũ: Hạt Năng Lượng (xanh/tím, 0,2s, Hạt Tích Điện +0,5s, tốc độ 11, bắn cùng lúc, Pháo Sáng 360°); Đạn Chùm (Đạn Năng Lượng Lv9) số lượng ×5; Sốc Điện dài 260 px; Trợ Thủ bắn cùng lúc, Hợp Thể +15 phát/trợ thủ, Bầy Đàn toàn màn hình và phải quay về tàu; HP quái tăng 1,10^phút và +1%/cấp.
+- Mới: Hạt Năng Lượng giữ tên gốc, màu vàng, 0,75s (mờ dần 0,1s khi tắt), tốc độ 8,8 (−20%), xuyên địch 1 lần, bắn chuỗi 0,1s/phát (hết chuỗi mới hồi chiêu), Hạt Tích Điện +2,5s, Pháo Sáng tỏa 85° phía trước; Đạn Chùm ×3; Sốc Điện dài 520 px (giữ sét răng cưa, sát thương dọc tia thẳng khi chưa nâng cấp giật lan); Trợ Thủ đạn to/sáng hơn, bắn/lao theo chuỗi 0,1s (hết chuỗi mới hồi chiêu), Hợp Thể +5 phát/trợ thủ, Bầy Đàn tầm 520 px và không cần quay về tàu mới đánh tiếp; HP quái tăng 1,30^phút và +4%/cấp.
+- Lý do: chủ dự án tinh chỉnh sau khi test GĐ5.

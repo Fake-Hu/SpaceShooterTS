@@ -100,7 +100,7 @@ export interface GameContext {
   bossWarningUntil: number;
 }
 
-export function createInitialOwnedSkills(): Map<SkillId, OwnedSkillState> {
+function createInitialOwnedSkills(): Map<SkillId, OwnedSkillState> {
   return new Map<SkillId, OwnedSkillState>([
     ["energyBolt", { level: 1, chosenAttrs: {}, dualPicks: {} }]
   ]);

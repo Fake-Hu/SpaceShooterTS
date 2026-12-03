@@ -25,6 +25,7 @@ import {
   type PlayerHitResult,
   type PlayerHitSource
 } from "./systems/PlayerSystem";
+import { SkillSystem } from "./systems/SkillSystem";
 import { SpawnSystem } from "./systems/SpawnSystem";
 
 export type { InputAction } from "./systems/GameContext";
@@ -52,6 +53,7 @@ export class GameScene extends Phaser.Scene {
   private cardSystem!: CardSystem;
   private expOrbSystem!: ExpOrbSystem;
   private levelUpSystem!: LevelUpSystem;
+  private skillSystem!: SkillSystem;
 
   private enemyBullets!: Phaser.Physics.Arcade.Group;
   // Dùng lại cho mọi đòn đánh vào người chơi (overlap gọi mỗi frame khi đang chạm nhau, không tạo closure mới).
@@ -104,7 +106,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.levelUpSystem = new LevelUpSystem(this.ctx, this.cardSystem, {
       onOpen: () => this.pauseForLevelUp(),
-      onClose: () => this.resumeFromLevelUp()
+      onClose: () => this.resumeFromLevelUp(),
+      onSkillChanged: () => this.skillSystem.refresh()
     });
     this.bossSystem = new BossSystem(this, this.ctx, this.enemyBullets, {
       onInvalidateBossHp: () => this.hud.invalidateBossHp(),
@@ -114,7 +117,7 @@ export class GameScene extends Phaser.Scene {
     this.spawnSystem = new SpawnSystem(this, this.ctx, this.enemySystem, this.bossSystem, {
       onVictory: () => this.triggerVictory()
     });
-    // Nơi duy nhất người chơi gây sát thương lên quái/Boss (đạn hiện tại và các kỹ năng GĐ5 cùng dùng).
+    // Nơi duy nhất người chơi gây sát thương lên quái/Boss (mọi kỹ năng GĐ5 cùng gọi vào đây).
     const damageSystem = new DamageSystem(this.ctx, this.enemySystem, {
       onHit: (x, y) => this.effects.spawnBulletHit(x, y),
       onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
@@ -132,17 +135,22 @@ export class GameScene extends Phaser.Scene {
         this.bossSystem.reset();
       }
     });
+    this.skillSystem = new SkillSystem({
+      scene: this,
+      ctx: this.ctx,
+      player: this.playerSystem,
+      enemies: this.enemySystem,
+      damage: damageSystem,
+      effects: this.effects
+    });
     this.collisionSystem = new CollisionSystem(
       this,
       this.ctx,
       {
         playerSprite: this.playerSystem.sprite,
-        playerBullets: this.playerSystem.bullets,
         enemies: this.enemySystem.group,
         enemySystem: this.enemySystem,
-        damage: damageSystem,
-        enemyBullets: this.enemyBullets,
-        getBulletMultiplier: () => this.cardSystem.getTempEnergyMultiplier()
+        enemyBullets: this.enemyBullets
       },
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
@@ -231,12 +239,13 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.resume();
     this.tweens.resumeAll();
     this.setGameState("playing");
+    this.skillSystem.refresh();
 
     this.ui.achievements.notify("run_start");
     this.hud.syncDomHUD(true);
     this.ui.showScreen("playing");
 
-    const track = this.soundMgr.startMusic(false);
+    const track = this.soundMgr.startRunMusic(GAME_CONFIG.MUSIC.RUN_TRACK_COUNT, false);
     if (track.title) {
       this.ui.showNowPlaying(track.title, GAME_CONFIG.MUSIC.NOW_PLAYING_DURATION_MS || 3000);
     }
@@ -322,6 +331,7 @@ export class GameScene extends Phaser.Scene {
     this.expOrbSystem.reset();
     this.levelUpSystem.reset();
     this.cardSystem.reset();
+    this.skillSystem.reset();
   }
 
   // ===== Main Phaser Update Loop =====
@@ -340,6 +350,7 @@ export class GameScene extends Phaser.Scene {
       this.ctx.runClockMs += clampedDelta;
     }
     this.playerSystem.update(dtFactor);
+    this.skillSystem.update(clampedDelta, this.ctx.autoFire || this.playerSystem.isFireHeld());
     this.spawnSystem.update();
     if ((this.ctx.gameState as GameState) !== "playing") {
       return;
@@ -390,6 +401,7 @@ export class GameScene extends Phaser.Scene {
   private triggerGameOver(): void {
     this.setGameState("gameover");
     this.clearInputs();
+    this.skillSystem.reset();
     this.playerSystem.hide();
     this.hud.reset();
     this.soundMgr.stopMusic();
@@ -405,6 +417,7 @@ export class GameScene extends Phaser.Scene {
     this.clearInputs();
     this.resetHitStop();
     this.physics.world.resume();
+    this.skillSystem.reset();
     this.playerSystem.hide();
     this.hud.reset();
     this.soundMgr.stopMusic();
@@ -419,7 +432,6 @@ export class GameScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
 
-    this.playerSystem.cleanupOffscreen(W, H);
     for (const child of this.enemyBullets.getChildren()) {
       const s = child as Phaser.Physics.Arcade.Sprite;
       if (s.active && (s.y > H + 24 || s.y < -24 || s.x < -24 || s.x > W + 24)) {

@@ -1,5 +1,6 @@
 import { GAME_CONFIG } from "../config";
 import { STORAGE_KEYS, getString, setString } from "../core/storage";
+import { pickRunTracks } from "../game/formulas";
 import type { MusicTrack } from "../types";
 
 declare global {
@@ -20,6 +21,8 @@ export class SoundManager {
 
   private currentTrack: MusicTrack | null = null;
   private lastTrackId: string | null = null;
+  private runPlaylist: MusicTrack[] = [];
+  private runPlaylistIndex = 0;
   private normalAudio: HTMLAudioElement | null = null;
   private underscoreAudio: HTMLAudioElement | null = null;
 
@@ -85,6 +88,26 @@ export class SoundManager {
     const candidates = this.tracks.filter((t) => t.id !== this.lastTrackId);
     const pool = candidates.length > 0 ? candidates : this.tracks;
     return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  startRunMusic(
+    trackCount = GAME_CONFIG.MUSIC.RUN_TRACK_COUNT,
+    isBossActive = false
+  ): MusicTrack {
+    this.runPlaylist = pickRunTracks(this.tracks, trackCount, this.lastTrackId);
+    this.runPlaylistIndex = 0;
+    const first = this.runPlaylist[0];
+    return this.startMusic(isBossActive, first ? first.id : null);
+  }
+
+  advanceRunTrack(): MusicTrack | null {
+    if (this.runPlaylistIndex + 1 >= this.runPlaylist.length) {
+      this.setBossMusic(false);
+      return null;
+    }
+    this.runPlaylistIndex += 1;
+    const nextTrack = this.runPlaylist[this.runPlaylistIndex];
+    return this.startMusic(false, nextTrack.id);
   }
 
   getCurrentTrackTitle(): string {
@@ -244,6 +267,8 @@ export class SoundManager {
   stopMusic(): void {
     this.musicActive = false;
     this.musicPaused = false;
+    this.runPlaylist = [];
+    this.runPlaylistIndex = 0;
     this.stopMusicLoop();
     for (const audio of [this.normalAudio, this.underscoreAudio]) {
       if (!audio) continue;

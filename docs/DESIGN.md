@@ -20,23 +20,23 @@
 | 2 | **Bỏ**: bảng xếp hạng, chọn tàu (sẽ thêm lại sau), hệ thống điểm số (kể cả điểm cao nhất), selector độ khó Dễ/Thường/Khó. **Giữ**: thành tựu (xem §10). Không đổi tên key `localStorage` đã có; chỉ ngừng dùng. |
 | 3 | Người chơi bắt đầu với Đạn Năng Lượng Lv1. Không giới hạn số kỹ năng cầm cùng lúc. |
 | 4 | "%sát thương" trong nâng cấp kỹ năng **cộng dồn vào một biến riêng** (`damageBonus`), rồi nhân lại một lần: `Bội số gốc × (1 + damageBonus)`. Các dòng "xN lần" **nhân vào Bội số thực tế** theo công thức tổng quát (§4). |
-| 5 | Hồi chiêu: mỗi kỹ năng có **điểm hồi chiêu thô X riêng** (nâng cấp của nó + nguồn chung), rồi qua soft lock (§5). Dòng kiểu "Hồi chiêu gốc −0.075s" hoặc "Hồi chiêu +1.5s" là chỉnh trực tiếp thời gian gốc, không qua X. |
+| 5 | Hồi chiêu: mỗi kỹ năng có **điểm hồi chiêu thô X riêng** (nâng cấp giảm hồi chiêu của nó + nguồn chung, luôn ≥ 0 và qua soft lock, §5). Dòng kiểu "Hồi chiêu gốc −0.075s" hoặc "Hồi chiêu gốc +1.5s" là chỉnh trực tiếp thời gian gốc, không qua X. |
 | 6 | Va chạm: quái chỉ **tự chết nếu thực sự gây sát thương** cho người chơi (né/bất tử/bị chặn thì không chết). |
 | 7 | Thẻ kỹ năng mỗi lần lên cấp: 3 thẻ ngẫu nhiên, **không trùng trong 3 lựa chọn**; mỗi lựa chọn 50% là thẻ **đã có** (nâng cấp) và 50% là thẻ **mới**. |
-| 8 | Cấp tối đa thật: **100**. **Tạm thời cap ở Lv 35** (hằng số `LEVEL_CAP_TEMP` trong `config.ts`) cho đến khi toàn bộ kỹ năng hoàn thiện. |
+| 8 | Cấp tối đa thật: **100**. **Tạm thời cap ở Lv 40** (hằng số `LEVEL_CAP_TEMP` trong `config.ts`) cho đến khi toàn bộ kỹ năng hoàn thiện. |
 | 9 | Khi một kỹ năng đủ cấp mở thuộc tính, thẻ của nó **nổi bật** trong 3 thẻ; khi chọn sẽ chuyển sang **pool chọn thuộc tính riêng** (3 lựa chọn). |
-| 10 | Mốc Boss Wave giả sử màn 10 phút: **phút 4, 7, 10**. Thắng khi diệt Boss phút 10 → màn **Chiến thắng**. Màn kết thúc (thắng/thua) hiển thị: thời gian sống sót, cấp, số quái hạ, danh sách kỹ năng. |
+| 10 | Mốc Boss Wave giả sử màn 10 phút: **phút 4, 7, 10**. Thắng khi diệt Boss phút 10 (tạm thời: đánh xong Boss phút 7 là chiến thắng) → màn **Chiến thắng**. Màn kết thúc (thắng/thua) hiển thị: thời gian sống sót, cấp, số quái hạ, danh sách kỹ năng. |
 | 11 | Màn chơi **tự đặt hệ số độ khó**; không có selector độ khó. |
 | 12 | Base HP: **Tròn 200, Tam giác 160, Vuông 130, Máy bay giấy 100**, rồi nhân `BASE_HP_GLOBAL_MUL = 2` (quái đang quá dễ chết). Người chơi sẽ cân bằng sau. |
 | 13 | Endless Mode, Overlevel (Lv100+), hệ thống Chúc phúc, Di vật: làm **sau cùng**, khi hệ thống kỹ năng không còn W.I.P. |
-| 14 | Hạt năng lượng: **thời lượng 0.2s**, biến mất dần trên đường bay như đom đóm. |
+| 14 | Hạt năng lượng: màu vàng, **thời lượng 0,75s** (mờ dần 0,1s khi tắt), xuyên địch (mỗi mục tiêu 1 lần), bắn theo chuỗi ngắt nhịp 0,1s (hết chuỗi mới hồi chiêu). |
 | 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: chỉ 6 phép (§9). **Từ Pháo yểm trợ trở đi là W.I.P, không dùng, không cài.** |
 | 16 | Số lượng kỹ năng thật có thể thay đổi (W.I.P): thiết kế `data/skills.ts` để thêm kỹ năng mới không phải sửa lõi. |
 | 17 | Có **Dev Mode** bật trong Cài đặt (xem §11). |
 | 18 | Power-up cũ bỏ; có 3 power-up mới, **xuất hiện hiếm** (§8). |
 | 19 | Menu tạm dừng ghi **tất cả chỉ số** và có mục xem **đã nâng cấp gì**. |
 | 20 | **Đạn Năng Lượng Lv6 và Lv7** mỗi cấp là **chọn 1 trong 2**: "Số lượng +1" hoặc "Sát thương +100%" (không nhận cả hai). |
-| 21 | Thuộc tính ghi "Hồi chiêu +X%" (làm chậm) = **X âm** trong điểm hồi chiêu thô, không qua soft lock. |
+| 21 | Thuộc tính ghi "Hồi chiêu +N%" (làm chậm, vd +50%, +500%) **tách riêng khỏi điểm hồi chiêu thô X**: cộng dồn vào hệ số làm chậm rồi nhân `(1 + tổng làm chậm)`, không triệt tiêu với X dương và không qua soft lock (§5). |
 | 22 | **Mỗi "xN lần sát thương" trong một nâng cấp chỉ là MỘT thừa số duy nhất** trong Bội số thực tế, không nhân dồn lũy thừa. Với dạng "×1,15 mỗi số lượng" (Bom nhiệt hạch) thì thừa số = `1 + 0,15 × n` (tuyến tính), không phải `1,15^n`. Áp dụng cho mọi nâng cấp có "x lần sát thương". |
 | 23 | **Font chữ** (thay quyết định cũ Bebas Neue/ExcelsiorSans/Mikodacs, chủ dự án đổi 2026-12-01 để theo phong cách Honkai Star Rail): **D-DIN** (Regular, Bold, Condensed Bold) **chỉ cho số** (số sát thương, HP trên khối, HP/chỉ số trong HUD); **Barlow** (Medium, SemiBold, Bold) cho mọi chữ còn lại, vì D-DIN không có dấu tiếng Việt (xem §11b). Cả hai giấy phép OFL, file ở `public/fonts/`. |
 | 24 | **Thêm bước "Juice" (cảm giác đã tay)**, chia hai đợt: **Juice-1 sau GĐ2c** (hiệu ứng lúc bắn trúng, lúc quái chết, tàu và đạn) và **Juice-2 sau GĐ5** (bloom/glow, âm thanh, tinh chỉnh theo kỹ năng thật). Chủ dự án duyệt 2026-12-01. Các hiệu ứng nằm sẵn trong GĐ2b và GĐ4 (telegraph, hạt EXP, âm "tink"...) không đưa vào Juice. |
@@ -77,7 +77,7 @@
 Sát thương = Bội số thực tế × Atk thực tế × (1 + %tăng sát thương) × (nếu chí mạng: 1 + %sát thương chí mạng)
 
 Bội số thực tế = Bội số gốc của kỹ năng
-               × (1 + damageBonus)        // cộng dồn từ các dòng "Sát thương +X%"
+               × (1 + damageBonus)        // cộng dồn từ các dòng "Sát thương +N%"
                × xN1 × xN2 × ... × xNn    // các dòng "Sát thương xN lần"
 
 Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
@@ -88,10 +88,10 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 
 ## 5. Giảm hồi chiêu (CDR) và soft lock
 
-- Cooldown thực tế = Cooldown gốc × (1 − CDR_thực). `CDR_thực` và X (điểm hồi chiêu thô) dùng dạng phân số: `0.1 = 10%`. X là tổng % giảm hồi chiêu cộng dồn từ mọi nguồn của **kỹ năng đó**. Trần cứng CDR thực: **0.9 (90%)**.
+- `Cooldown thực tế = (Cooldown gốc + chỉnh giây) × (1 − CDR_thực(X)) × (1 + tổng làm chậm)`. `CDR_thực` và `X` (điểm hồi chiêu thô, luôn ≥ 0) dùng dạng phân số: `0.1 = 10%`. `X` là tổng % **giảm** hồi chiêu (`−N%`) cộng dồn từ mọi nguồn của **kỹ năng đó**. Trần cứng CDR thực: **0.9 (90%)**.
 - Soft lock theo từng bậc 10% **CDR thực**. Hiệu suất đổi X sang CDR thực: 0→10%: 1,0 · 10→20%: 0,8 · 20→30%: 0,64 · 30→40%: 0,512 · 40→50%: 0,3584 · 50→60%: 0,2509 · 60→70%: 0,1505 · 70→80%: 0,0903 · 80→90%: 0,0542. Duyệt từng bậc, mỗi bậc tốn `0.1 / hiệu_suất` điểm X để đi hết 10% CDR thực; X còn dư nhân hiệu suất bậc hiện tại.
 - **Mốc unit test bắt buộc** (X → CDR thực): 0.1→10% · 0.225→20% · 0.3813→30% · 0.5766→40% · 0.8556→50% · 1.2542→60% · 1.9185→70% · 3→79,77% · 3.0257→80% · ≥4.8711→90% (trần).
-- "Hồi chiêu +50%" (làm chậm) tương ứng **X = −0.5**: cooldown = gốc × (1 + 0.5), không qua soft lock. Soft lock chỉ áp dụng cho X dương.
+- Làm chậm (`"Hồi chiêu +N%"`, vd `+50%` → `0.5`, `+500%` → `5`) **tách riêng khỏi `X`**, cộng dồn khi có nhiều nguồn rồi nhân `(1 + tổng làm chậm)`, không qua soft lock và không triệt tiêu với `X`. Ví dụ: có `X = 0.2` (`CDR_thực = 18%`) và làm chậm `+500%` (`5`) → cooldown = `gốc × 0,82 × 6 = gốc × 4,92`.
 
 ## 6. Quái, hành vi và HP
 
@@ -120,9 +120,9 @@ HP = BaseHP(hình) × BASE_HP_GLOBAL_MUL × Bậc × ĐộKhóMàn × Thời gia
 ```
 
 - `BASE_HP_GLOBAL_MUL` = 2 (nút chỉnh tổng). Bậc: Thường ×1, Tinh anh ×5, Siêu cấp ×10, Boss ×25. ĐộKhóMàn = 1,0 (mỗi màn tự đặt).
-- Thời gian = `1,10 ^ số phút đã chơi` (liên tục, không làm tròn; đồng hồ trận dừng trong Boss Wave). Level = `1 + 0,01 × min(Lv, 100)`. ĐộKhóTrongTrận = `1 + 0,25 × số Boss đã qua`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss).
+- Thời gian = `1,30 ^ số phút đã chơi` (liên tục, không làm tròn; đồng hồ trận dừng trong Boss Wave). Level = `1 + 0,04 × min(Lv, 100)`. ĐộKhóTrongTrận = `1 + 0,25 × số Boss đã qua`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss).
 - Endless (làm sau cùng): chu kỳ 1 ×2 (×3 ở Boss Wave); chu kỳ 2 ×4 (×6); chu kỳ 3 ×6 (×9)... %GiảmHP cap 90% (hằng số).
-- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 ≈ 404; phút 4 Lv15 ≈ 673; phút 7 Lv25 sau 1 Boss ≈ 1.218; phút 10 Lv35 sau 2 Boss ≈ 2.101. Boss phút 4 ≈ 16.800 (tạm).
+- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 ≈ 416; phút 4 Lv15 ≈ 1.828; phút 7 Lv25 sau 1 Boss ≈ 6.275; phút 10 Lv35 sau 2 Boss ≈ 19.852. Boss phút 4 ≈ 45.700 (tạm).
 
 ### 6.3 Sát thương quái gây ra
 
@@ -168,7 +168,7 @@ Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts`.
 | 5 | 100+ | `4485 + 180·(Lv−100) + floor(3.5·(Lv−100)²)` |
 
 - **Mốc kiểm** (unit test): 1→2 = 25; 10→11 = 115; 24→25 = 255; 25→26 = 265; 40→41 = 598; 50→51 = 860; 65→66 = 1475; 75→76 = 1985; 99→100 = 4356; 100→101 = 4485; 110→111 = 6635; 120→121 = 9485.
-- Lv 1–99: mỗi cấp chọn 1/3 thẻ kỹ năng/nâng cấp chính. Lv 100+ (làm sau): mỗi cấp chọn 1/3 **buff bị động nhỏ** cộng dồn vô hạn. Chạm `LEVEL_CAP_TEMP` (35): ngừng lên cấp (thanh EXP không tiếp tục).
+- Lv 1–99: mỗi cấp chọn 1/3 thẻ kỹ năng/nâng cấp chính. Lv 100+ (làm sau): mỗi cấp chọn 1/3 **buff bị động nhỏ** cộng dồn vô hạn. Chạm `LEVEL_CAP_TEMP` (40): ngừng lên cấp (thanh EXP không tiếp tục).
 
 ### 8.3 Power-up mới (hiếm hơn hẳn; tỉ lệ rơi tạm đặt trong `config.ts`)
 | Loại | Hiệu ứng |
@@ -186,7 +186,7 @@ Xem `docs/SKILLS.md` (chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng).
 - **Giữ** hệ thống thành tựu hiện có; không đổi `id` thành tựu và key lưu trữ đã có. Điểm số/wave/khiên đã bỏ nên `score_500`, `untouchable`, `hard_300`, `shield_master`, `collector` hiện không thể mở. Chờ chủ dự án định nghĩa lại ở GĐ6; **không tự đổi hay xóa**.
 
 ## 11. Dev Mode (bật trong Cài đặt)
-Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp chỉ định**, **nhảy tới phút X**, **gọi Boss**, **cộng điểm hồi chiêu thô** (và các chỉ số thô khác). Chỉ số không-thô (như `damageBonus`) không cộng được. Lưu cờ bật/tắt qua `src/core/storage.ts` (key mới, không đụng key cũ).
+Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp chỉ định**, **nhảy tới phút N**, **gọi Boss**, **cộng điểm hồi chiêu thô** (và các chỉ số thô khác). Chỉ số không-thô (như `damageBonus`) không cộng được. Lưu cờ bật/tắt qua `src/core/storage.ts` (key mới, không đụng key cũ).
 
 ## 11b. Font chữ (quyết định 23)
 - D-DIN **chỉ cho số**: số sát thương (`DDIN` 700), HP trên khối quái (`DDINCondensed` 700), số trong HUD DOM (`DDIN`). Barlow (Medium/SemiBold/Bold) cho mọi chữ còn lại. D-DIN không có dấu tiếng Việt.

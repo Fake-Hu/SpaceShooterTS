@@ -11,6 +11,8 @@ export interface LevelUpCallbacks {
   onOpen: () => void;
   // Đã chọn xong mọi thẻ trong hàng đợi: ẩn màn thẻ và chạy tiếp.
   onClose: () => void;
+  // Kỹ năng / thuộc tính / 1-2 vừa đổi: nơi `SkillSystem.refresh()` tính lại chỉ số.
+  onSkillChanged?: () => void;
 }
 
 function toCardView(choice: SkillLevelChoice): LevelUpCardView {
@@ -18,7 +20,8 @@ function toCardView(choice: SkillLevelChoice): LevelUpCardView {
     title: choice.title,
     badge: choice.badge,
     desc: choice.desc,
-    isMilestone: choice.isMilestone
+    isMilestone: choice.isMilestone,
+    isUpgrade: choice.kind === "upgrade" || choice.kind === "dualChoice"
   };
 }
 
@@ -94,6 +97,7 @@ export class LevelUpSystem {
     } else if (result.followUp === "dual") {
       this.showOptions(result.skillId, result.level, result.options, false);
     } else {
+      this.callbacks.onSkillChanged?.();
       this.finishPick();
     }
   }
@@ -109,7 +113,8 @@ export class LevelUpSystem {
       title: option.name,
       badge: isAttribute ? "THUỘC TÍNH" : "CHỌN 1/2",
       desc: option.desc,
-      isMilestone: isAttribute
+      isMilestone: isAttribute,
+      isUpgrade: !isAttribute
     }));
     this.ctx.ui.showLevelUpCards(
       isAttribute ? "CHỌN THUỘC TÍNH" : "CHỌN 1 TRONG 2",
@@ -121,6 +126,7 @@ export class LevelUpSystem {
         } else {
           this.cards.applyDualChoice(skillId, level, index);
         }
+        this.callbacks.onSkillChanged?.();
         this.finishPick();
       }
     );

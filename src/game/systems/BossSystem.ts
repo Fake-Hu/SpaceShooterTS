@@ -180,7 +180,14 @@ export class BossSystem {
 
     if (enraged && shotIndex % 2 === 0) {
       for (const a of [-0.46, -0.23, 0, 0.23, 0.46]) {
-        spawnBullet(cx, muzzleY, Math.sin(a) * speed, Math.cos(a) * speed, "ebullet_orange", 9);
+        spawnBullet(
+          cx,
+          muzzleY,
+          Math.sin(a) * speed,
+          Math.cos(a) * speed,
+          "ebullet_orange",
+          cfg.BULLET_ORANGE_RADIUS
+        );
       }
       return;
     }
@@ -195,7 +202,7 @@ export class BossSystem {
           Math.cos(angle) * speed,
           Math.sin(angle) * speed,
           "ebullet_pink",
-          7
+          cfg.BULLET_PINK_RADIUS
         );
       }
     } else {
@@ -203,8 +210,8 @@ export class BossSystem {
       const cannonInset = 32 * cfg.SCALE;
       const leftX = bossSprite.x - cfg.WIDTH / 2 + cannonInset;
       const rightX = bossSprite.x + cfg.WIDTH / 2 - cannonInset;
-      spawnBullet(leftX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", 7);
-      spawnBullet(rightX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", 7);
+      spawnBullet(leftX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", cfg.BULLET_PINK_RADIUS);
+      spawnBullet(rightX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", cfg.BULLET_PINK_RADIUS);
     }
   }
 }

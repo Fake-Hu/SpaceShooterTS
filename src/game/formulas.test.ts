@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SkillSpec } from "../data/skills";
+import { SKILL_SPECS, type SkillSpec } from "../data/skills";
 import type { OwnedSkillState } from "../types";
 import {
   applyExpGain,
@@ -17,6 +17,7 @@ import {
   clamp,
   expToNextLevel,
   formatCompactNumber,
+  pickRunTracks,
   resolveSkillStats,
   turnToward
 } from "./formulas";
@@ -87,9 +88,13 @@ describe("calculateCooldown", () => {
     expect(calculateCooldown(1, 10)).toBeCloseTo(0.1, 6);
   });
 
-  it("slows down linearly for negative X (no soft lock)", () => {
-    expect(calculateCooldown(1, -0.5)).toBeCloseTo(1.5, 6);
-    expect(calculateCooldown(1, -5)).toBeCloseTo(6, 6);
+  it("applies cooldownSlow linearly and separately from positive X", () => {
+    expect(calculateCooldown(1, 0, 0.5)).toBeCloseTo(1.5, 6);
+    expect(calculateCooldown(1, 0, 5)).toBeCloseTo(6, 6);
+    // X = 0.225 -> CDR thực 20% (×0.8), làm chậm +50% (×1.5) -> 0.8 × 1.5 = 1.2.
+    expect(calculateCooldown(1, 0.225, 0.5)).toBeCloseTo(1.2, 6);
+    // Làm chậm cộng dồn và không bị triệt tiêu với X dương; X ≤ 0 không làm chậm.
+    expect(calculateCooldown(1, -0.5)).toBeCloseTo(1, 6);
   });
 });
 
@@ -160,29 +165,29 @@ describe("calculateRunDifficulty", () => {
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the examples in the plan for a normal circle", () => {
+  it("matches the updated faster scaling for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
-    ).toBe(404);
+    ).toBe(416);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 4, playerLevel: 15, bossesPassed: 0 })
-    ).toBe(673);
+    ).toBe(1828);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 7, playerLevel: 25, bossesPassed: 1 })
-    ).toBe(1218);
+    ).toBe(6275);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 10, playerLevel: 35, bossesPassed: 2 })
-    ).toBe(2101);
+    ).toBe(19852);
   });
 
   it("scales with shape and tier", () => {
     const base = { minutesPlayed: 0, playerLevel: 1, bossesPassed: 0, hpReduction: 0 };
-    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(1616);
-    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(263);
-    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(2020);
+    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(1664);
+    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(270);
+    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(2080);
   });
 
-  it("gives about 16,800 HP to the first boss at minute 4 (temporary value)", () => {
+  it("gives about 45,700 HP to the first boss at minute 4 (temporary value)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -190,7 +195,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 15,
       bossesPassed: 0
     });
-    expect(hp).toBe(16837);
+    expect(hp).toBe(45698);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -198,8 +203,8 @@ describe("calculateEnemyHp (§6.2)", () => {
     expect(calculateEnemyHp({ ...base, playerLevel: 150 })).toBe(
       calculateEnemyHp({ ...base, playerLevel: 100 })
     );
-    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(202);
-    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 5 })).toBe(40);
+    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(208);
+    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 5 })).toBe(42);
   });
 
   it("applies stage and boss-wave difficulty", () => {
@@ -212,7 +217,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         stageDifficulty: 2,
         bossWaveDifficulty: 1.5
       })
-    ).toBe(1212);
+    ).toBe(1248);
   });
 });
 
@@ -393,7 +398,7 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
             id: "heavy",
             name: "",
             desc: "",
-            effect: { damageBonus: 0.8, sizeBonus: 1.5, speedBonus: 1.2, cdrRaw: -0.5 }
+            effect: { damageBonus: 0.8, sizeBonus: 1.5, speedBonus: 1.2, cooldownSlow: 0.5 }
           },
           { id: "rapid", name: "", desc: "", effect: { quantityAdd: 2, cdrRaw: 0.2 } }
         ]
@@ -424,6 +429,7 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(stats.sizeMul).toBe(1);
     expect(stats.rangeMul).toBe(1);
     expect(stats.speedMul).toBe(1);
+    expect(stats.durationAddSec).toBe(0);
     expect(stats.attrs.size).toBe(0);
   });
 
@@ -441,7 +447,7 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(stats.attrs.size).toBe(0);
   });
 
-  it("applies the chosen attribute, treating a slowdown as negative X (no soft lock)", () => {
+  it("applies the chosen attribute, treating cooldownSlow as a separate multiplier (no soft lock)", () => {
     const stats = resolveSkillStats(spec, owned(5, { 5: "heavy" }));
     expect(stats.damageMultiplier).toBeCloseTo(2.8, 6);
     expect(stats.sizeMul).toBeCloseTo(2.5, 6);
@@ -496,20 +502,120 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(resolveSkillStats(scatterSpec, owned(3)).quantity).toBe(1);
   });
 
-  it("slows the cooldown linearly for a strongly negative X and never goes below zero", () => {
+  it("stacks cooldownSlow additively and keeps it separate from positive cdrRaw", () => {
     const slowSpec: SkillSpec = {
       ...spec,
       levels: {
-        2: { desc: "", effect: { cdrRaw: -5 } },
-        3: { desc: "", effect: { cooldownAddSec: -1 } }
+        2: { desc: "", effect: { cdrRaw: 0.2 } },
+        3: { desc: "", effect: { cooldownSlow: 5 } },
+        4: { desc: "", effect: { cooldownSlow: 0.5 } },
+        5: { desc: "", effect: { cooldownAddSec: -1 } }
       }
     };
-    // Hợp Thể: hồi chiêu +500% => x6.
-    expect(resolveSkillStats(slowSpec, owned(2)).cooldownMs).toBeCloseTo(3000, 6);
-    expect(resolveSkillStats(slowSpec, owned(3)).cooldownMs).toBe(0);
+    // Hợp Thể (+500%) tách riêng với X=0.2 (CDR thực 18%): 500ms × 0.82 × 6 = 2460ms.
+    expect(resolveSkillStats(slowSpec, owned(3)).cooldownMs).toBeCloseTo(2460, 4);
+    // Nhiều nguồn làm chậm cộng dồn: 500ms × 0.82 × (1 + 5 + 0.5) = 2665ms.
+    expect(resolveSkillStats(slowSpec, owned(4)).cooldownMs).toBeCloseTo(2665, 4);
+    // Hồi chiêu gốc giảm xuống <= 0 thì kẹp về 0.
+    expect(resolveSkillStats(slowSpec, owned(5)).cooldownMs).toBe(0);
   });
 
-  it("adds the shared cooldown X from other sources", () => {
+  it("adds the shared cooldown X from other sources without cancelling cooldownSlow", () => {
     expect(resolveSkillStats(spec, owned(1), 0.1).cooldownMs).toBeCloseTo(450, 6);
+    // Volfram (+50% làm chậm) + shared CDR 0.1 (10%): 425ms × 0.9 × 1.5 = 573.75ms.
+    expect(resolveSkillStats(spec, owned(5, { 5: "heavy" }), 0.1).cooldownMs).toBeCloseTo(573.75, 4);
+  });
+
+  it("accumulates durationAddSec across levels and attributes", () => {
+    const orbSpec: SkillSpec = {
+      ...spec,
+      levels: {
+        2: { desc: "", effect: { durationAddSec: 0.1 } },
+        3: { desc: "", effect: { durationAddSec: 0.5 } }
+      }
+    };
+    expect(resolveSkillStats(orbSpec, owned(3)).durationAddSec).toBeCloseTo(0.6, 6);
+  });
+
+  it("resolves real SKILL_SPECS stats accurately including Wingman Quân Đội and EnergyBolt milestones", () => {
+    const boltLv9 = resolveSkillStats(
+      SKILL_SPECS.energyBolt,
+      owned(9, { 5: "wolfram", 9: "scatter" }, { 6: 0, 7: 1 })
+    );
+    // qty: (1 + 1 + 1) * 3 = 9; dmg: 1.0 * (1 + 0.2 + 0.8 + 1.0 + 0.5) = 3.5
+    // baseCooldown: 0.5 - 0.075 - 0.075 + 2.5 = 2.85s; cooldownSlow = 0.5 => 2.85 * 1.5 = 4.275s
+    expect(boltLv9.quantity).toBe(9);
+    expect(boltLv9.damageMultiplier).toBeCloseTo(3.5, 6);
+    expect(boltLv9.sizeMul).toBeCloseTo(2.5, 6);
+    expect(boltLv9.speedMul).toBeCloseTo(2.2, 6);
+    expect(boltLv9.cooldownMs).toBeCloseTo(4275, 3);
+
+    const boltRapid = resolveSkillStats(
+      SKILL_SPECS.energyBolt,
+      owned(9, { 5: "smg", 9: "rapidFire" }, { 6: 0, 7: 0 })
+    );
+    // qty: 1 + 1 + 2 + 1 + 1 = 6; baseCd = 0.5 - 0.15 = 0.35s; X = 0.2 + 0.5 = 0.7 -> cdrFromRaw(0.7)
+    expect(boltRapid.quantity).toBe(6);
+    expect(boltRapid.attrs.has("smg")).toBe(true);
+    expect(boltRapid.attrs.has("rapidFire")).toBe(true);
+    expect(boltRapid.cooldownMs).toBeCloseTo(0.35 * (1 - cdrFromRaw(0.7)) * 1000, 3);
+
+    const boltHomingDetonator = resolveSkillStats(
+      SKILL_SPECS.energyBolt,
+      owned(9, { 5: "homing", 9: "detonator" }, { 6: 1, 7: 1 })
+    );
+    expect(boltHomingDetonator.quantity).toBe(3);
+    expect(boltHomingDetonator.damageMultiplier).toBeCloseTo(1 + 0.2 + 1 + 1 + 0.8, 6);
+    expect(boltHomingDetonator.attrs.has("homing")).toBe(true);
+    expect(boltHomingDetonator.attrs.has("detonator")).toBe(true);
+    expect(boltHomingDetonator.cooldownMs).toBeCloseTo(1850, 3);
+
+    const wingmanLegion = resolveSkillStats(SKILL_SPECS.wingman, owned(7, { 7: "legion" }));
+    // qty = 1 + 1 + 2 + 2 = 6; baseCooldown = 0.8 - 6*0.04 = 0.56s; X = 0.1+0.1+0.2 = 0.4 -> cdrFromRaw(0.4) = 0.3096
+    expect(wingmanLegion.quantity).toBe(6);
+    expect(wingmanLegion.damageMultiplier).toBeCloseTo(1.7 * 2.0, 6);
+    expect(wingmanLegion.cooldownMs).toBeCloseTo(0.56 * (1 - 0.3096) * 1000, 3);
+
+    const wingmanFusion = resolveSkillStats(SKILL_SPECS.wingman, owned(7, { 7: "fusion" }));
+    // baseCooldown = 0.8s; X = 0.1 + 0.1 = 0.2 -> cdrFromRaw(0.2) = 0.18; cooldownSlow = 4 (1 + 4 = 5)
+    // 0.8 * (1 - 0.18) * 5 * 1000 = 3280ms
+    expect(wingmanFusion.cooldownMs).toBeCloseTo(3280, 3);
+    expect(wingmanFusion.attrs.has("fusion")).toBe(true);
+
+    const sniperExcavate = resolveSkillStats(SKILL_SPECS.sniperShot, owned(7, { 7: "excavate" }));
+    // dmg: 4.5 * (1 + 5*0.2) * 5 = 45; baseCd: 2 + 2 = 4s; X = 0.2 -> 0.82 => 3280ms
+    expect(sniperExcavate.quantity).toBe(6);
+    expect(sniperExcavate.damageMultiplier).toBeCloseTo(45, 6);
+    expect(sniperExcavate.cooldownMs).toBeCloseTo(3280, 3);
+
+    const orbCharged = resolveSkillStats(SKILL_SPECS.energyOrb, owned(7, { 7: "chargedOrb" }));
+    expect(orbCharged.durationAddSec).toBeCloseTo(2.5, 6);
+    expect(orbCharged.sizeMul).toBeCloseTo(1.3, 6);
+    expect(orbCharged.speedMul).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("pickRunTracks", () => {
+  const sampleTracks = [
+    { id: "t1" },
+    { id: "t2" },
+    { id: "t3" },
+    { id: "t4" },
+    { id: "t5" }
+  ];
+
+  it("picks 3 distinct tracks with no duplicates", () => {
+    const picked = pickRunTracks(sampleTracks, 3);
+    expect(picked).toHaveLength(3);
+    const ids = new Set(picked.map((t) => t.id));
+    expect(ids.size).toBe(3);
+  });
+
+  it("avoids repeating avoidFirstId as the first track when possible", () => {
+    for (let i = 0; i < 20; i++) {
+      const picked = pickRunTracks(sampleTracks, 3, "t1", () => 0.9999);
+      expect(picked[0].id).not.toBe("t1");
+      expect(new Set(picked.map((t) => t.id)).size).toBe(3);
+    }
   });
 });

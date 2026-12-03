@@ -2,21 +2,15 @@ import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { ENEMY_SPECS } from "../../data/enemies";
 import type { EnemyTier } from "../../types";
-import type { DamageSystem } from "./DamageSystem";
 import type { EnemySystem } from "./EnemySystem";
 import type { EnemyData, GameContext } from "./GameContext";
 import type { PlayerHitResult, PlayerHitSource } from "./PlayerSystem";
 
 export interface CollisionTargets {
   playerSprite: Phaser.Physics.Arcade.Sprite;
-  playerBullets: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
   enemySystem: EnemySystem;
-  // Gây sát thương lên quái/Boss (dùng chung với kỹ năng).
-  damage: DamageSystem;
   enemyBullets: Phaser.Physics.Arcade.Group;
-  // Bội số sát thương của viên đạn người chơi (tạm: Đạn Năng Lượng theo thẻ đã chọn, GĐ5 thay bằng SkillSystem).
-  getBulletMultiplier: () => number;
 }
 
 export interface CollisionCallbacks {
@@ -58,13 +52,6 @@ export class CollisionSystem {
     this.callbacks = callbacks;
 
     scene.physics.add.overlap(
-      targets.playerBullets,
-      targets.enemies,
-      this.onBulletHitEnemy as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
-      undefined,
-      this
-    );
-    scene.physics.add.overlap(
       targets.playerSprite,
       targets.enemies,
       this.onPlayerHitEnemy as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
@@ -84,13 +71,6 @@ export class CollisionSystem {
     this.detachBoss();
     this.bossColliders.push(
       this.scene.physics.add.overlap(
-        bossSprite,
-        this.targets.playerBullets,
-        this.onBulletHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
-        undefined,
-        this
-      ),
-      this.scene.physics.add.overlap(
         this.targets.playerSprite,
         bossSprite,
         this.onPlayerHitBoss as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
@@ -105,43 +85,6 @@ export class CollisionSystem {
       collider.destroy();
     }
     this.bossColliders = [];
-  }
-
-  private onBulletHitEnemy(
-    bulletObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
-    enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
-  ): void {
-    const bullet = bulletObj as Phaser.Physics.Arcade.Sprite;
-    const enemy = enemyObj as Phaser.Physics.Arcade.Sprite;
-    if (!bullet.active || !enemy.active) return;
-
-    const bx = bullet.x;
-    const by = bullet.y;
-    bullet.disableBody(true, true);
-    this.targets.damage.hitEnemy(enemy, this.targets.getBulletMultiplier(), bx, by);
-  }
-
-  private onBulletHitBoss(
-    bossObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
-    bulletObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
-  ): void {
-    const c = this.ctx;
-    const boss = bossObj as Phaser.Physics.Arcade.Sprite;
-    const bullet = bulletObj as Phaser.Physics.Arcade.Sprite;
-    if (
-      boss !== c.bossSprite ||
-      !bullet.active ||
-      !boss.active ||
-      !c.bossData ||
-      c.bossData.state !== "fighting"
-    ) {
-      return;
-    }
-
-    const bx = bullet.x;
-    const by = bullet.y;
-    bullet.disableBody(true, true);
-    this.targets.damage.hitBoss(this.targets.getBulletMultiplier(), bx, by);
   }
 
   // Quái chỉ chết nếu thật sự gây sát thương (§2 mục 6): né hay bất tử thì quái vẫn sống.

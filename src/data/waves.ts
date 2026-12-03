@@ -105,7 +105,8 @@ export const BOSS_WAVES: readonly BossWaveSpec[] = [
     guardShapes: ["circle", "triangle"],
     guardTier: "normal",
     bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
-    isFinal: false
+    // Tạm thời đặt đánh xong Boss 7p là chiến thắng theo yêu cầu
+    isFinal: true
   },
   {
     bossIndex: 3,

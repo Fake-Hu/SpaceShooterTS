@@ -15,8 +15,8 @@ function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT
 export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
   CANVAS_HEIGHT: 1280,
-  // GĐ4 (§2 mục 8, §8.2): tạm thời giới hạn ở Lv40 cho tới khi toàn bộ kỹ năng hoàn thiện.
-  LEVEL_CAP_TEMP: 40,
+  // GĐ4 (§2 mục 8, §8.2): tạm thời nâng cap ở Lv60 theo yêu cầu cân bằng mới.
+  LEVEL_CAP_TEMP: 60,
   // GĐ5 (test nhanh mốc kỹ năng): để mảng rỗng `[]` khi chơi thường.
   // Ví dụ test: [{ id: "energyBolt", level: 9, chosenAttrs: { 5: "wolfram", 9: "detonator" }, dualPicks: { 6: 0, 7: 1 } }]
   DEV_GRANT_SKILLS: [] as readonly DevSkillGrant[],
@@ -96,7 +96,7 @@ export const GAME_CONFIG = {
       SWARM_SLASH_RING_PX: 34,
       SWARM_SLASH_RING_MS: 140,
       FUSION_BASE_SHOTS: 1,
-      FUSION_SHOTS_PER_WINGMAN: 10,
+      FUSION_SHOTS_PER_WINGMAN: 7,
       FUSION_CONE_DEG: 85,
       FUSION_SCALE: 1.45,
       FUSION_CHAIN_INTERVAL_MS: 50,
@@ -150,8 +150,8 @@ export const GAME_CONFIG = {
       FLARE_ORB_COLOR: 0xf97316,
       FLARE_COLOR: 0xfb7185,
       CHARGED_ORB_COLOR: 0x38bdf8,
-      CHARGED_TICK_MS: 450,
-      CHARGED_ZAP_INTERVAL_MS: 450,
+      CHARGED_TICK_MS: 500,
+      CHARGED_ZAP_INTERVAL_MS: 500,
       CHARGED_ZAP_RANGE_PX: 143,
       CHARGED_ZAP_BOLT_POOL_SIZE: 48,
       CHARGED_ZAP_BOLT_DURATION_MS: 150,
@@ -444,11 +444,11 @@ export const GAME_CONFIG = {
     // Ở cấp 1 nhận thêm +300% hiệu suất EXP (tổng ×4 EXP gốc).
     LEVEL_1_EFFICIENCY_BONUS: 3,
     STAGES: [
-      { FROM_LEVEL: 1, OFFSET: 0, BASE: 15, LINEAR: 10, QUAD: 0 },
-      { FROM_LEVEL: 25, OFFSET: 25, BASE: 265, LINEAR: 20, QUAD: 0.15 },
-      { FROM_LEVEL: 50, OFFSET: 50, BASE: 860, LINEAR: 35, QUAD: 0.4 },
-      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1985, LINEAR: 70, QUAD: 1.2 },
-      { FROM_LEVEL: 100, OFFSET: 100, BASE: 4485, LINEAR: 180, QUAD: 3.5 }
+      { FROM_LEVEL: 1, OFFSET: 0, BASE: 30, LINEAR: 10, QUAD: 0 },
+      { FROM_LEVEL: 25, OFFSET: 25, BASE: 300, LINEAR: 20, QUAD: 0.15 },
+      { FROM_LEVEL: 50, OFFSET: 50, BASE: 820, LINEAR: 35, QUAD: 0.3 },
+      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1800, LINEAR: 65, QUAD: 0.6 },
+      { FROM_LEVEL: 100, OFFSET: 100, BASE: 3800, LINEAR: 160, QUAD: 2 }
     ]
   },
 
@@ -513,10 +513,10 @@ export const GAME_CONFIG = {
     } satisfies Record<EnemyTier, number>
   },
 
-  // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 50% đã có / 50% mới).
+  // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 35% đã có / 65% mới).
   CARDS: {
     CHOICES_PER_LEVEL: 3,
-    OWNED_ROLL_CHANCE: 0.5
+    OWNED_ROLL_CHANCE: 0.35
   },
 
   // GĐ1 (§6.2, §6.3): ĐộKhóTrongTrận = 1 + PER_BOSS_PASSED * số Boss đã qua.
@@ -524,15 +524,15 @@ export const GAME_CONFIG = {
     PER_BOSS_PASSED: 0.25
   },
 
-  // GĐ1 (§6.2): HP quái. GLOBAL_MUL là nút chỉnh tổng. Giá trị tạm, chủ dự án sẽ cân bằng sau.
+  // GĐ1 (§6.2): HP quái. GLOBAL_MUL là nút chỉnh tổng.
   ENEMY_HP: {
     BASE_HP: {
-      circle: 200,
-      triangle: 160,
-      square: 130,
-      paperPlane: 100
+      circle: 500,
+      triangle: 380,
+      square: 360,
+      paperPlane: 300
     } satisfies Record<EnemyShape, number>,
-    GLOBAL_MUL: 2,
+    GLOBAL_MUL: 1,
     TIER_MUL: {
       normal: 1,
       elite: 5,
@@ -540,7 +540,7 @@ export const GAME_CONFIG = {
       boss: 20
     } satisfies Record<EnemyTier, number>,
     TIME_GROWTH_PER_MINUTE: 1.3,
-    LEVEL_STEP: 0.04,
+    LEVEL_STEP: 0.05,
     LEVEL_SCALE_CAP: 100,
     MAX_REDUCTION: 0.9,
     MS_PER_MINUTE: 60000
@@ -548,7 +548,8 @@ export const GAME_CONFIG = {
 
   // GĐ1, GĐ2c (§6.3): sát thương quái gây ra cho người chơi. Hệ số riêng của từng hình quái nằm ở data/enemies.ts.
   ENEMY_DAMAGE: {
-    BASE: 15,
+    BASE: 30,
+    BULLET_BASE: 20,
     BOSS_WAVE_COLLISION_MUL: 2,
     MAX_HP_RATIO_PER_HIT: 0.49,
     // Tạm thời (GĐ2c): hệ số sát thương của thân Boss và đạn Boss. Chủ dự án chỉnh sau.
@@ -567,11 +568,13 @@ export const GAME_CONFIG = {
     ],
     // Tầng 2: Format Wave (đội hình định kỳ). Hồi chiêu chỉ tính sau khi thả xong đội hình.
     FORMAT_WAVE_FIRST_AT_MS: 45000,
-    FORMAT_WAVE_COOLDOWN_MS: 60000,
+    FORMAT_WAVE_COOLDOWN_MS: 45000,
     FORMAT_WAVE_SPAWN_INTERVAL_MS: 180,
     FORMAT_WAVE_MAX_OUT_OF_VIEW: 220,
-    // Tầng 3: Boss Wave (phút 4, 7, 10). Đồng hồ trận dừng trong Boss Wave; hạ Boss phút 10 -> Chiến thắng.
-    BOSS_WAVE_TIMES_MS: [240000, 420000, 600000] as readonly number[],
+    // Tầng 3: Boss Wave (mỗi 3 phút: 3p, 6p, 9p). Đồng hồ trận dừng trong Boss Wave; hạ Boss phút 9 -> Chiến thắng.
+    BOSS_INTERVAL_MS: 180000,
+    STAGE_DURATION_MS: 540000,
+    BOSS_WAVE_TIMES_MS: [180000, 360000, 540000] as readonly number[],
     BOSS_GUARD_COUNT: 6,
     BOSS_GUARD_SPAWN_INTERVAL_MS: 220,
     BOSS_WAVE_DIFFICULTY: 1
@@ -604,8 +607,8 @@ export const GAME_CONFIG = {
       HOLD_Y_MAX: 300,
       // Tốc độ gốc: Tam giác, Vuông, Tròn là tốc độ lao; Máy bay giấy là tốc độ bám đuổi.
       MOVE_SPEED: {
-        triangle: 4.55,
-        square: 3.9,
+        triangle: 4.5,
+        square: 4.5,
         circle: 7,
         paperPlane: 3.8
       } satisfies Record<EnemyShape, number>,
@@ -694,7 +697,9 @@ export const GAME_CONFIG = {
     SHOOT_INTERVAL_MS: 1150,
     BULLET_SPEED: 6.4,
     BULLET_PINK_RADIUS: 8,
-    BULLET_ORANGE_RADIUS: 10
+    BULLET_ORANGE_RADIUS: 10,
+    BULLET_DEPTH: 14,
+    BULLET_ROTATE_SPEED: 2.8
   },
 
   // Font (§11b). Các family khai báo bằng @font-face trong style.css (file ở public/fonts/).
@@ -807,6 +812,38 @@ export const GAME_CONFIG = {
         title: "Voltaic Dispatch",
         normalSrc: "audio/tracks/voltaic-dispatch/normal.mp3",
         underscoreSrc: "audio/tracks/voltaic-dispatch/underscore.mp3"
+      }
+    ] satisfies MusicTrack[],
+    MENU_TRACKS: [
+      {
+        id: "someday-sometime",
+        title: "Someday, Sometime",
+        normalSrc: "assets/aistudio/someday__sometime_60eb192e.mp3",
+        underscoreSrc: "assets/aistudio/someday__sometime_60eb192e.mp3"
+      },
+      {
+        id: "0k-eri",
+        title: "0k@eri",
+        normalSrc: "assets/aistudio/0k_eri_aa79db6d.mp3",
+        underscoreSrc: "assets/aistudio/0k_eri_aa79db6d.mp3"
+      },
+      {
+        id: "a-day-in-kivotos",
+        title: "A Day in Kivotos",
+        normalSrc: "assets/aistudio/A_Day_in_Kivotos_7c978e03.mp3",
+        underscoreSrc: "assets/aistudio/A_Day_in_Kivotos_7c978e03.mp3"
+      },
+      {
+        id: "seaside-town",
+        title: "Seaside Town",
+        normalSrc: "assets/aistudio/Seaside_Town_2cb59107.mp3",
+        underscoreSrc: "assets/aistudio/Seaside_Town_2cb59107.mp3"
+      },
+      {
+        id: "timeline",
+        title: "Timeline",
+        normalSrc: "assets/aistudio/Timeline_bfa7917b.mp3",
+        underscoreSrc: "assets/aistudio/Timeline_bfa7917b.mp3"
       }
     ] satisfies MusicTrack[]
   }

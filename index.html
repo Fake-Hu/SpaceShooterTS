@@ -111,6 +111,7 @@
           <section class="ship-hangar sci-panel" aria-label="Chọn chiến cơ">
             <div class="hangar-top">
               <span id="shipRoleTag" class="hangar-role">TIÊM KÍCH CÂN BẰNG</span>
+              <button id="shipListOpenBtn" class="btn-secondary btn-compact" type="button">Danh sách tàu</button>
               <div id="shipDots" class="ship-dots" role="tablist" aria-label="Danh sách chiến cơ"></div>
             </div>
 
@@ -129,13 +130,104 @@
             </div>
           </section>
 
-          <button id="startBtn" class="btn-primary btn-start-main" type="button">KHỞI HÀNH NGAY</button>
+          <button id="startBtn" class="btn-primary btn-start-main" type="button">CHỌN MÀN CHƠI</button>
 
           <div class="menu-actions">
             <button id="achOpenBtn" class="btn-secondary btn-compact" type="button">Thành tựu</button>
             <button id="guideOpenBtn" class="btn-secondary btn-compact" type="button">Hướng dẫn</button>
+            <button id="musicOpenBtn" class="btn-secondary btn-compact" type="button">Nhạc</button>
+            <button id="creditsOpenBtn" class="btn-secondary btn-compact" type="button">Ghi công</button>
             <button id="startSettingsBtn" class="btn-secondary btn-compact" type="button">Cài đặt</button>
             <button id="resetProgressBtn" class="btn-secondary btn-compact btn-danger-outline" type="button">Reset thành tựu</button>
+          </div>
+        </div>
+
+        <!-- Màn hình Nhạc (Music) -->
+        <div id="musicScreen" class="overlay">
+          <h2 class="ach-title">KHO NHẠC &amp; TÙY CHỈNH</h2>
+          <div class="pause-tabs" role="tablist" aria-label="Thể loại nhạc">
+            <button id="musicTabMenuBtn" class="pause-tab is-active" type="button" role="tab" aria-selected="true">Nhạc Menu</button>
+            <button id="musicTabGameBtn" class="pause-tab" type="button" role="tab" aria-selected="false">Nhạc Trong Trận</button>
+          </div>
+          <div class="music-panel sci-box">
+            <div id="musicMenuList" class="music-track-list"></div>
+            <div id="musicGameList" class="music-track-list" hidden></div>
+          </div>
+          <button id="musicCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
+        </div>
+
+        <!-- Màn hình Danh sách tàu (Ship List) -->
+        <div id="shipListScreen" class="overlay">
+          <h2 class="ach-title">DANH SÁCH CHIẾN CƠ</h2>
+          <div id="shipListContainer" class="ship-list-container sci-box"></div>
+          <button id="shipListCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
+        </div>
+
+        <!-- Màn hình Ghi công (Credits) -->
+        <div id="creditsScreen" class="overlay">
+          <h2 class="ach-title">GHI CÔNG PHÁT TRIỂN</h2>
+          <div class="credits-panel sci-box">
+            <div class="credit-row">
+              <span class="credit-name">Nguyễn Hoàng Linh</span>
+              <span class="credit-role">Trưởng nhóm, kịch bản</span>
+            </div>
+            <div class="credit-row">
+              <span class="credit-name">Trần Huy Hoàng</span>
+              <span class="credit-role">Công thức, cân bằng chỉ số</span>
+            </div>
+            <div class="credit-row">
+              <span class="credit-name">Nguyễn Hoàng Hiệp</span>
+              <span class="credit-role">Mô hình tàu, Địch, Vật thể</span>
+            </div>
+            <div class="credit-row">
+              <span class="credit-name">Phạm Việt Đức</span>
+              <span class="credit-role">UI/UX, Bố cục, Hiệu ứng</span>
+            </div>
+            <div class="credit-row">
+              <span class="credit-name">Phan Văn Đình Thắng</span>
+              <span class="credit-role">Tester, cân bằng chỉ số</span>
+            </div>
+          </div>
+          <button id="creditsCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
+        </div>
+
+        <!-- Màn hình Chọn màn chơi -->
+        <div id="stageSelectScreen" class="overlay stage-select-overlay">
+          <h2>CHỌN MÀN CHƠI</h2>
+          <p class="subtitle">Chọn chiến trường và chế độ xuất kích</p>
+
+          <div id="stageList" class="stage-list">
+            <article class="stage-card sci-box is-selected">
+              <div class="stage-card-head">
+                <div class="stage-card-titles">
+                  <span id="stageTagText" class="stage-tag">MÀN 01 &bull; ĐỘ KHÓ &times;1,0</span>
+                  <h3 id="stageNameText" class="stage-name">Màn 1: Biển Ngân Hà</h3>
+                </div>
+                <span id="stageClearedBadge" class="stage-clear-badge">CHƯA QUA</span>
+              </div>
+              <p id="stageDescText" class="stage-desc">Boss xuất hiện mỗi 3 phút (03:00, 06:00, 09:00). Hạ Boss phút 9 để chiến thắng.</p>
+
+              <div class="stage-record-box">
+                <div class="stage-record-title">KỶ LỤC CAO NHẤT</div>
+                <div id="stageRecordGrid" class="stage-record-grid"></div>
+              </div>
+
+              <div class="mode-selector" role="radiogroup" aria-label="Chế độ chơi">
+                <button id="modeNormalBtn" class="mode-btn is-active" type="button">
+                  <strong>THƯỜNG</strong>
+                  <small>Giới hạn 09:00</small>
+                </button>
+                <button id="modeEndlessBtn" class="mode-btn" type="button">
+                  <strong>VÔ TẬN</strong>
+                  <small id="modeEndlessHint">Thắng lần đầu để mở</small>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <div class="stage-select-actions">
+            <button id="launchStageBtn" class="btn-primary" type="button">XUẤT KÍCH</button>
+            <button id="stageSelectBackBtn" class="btn-secondary" type="button">QUAY LẠI</button>
           </div>
         </div>
 
@@ -156,7 +248,7 @@
         <!-- Màn hình Thành tựu -->
         <div id="achievementsScreen" class="overlay">
           <h2 class="ach-title">THÀNH TỰU</h2>
-          <p id="achCountText" class="subtitle">0/12 đã mở khóa</p>
+          <p id="achCountText" class="subtitle">0/11 đã mở khóa</p>
           <ul id="achList" class="ach-list"></ul>
           <button id="achCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
         </div>
@@ -255,14 +347,14 @@
             <div class="dev-section">
               <div class="settings-group-title">NHẢY ĐỒNG HỒ TRẬN (PHÚT)</div>
               <div class="dev-inline-row">
-                <input id="devJumpMinuteInput" class="dev-input" type="number" min="0" max="60" step="1" value="4" />
+                <input id="devJumpMinuteInput" class="dev-input" type="number" min="0" max="60" step="1" value="3" />
                 <button id="devJumpMinuteBtn" class="btn-hud active" type="button">Nhảy tới phút</button>
               </div>
               <div class="dev-preset-row">
                 <button class="btn-hud dev-minute-preset" data-min="2" type="button">2p</button>
-                <button class="btn-hud dev-minute-preset" data-min="4" type="button">4p</button>
-                <button class="btn-hud dev-minute-preset" data-min="7" type="button">7p</button>
-                <button class="btn-hud dev-minute-preset" data-min="10" type="button">10p</button>
+                <button class="btn-hud dev-minute-preset" data-min="3" type="button">3p</button>
+                <button class="btn-hud dev-minute-preset" data-min="6" type="button">6p</button>
+                <button class="btn-hud dev-minute-preset" data-min="9" type="button">9p</button>
               </div>
             </div>
 
@@ -319,7 +411,8 @@
           <h2 class="victory-title">CHIẾN THẮNG!</h2>
           <div id="victorySummaryBox" class="run-summary-card sci-box"></div>
           <div class="victory-actions">
-            <button id="victoryRestartBtn" class="btn-primary" type="button">CHƠI LẠI</button>
+            <button id="victoryEndlessBtn" class="btn-primary" type="button">CHƠI VÔ TẬN</button>
+            <button id="victoryRestartBtn" class="btn-secondary" type="button">CHƠI LẠI</button>
             <button id="mainMenuFromVictoryBtn" class="btn-secondary" type="button">MÀN HÌNH CHÍNH</button>
           </div>
         </div>

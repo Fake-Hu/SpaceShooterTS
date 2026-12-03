@@ -17,7 +17,7 @@ export const ENEMY_BAGS: readonly EnemyBagStage[] = [
   },
   {
     id: "bag_stage_2",
-    label: "2–4 phút",
+    label: "2–3 phút",
     fromMs: 120000,
     entries: [
       { shape: "circle", tier: "normal", count: 3 },
@@ -28,8 +28,8 @@ export const ENEMY_BAGS: readonly EnemyBagStage[] = [
   },
   {
     id: "bag_stage_3",
-    label: "4–7 phút",
-    fromMs: 240000,
+    label: "3–6 phút",
+    fromMs: 180000,
     entries: [
       { shape: "circle", tier: "normal", count: 3 },
       { shape: "triangle", tier: "normal", count: 3 },
@@ -41,8 +41,8 @@ export const ENEMY_BAGS: readonly EnemyBagStage[] = [
   },
   {
     id: "bag_stage_4",
-    label: "7–10 phút",
-    fromMs: 420000,
+    label: "6–9 phút",
+    fromMs: 360000,
     entries: [
       { shape: "circle", tier: "normal", count: 3 },
       { shape: "triangle", tier: "normal", count: 3 },
@@ -85,7 +85,7 @@ export const FORMAT_WAVES: readonly FormatWaveSpec[] = [
   makeFormatWave("format_ring", "ring", "circle", "normal", 6, 140, 140)
 ];
 
-// GĐ3 (§7): Tầng 3 — Boss Wave ở mốc 4p, 7p, 10p; hạ Boss 10p và hết cận vệ -> Chiến thắng.
+// GĐ3 (§7): Tầng 3 — Boss Wave ở mốc 3p, 6p, 9p; hạ Boss 9p và hết cận vệ -> Chiến thắng.
 const [boss1Ms, boss2Ms, boss3Ms] = GAME_CONFIG.SPAWN.BOSS_WAVE_TIMES_MS;
 
 export const BOSS_WAVES: readonly BossWaveSpec[] = [
@@ -94,7 +94,7 @@ export const BOSS_WAVES: readonly BossWaveSpec[] = [
     triggerAtMs: boss1Ms,
     guardCount: GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT,
     guardShapes: ["triangle", "square"],
-    guardTier: "normal",
+    guardTier: "elite",
     bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
     isFinal: false
   },
@@ -103,17 +103,16 @@ export const BOSS_WAVES: readonly BossWaveSpec[] = [
     triggerAtMs: boss2Ms,
     guardCount: GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT,
     guardShapes: ["circle", "triangle"],
-    guardTier: "normal",
+    guardTier: "elite",
     bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
-    // Tạm thời đặt đánh xong Boss 7p là chiến thắng theo yêu cầu
-    isFinal: true
+    isFinal: false
   },
   {
     bossIndex: 3,
     triggerAtMs: boss3Ms,
     guardCount: GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT,
     guardShapes: ["paperPlane", "circle"],
-    guardTier: "normal",
+    guardTier: "elite",
     bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
     isFinal: true
   }

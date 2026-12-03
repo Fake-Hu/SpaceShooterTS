@@ -1,3 +1,5 @@
+import type { StageId, StageRecord } from "../types";
+
 // Các key HIGH_SCORE, LEADERBOARD, LAST_PLAYER_NAME, SHIP đã ngừng dùng từ GĐ0 (roguelite) nhưng
 // GIỮ NGUYÊN tên và dữ liệu cũ trong localStorage. Không đổi tên, không xóa; có thể dùng lại sau.
 export const STORAGE_KEYS = {
@@ -13,7 +15,9 @@ export const STORAGE_KEYS = {
   ACH_STATS: "space_shooter_cntt_stats_v1",
   SHAKE: "space_shooter_cntt_shake",
   BLOOM: "space_shooter_cntt_bloom",
-  DEV_MODE: "space_shooter_cntt_dev_mode"
+  DEV_MODE: "space_shooter_cntt_dev_mode",
+  STAGE_RECORDS: "space_shooter_cntt_stage_records_v1",
+  MENU_MUSIC_ID: "space_shooter_cntt_menu_music_id"
 } as const;
 
 export function getString(key: string): string | null {
@@ -56,4 +60,59 @@ export function remove(key: string): void {
   } catch {
     // Bỏ qua nếu trình duyệt chặn localStorage
   }
+}
+
+function emptyStageRecord(): StageRecord {
+  return {
+    cleared: false,
+    bestTimeMs: 0,
+    bestKills: 0,
+    bestLevel: 0,
+    bestEndlessCycle: 0
+  };
+}
+
+export function getStageRecord(stageId: StageId): StageRecord {
+  const all = getJSON<Record<string, Partial<StageRecord>>>(STORAGE_KEYS.STAGE_RECORDS, {});
+  const saved = all && typeof all === "object" ? all[stageId] : undefined;
+  if (!saved || typeof saved !== "object") return emptyStageRecord();
+  return {
+    cleared: Boolean(saved.cleared),
+    bestTimeMs: typeof saved.bestTimeMs === "number" && saved.bestTimeMs > 0 ? saved.bestTimeMs : 0,
+    bestKills: typeof saved.bestKills === "number" && saved.bestKills > 0 ? saved.bestKills : 0,
+    bestLevel: typeof saved.bestLevel === "number" && saved.bestLevel > 0 ? saved.bestLevel : 0,
+    bestEndlessCycle:
+      typeof saved.bestEndlessCycle === "number" && saved.bestEndlessCycle > 0
+        ? saved.bestEndlessCycle
+        : 0
+  };
+}
+
+export function recordStageRun(
+  stageId: StageId,
+  run: {
+    cleared: boolean;
+    runClockMs: number;
+    runKills: number;
+    playerLevel: number;
+    endlessCycle: number;
+  }
+): { record: StageRecord; isNewBestTime: boolean; unlockedEndlessNow: boolean } {
+  const all = getJSON<Record<string, Partial<StageRecord>>>(STORAGE_KEYS.STAGE_RECORDS, {});
+  const prev = getStageRecord(stageId);
+  const next: StageRecord = {
+    cleared: prev.cleared || run.cleared,
+    bestTimeMs: Math.max(prev.bestTimeMs, Math.max(0, Math.round(run.runClockMs))),
+    bestKills: Math.max(prev.bestKills, Math.max(0, Math.floor(run.runKills))),
+    bestLevel: Math.max(prev.bestLevel, Math.max(1, Math.floor(run.playerLevel))),
+    bestEndlessCycle: Math.max(prev.bestEndlessCycle, Math.max(0, Math.floor(run.endlessCycle)))
+  };
+  const safeAll = all && typeof all === "object" ? { ...all } : {};
+  safeAll[stageId] = next;
+  setJSON(STORAGE_KEYS.STAGE_RECORDS, safeAll);
+  return {
+    record: next,
+    isNewBestTime: next.bestTimeMs > prev.bestTimeMs,
+    unlockedEndlessNow: !prev.cleared && next.cleared
+  };
 }

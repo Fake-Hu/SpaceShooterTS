@@ -54,7 +54,7 @@ Thuộc tính Lv9:
 Thuộc tính Lv7:
 1. **Quân Đội**: mỗi Trợ thủ giảm hồi chiêu gốc của Trợ thủ 0.04s; Hồi chiêu −20%.
 2. **Bầy Đàn**: Trợ thủ lao theo chuỗi 0,1s vào mục tiêu trong bán kính Sốc Điện (520 px), không cần quay về tàu mới đánh tiếp, hết chuỗi mới tính hồi chiêu; Sát thương **x2.5**.
-3. **Hợp Thể**: hợp toàn bộ Trợ thủ thành 1 Trợ thủ duy nhất bắn theo chuỗi 0,05s tỏa ngẫu nhiên (hình nón 85°) phía trước, **+10 phát bắn mỗi Trợ thủ**; Hồi chiêu +400% (`cooldownSlow = 4`, cooldown ×5).
+3. **Hợp Thể**: hợp toàn bộ Trợ thủ thành 1 Trợ thủ duy nhất bắn theo chuỗi 0,05s tỏa ngẫu nhiên (hình nón 85°) phía trước, **+7 phát bắn mỗi Trợ thủ**; Hồi chiêu +400% (`cooldownSlow = 4`, cooldown ×5).
 
 ### 9.3 Bom lửa (Lv7)
 - Gốc: sát thương **250%**, phạm vi nổ x1, số lượng **1**, hồi chiêu gốc **1,5s**. Cơ chế: bắn đạn nổ về phía kẻ địch phía trước (hình nón 85°).
@@ -88,7 +88,7 @@ Thuộc tính Lv7:
 Thuộc tính Lv7:
 1. **Từ trường**: khi hết thời lượng, tất cả hạt quay về nhân vật; Số lượng +5, Tốc độ bay +40%.
 2. **Pháo sáng**: tỏa góc 85° phía trước cùng lúc và phát nổ gây **gấp đôi** sát thương khi hết thời gian tồn tại (phạm vi nổ x1); Sát thương +30%.
-3. **Hạt tích điện**: hạt gây sát thương mỗi 0,45s và giật điện một kẻ địch gần nhất trong lúc tồn tại; Thời lượng +2.5s, Kích cỡ +30%, Tốc độ bay −50%, Sát thương −25%.
+3. **Hạt tích điện**: hạt gây sát thương mỗi 0,5s và giật điện một kẻ địch gần nhất trong lúc tồn tại; Thời lượng +2.5s, Kích cỡ +30%, Tốc độ bay −50%, Sát thương −25%.
 
 ### 9.5 Sốc Điện (Lv7)
 - Gốc: sát thương **150%**, kích cỡ x1, độ dài gốc **520 px**, số lượng **2**, hồi chiêu gốc **2s**. Cơ chế: phóng tia sét răng cưa ra trong **0,2s** (thay vì xuất hiện tức thì), xuyên mọi kẻ địch (không giật lan khi chưa nâng cấp).

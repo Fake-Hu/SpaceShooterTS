@@ -592,6 +592,12 @@ body {
   border: 1px solid rgba(192, 132, 252, 0.75);
 }
 
+.buff-badge.is-endless {
+  color: #fde68a;
+  background: rgba(234, 88, 12, 0.24);
+  border: 1px solid rgba(251, 146, 60, 0.8);
+}
+
 /* ===== Lớp phủ Menu với hiệu ứng chuyển cảnh mượt mà ===== */
 .overlay {
   position: absolute;
@@ -990,12 +996,52 @@ body {
   max-width: 375px;
 }
 
+.menu-actions button:nth-last-child(odd):first-child,
+.menu-actions button:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+
 .menu-stack {
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
   max-width: 260px;
+}
+
+/* ===== Ghi công (Credits) & Hướng dẫn ===== */
+.credits-panel {
+  width: 100%;
+  max-width: 375px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.credit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  clip-path: var(--chamfer-sm);
+}
+
+.credit-name {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.credit-role {
+  font-family: var(--font-number);
+  font-size: 11px;
+  color: var(--cyan-bright);
+  text-align: right;
 }
 
 /* ===== Hướng dẫn & Thành tựu ===== */
@@ -1299,6 +1345,74 @@ body {
   border-color: rgba(163, 230, 53, 0.5);
 }
 
+/* ===== Kỹ năng bị động: Thẻ mới (trắng xanh dương) ===== */
+.skill-card.is-passive {
+  background: linear-gradient(155deg, rgba(12, 28, 48, 0.94), rgba(2, 6, 23, 0.96));
+  border-color: rgba(186, 230, 253, 0.85);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.28), inset 0 0 16px rgba(186, 230, 253, 0.12);
+}
+
+.skill-card.is-passive:hover,
+.skill-card.is-passive:focus-visible {
+  border-color: #f0f9ff;
+  box-shadow: 0 0 28px rgba(125, 211, 252, 0.52), inset 0 0 20px rgba(186, 230, 253, 0.2);
+}
+
+.skill-card.is-passive .skill-card-badge {
+  color: #0369a1;
+  background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  border-color: #f0f9ff;
+  box-shadow: 0 0 10px rgba(186, 230, 253, 0.5);
+}
+
+.skill-card.is-passive .skill-card-title {
+  color: #f0f9ff;
+  text-shadow: 0 0 10px rgba(186, 230, 253, 0.4);
+}
+
+.skill-card.is-passive .skill-card-desc {
+  color: #e0f2fe;
+}
+
+.skill-card.is-passive .skill-card-key {
+  color: #bae6fd;
+  border-color: rgba(186, 230, 253, 0.6);
+}
+
+/* ===== Kỹ năng bị động: Nâng cấp (trắng xanh lá) ===== */
+.skill-card.is-passive.is-upgrade {
+  background: linear-gradient(155deg, rgba(14, 38, 22, 0.94), rgba(2, 6, 23, 0.96));
+  border-color: rgba(187, 247, 208, 0.85);
+  box-shadow: 0 0 22px rgba(74, 222, 128, 0.28), inset 0 0 16px rgba(187, 247, 208, 0.12);
+}
+
+.skill-card.is-passive.is-upgrade:hover,
+.skill-card.is-passive.is-upgrade:focus-visible {
+  border-color: #f0fdf4;
+  box-shadow: 0 0 28px rgba(134, 239, 172, 0.52), inset 0 0 20px rgba(187, 247, 208, 0.2);
+}
+
+.skill-card.is-passive.is-upgrade .skill-card-badge {
+  color: #14532d;
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  border-color: #f0fdf4;
+  box-shadow: 0 0 10px rgba(187, 247, 208, 0.5);
+}
+
+.skill-card.is-passive.is-upgrade .skill-card-title {
+  color: #f0fdf4;
+  text-shadow: 0 0 10px rgba(187, 247, 208, 0.4);
+}
+
+.skill-card.is-passive.is-upgrade .skill-card-desc {
+  color: #dcfce7;
+}
+
+.skill-card.is-passive.is-upgrade .skill-card-key {
+  color: #bbf7d0;
+  border-color: rgba(187, 247, 208, 0.6);
+}
+
 .levelup-cards[hidden],
 .attr-select-panel[hidden] {
   display: none;
@@ -1556,6 +1670,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.pause-skill-item.is-passive {
+  border-color: rgba(186, 230, 253, 0.35);
+  background: rgba(10, 24, 40, 0.65);
+}
+
+.pause-skill-lv.is-passive {
+  color: #bae6fd;
+}
+
 .pause-skill-tags {
   display: flex;
   flex-wrap: wrap;
@@ -1706,14 +1829,229 @@ body {
 .gameover-actions,
 .victory-actions {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 9px;
   width: 100%;
   max-width: 380px;
 }
 
 .gameover-actions button,
 .victory-actions button {
-  flex: 1;
+  flex: 1 1 0;
+}
+
+.victory-actions #victoryEndlessBtn {
+  flex: 1 1 100%;
+}
+
+/* ===== Màn hình Chọn màn chơi ===== */
+.stage-select-overlay {
+  gap: 10px;
+}
+
+.stage-list {
+  width: 100%;
+  max-width: 385px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stage-card {
+  width: 100%;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 0 26px rgba(34, 211, 238, 0.18), inset 0 0 16px rgba(56, 189, 248, 0.08);
+}
+
+.stage-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.stage-card-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stage-tag {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  color: var(--cyan-bright);
+}
+
+.stage-name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.4px;
+}
+
+.stage-clear-badge {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  padding: 3px 8px;
+  clip-path: var(--chamfer-sm);
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+}
+
+.stage-clear-badge.is-cleared {
+  color: #020617;
+  background: linear-gradient(135deg, #eab308, #facc15);
+  border-color: #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+}
+
+.stage-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.stage-record-box {
+  background: rgba(2, 6, 23, 0.68);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  clip-path: var(--chamfer-sm);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stage-record-title {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--amber);
+}
+
+.stage-record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stage-record-item {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  clip-path: var(--chamfer-sm);
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.stage-record-item span {
+  font-size: 9.5px;
+  color: var(--text-dim);
+}
+
+.stage-record-item strong {
+  font-family: var(--font-number);
+  font-size: 14px;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.mode-selector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  clip-path: var(--chamfer-sm);
+  color: #cbd5e1;
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mode-btn strong {
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.7px;
+  color: #f8fafc;
+}
+
+.mode-btn small {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.mode-btn:hover:not(:disabled) {
+  border-color: var(--cyan-bright);
+  transform: translateY(-1px);
+}
+
+.mode-btn.is-active {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: var(--cyan-bright);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.28);
+}
+
+.mode-btn.is-active strong {
+  color: var(--cyan-bright);
+}
+
+.mode-btn#modeEndlessBtn.is-active {
+  background: rgba(234, 88, 12, 0.22);
+  border-color: #fb923c;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.32);
+}
+
+.mode-btn#modeEndlessBtn.is-active strong {
+  color: #fde68a;
+}
+
+.mode-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stage-select-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 385px;
+}
+
+.summary-record-banner {
+  padding: 5px 9px;
+  clip-path: var(--chamfer-sm);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.55);
 }
 
 .victory-title {
@@ -2000,3 +2338,91 @@ body {
     margin-bottom: auto;
   }
 }
+
+.music-panel,
+.ship-list-container {
+  width: 100%;
+  max-width: 400px;
+  max-height: 380px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.music-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.music-track-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  clip-path: var(--chamfer-sm);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.music-track-row.is-current {
+  border-color: var(--cyan-bright);
+  background: rgba(14, 165, 233, 0.16);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.2);
+}
+
+.music-track-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ship-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  clip-path: var(--chamfer-sm);
+  text-align: left;
+}
+
+.ship-list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ship-list-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cyan-bright);
+}
+
+.ship-list-role {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  color: var(--text-dim);
+}
+
+.ship-list-skill {
+  font-size: 11.5px;
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.ship-list-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+

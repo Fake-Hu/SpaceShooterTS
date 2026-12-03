@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
-import { calculateEnemyHp } from "../formulas";
+import { STAGES } from "../../data/stages";
+import { calculateEndlessMultiplier, calculateEnemyHp } from "../formulas";
 import type { GameContext } from "./GameContext";
 
 export interface BossCallbacks {
@@ -39,14 +40,19 @@ export class BossSystem {
     const c = this.ctx;
     const cfg = GAME_CONFIG.BOSS;
     c.bossCount += 1;
-    // Boss Wave (§6.2, §7): HP tính theo đồng hồ trận (runClockMs) và ĐộKhóBoss.
+    const bossesPassed = c.bossCount - 1;
+    const endlessMultiplier =
+      c.gameMode === "endless" ? calculateEndlessMultiplier(bossesPassed, true) : 1;
+    // Boss Wave (§6.2, §7): HP tính theo đồng hồ trận (runClockMs), ĐộKhóMàn, ĐộKhóBoss và Vô tận.
     const maxHp = calculateEnemyHp({
       shape: "circle",
       tier: "boss",
       minutesPlayed: c.runClockMs / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
       playerLevel: c.playerLevel,
-      bossesPassed: c.bossCount - 1,
+      bossesPassed,
+      stageDifficulty: STAGES[c.selectedStage].difficulty,
       bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
+      endlessMultiplier,
       hpReduction: c.stats.stats.enemyHpReduction
     });
 
@@ -86,6 +92,7 @@ export class BossSystem {
   update(dtFactor: number, playerX: number, playerY: number): void {
     const c = this.ctx;
     const cfg = GAME_CONFIG.BOSS;
+    this.spinActiveBullets(dtFactor);
     if (!c.bossSprite || !c.bossData) return;
     const b = c.bossData;
 
@@ -171,8 +178,11 @@ export class BossSystem {
       if (!eb) return;
       eb.setTexture(key);
       eb.enableBody(true, x, y, true, true);
-      eb.setDepth(4);
-      eb.setData("color", key === "ebullet_orange" ? "#f97316" : "#fb7185");
+      eb.setScale(1);
+      eb.setRotation(0);
+      eb.setBlendMode(Phaser.BlendModes.NORMAL);
+      eb.setDepth(cfg.BULLET_DEPTH);
+      eb.setData("color", key === "ebullet_orange" ? "#f97316" : "#ff2e63");
       const body = eb.body as Phaser.Physics.Arcade.Body;
       body.setCircle(r, (eb.width - r * 2) / 2, (eb.height - r * 2) / 2);
       body.setVelocity(vx, vy);
@@ -212,6 +222,17 @@ export class BossSystem {
       const rightX = bossSprite.x + cfg.WIDTH / 2 - cannonInset;
       spawnBullet(leftX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", cfg.BULLET_PINK_RADIUS);
       spawnBullet(rightX, muzzleY - 6, 0, speed * 1.05, "ebullet_pink", cfg.BULLET_PINK_RADIUS);
+    }
+  }
+
+  private spinActiveBullets(dtFactor: number): void {
+    const step =
+      (GAME_CONFIG.BOSS.BULLET_ROTATE_SPEED * dtFactor * GAME_CONFIG.PHYSICS.FRAME_MS) / 1000;
+    if (step <= 0) return;
+    const children = this.enemyBullets.getChildren();
+    for (let i = 0; i < children.length; i++) {
+      const eb = children[i] as Phaser.Physics.Arcade.Sprite;
+      if (eb.active) eb.rotation += step;
     }
   }
 }

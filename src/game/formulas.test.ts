@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GAME_CONFIG } from "../config";
 import { ACHIEVEMENTS } from "../data/achievements";
+import { PASSIVE_IDS, PASSIVE_SPECS } from "../data/passives";
 import { SHIPS, SHIP_IDS } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS, type SkillSpec } from "../data/skills";
 import type { OwnedSkillState } from "../types";
@@ -9,6 +10,8 @@ import {
   calculateCooldown,
   calculateDamage,
   calculateEffectiveAtk,
+  calculateEndlessCycle,
+  calculateEndlessMultiplier,
   calculateEnemyHitDamage,
   calculateEnemyHp,
   calculateEnemySpeedMultiplier,
@@ -103,18 +106,18 @@ describe("calculateCooldown", () => {
 
 describe("expToNextLevel (§8.2)", () => {
   const milestones: Array<[number, number]> = [
-    [1, 25],
-    [10, 115],
-    [24, 255],
-    [25, 265],
-    [40, 598],
-    [50, 860],
-    [65, 1475],
-    [75, 1985],
-    [99, 4356],
-    [100, 4485],
-    [110, 6635],
-    [120, 9485]
+    [1, 40],
+    [10, 130],
+    [24, 270],
+    [25, 300],
+    [40, 633],
+    [50, 820],
+    [65, 1412],
+    [75, 1800],
+    [99, 3705],
+    [100, 3800],
+    [110, 5600],
+    [120, 7800]
   ];
 
   it.each(milestones)("level %s needs %s EXP", (level, exp) => {
@@ -122,23 +125,23 @@ describe("expToNextLevel (§8.2)", () => {
   });
 
   it("treats levels below 1 as level 1", () => {
-    expect(expToNextLevel(0)).toBe(25);
+    expect(expToNextLevel(0)).toBe(40);
   });
 });
 
 describe("applyExpGain (§8.2)", () => {
   it("adds EXP without levelling up below the threshold", () => {
-    expect(applyExpGain(1, 0, 24, 35)).toEqual({ level: 1, exp: 24, levelsGained: 0 });
+    expect(applyExpGain(1, 0, 39, 35)).toEqual({ level: 1, exp: 39, levelsGained: 0 });
   });
 
   it("levels up and carries the remainder to the new bar", () => {
-    // Lv1 -> Lv2 cần 25 EXP.
-    expect(applyExpGain(1, 20, 10, 35)).toEqual({ level: 2, exp: 5, levelsGained: 1 });
+    // Lv1 -> Lv2 cần 40 EXP.
+    expect(applyExpGain(1, 30, 15, 35)).toEqual({ level: 2, exp: 5, levelsGained: 1 });
   });
 
   it("can gain several levels at once", () => {
-    // Lv1 cần 25, Lv2 cần 35: 65 EXP lên Lv3, dư 5.
-    expect(applyExpGain(1, 0, 65, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
+    // Lv1 cần 40, Lv2 cần 50 (30 + 10*2): 95 EXP lên Lv3, dư 5.
+    expect(applyExpGain(1, 0, 95, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
   });
 
   it("stops at the level cap and drops the leftover EXP", () => {
@@ -165,40 +168,59 @@ describe("calculateRunDifficulty", () => {
   });
 });
 
+describe("calculateEndlessCycle & calculateEndlessMultiplier", () => {
+  it("increments endless cycle every 3 bosses passed", () => {
+    expect(calculateEndlessCycle(0)).toBe(0);
+    expect(calculateEndlessCycle(2)).toBe(0);
+    expect(calculateEndlessCycle(3)).toBe(1);
+    expect(calculateEndlessCycle(5)).toBe(1);
+    expect(calculateEndlessCycle(6)).toBe(2);
+  });
+
+  it("applies 2x normal / 3x boss wave per endless cycle", () => {
+    expect(calculateEndlessMultiplier(0, false)).toBe(1);
+    expect(calculateEndlessMultiplier(2, true)).toBe(1);
+    expect(calculateEndlessMultiplier(3, false)).toBe(2);
+    expect(calculateEndlessMultiplier(3, true)).toBe(3);
+    expect(calculateEndlessMultiplier(6, false)).toBe(4);
+    expect(calculateEndlessMultiplier(6, true)).toBe(6);
+  });
+});
+
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the updated faster scaling for a normal circle", () => {
+  it("matches the updated scaling (+5%/lv, base 500) for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
-    ).toBe(416);
+    ).toBe(525);
     expect(
-      calculateEnemyHp({ ...circle, minutesPlayed: 4, playerLevel: 15, bossesPassed: 0 })
-    ).toBe(1828);
+      calculateEnemyHp({ ...circle, minutesPlayed: 3, playerLevel: 12, bossesPassed: 0 })
+    ).toBe(1758);
     expect(
-      calculateEnemyHp({ ...circle, minutesPlayed: 7, playerLevel: 25, bossesPassed: 1 })
-    ).toBe(6275);
+      calculateEnemyHp({ ...circle, minutesPlayed: 6, playerLevel: 22, bossesPassed: 1 })
+    ).toBe(6335);
     expect(
-      calculateEnemyHp({ ...circle, minutesPlayed: 10, playerLevel: 35, bossesPassed: 2 })
-    ).toBe(19852);
+      calculateEnemyHp({ ...circle, minutesPlayed: 9, playerLevel: 32, bossesPassed: 2 })
+    ).toBe(20679);
   });
 
-  it("scales with shape and tier", () => {
+  it("scales with shape (500/380/360/300) and tier", () => {
     const base = { minutesPlayed: 0, playerLevel: 1, bossesPassed: 0, hpReduction: 0 };
-    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(1664);
-    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(270);
-    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(2080);
+    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(1995);
+    expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(378);
+    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(3150);
   });
 
-  it("gives about 36,558 HP to the first boss at minute 4 (temporary value)", () => {
+  it("gives 35,152 HP to the first boss at minute 3 (Lv 12)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
-      minutesPlayed: 4,
-      playerLevel: 15,
+      minutesPlayed: 3,
+      playerLevel: 12,
       bossesPassed: 0
     });
-    expect(hp).toBe(36558);
+    expect(hp).toBe(35152);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -206,11 +228,11 @@ describe("calculateEnemyHp (§6.2)", () => {
     expect(calculateEnemyHp({ ...base, playerLevel: 150 })).toBe(
       calculateEnemyHp({ ...base, playerLevel: 100 })
     );
-    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(208);
-    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 5 })).toBe(42);
+    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 0.5 })).toBe(263);
+    expect(calculateEnemyHp({ ...base, playerLevel: 1, hpReduction: 5 })).toBe(52);
   });
 
-  it("applies stage and boss-wave difficulty", () => {
+  it("applies stage and boss-wave difficulty (no endless multiplier in HP)", () => {
     expect(
       calculateEnemyHp({
         ...circle,
@@ -220,22 +242,37 @@ describe("calculateEnemyHp (§6.2)", () => {
         stageDifficulty: 2,
         bossWaveDifficulty: 1.5
       })
-    ).toBe(1248);
+    ).toBe(1575);
+    // Hệ số Endless đã bị loại bỏ hoàn toàn khỏi HP quái:
+    expect(
+      calculateEnemyHp({
+        ...circle,
+        minutesPlayed: 0,
+        playerLevel: 1,
+        bossesPassed: 0,
+        stageDifficulty: 2,
+        bossWaveDifficulty: 1.5,
+        endlessMultiplier: 2
+      })
+    ).toBe(1575);
   });
 });
 
 describe("calculateEnemyHitDamage (§6.3)", () => {
-  it("deals the base 15 damage at the start of a run", () => {
-    expect(calculateEnemyHitDamage(0, 1, false, 0, 100)).toBe(15);
+  it("deals base 30 collision damage and base 20 bullet damage at the start of a run", () => {
+    expect(calculateEnemyHitDamage(0, 1, false, 0, 100)).toBe(30);
+    expect(
+      calculateEnemyHitDamage(0, 1, false, 0, 100, GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE)
+    ).toBe(20);
   });
 
   it("scales with bosses passed, enemy multiplier and boss-wave collisions", () => {
-    expect(calculateEnemyHitDamage(2, 1, false, 0, 100)).toBe(23);
-    expect(calculateEnemyHitDamage(2, 1, true, 0, 100)).toBe(45);
+    expect(calculateEnemyHitDamage(2, 1, false, 0, 200)).toBe(45);
+    expect(calculateEnemyHitDamage(2, 1, true, 0, 200)).toBe(90);
   });
 
   it("applies damage reduction (clamped to the configured cap)", () => {
-    expect(calculateEnemyHitDamage(0, 1, false, 0.5, 100)).toBe(8);
+    expect(calculateEnemyHitDamage(0, 1, false, 0.5, 100)).toBe(15);
     expect(calculateEnemyHitDamage(0, 1, false, 5, 100)).toBe(
       calculateEnemyHitDamage(0, 1, false, 0.9, 100)
     );
@@ -687,12 +724,26 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(boltShipLv3.damageMultiplier).toBeCloseTo(1.32, 6);
   });
 
-  it("defines 12 unique achievable roguelite achievements", () => {
-    expect(ACHIEVEMENTS).toHaveLength(12);
+  it("defines 11 unique achievable roguelite achievements without dodge_master", () => {
+    expect(ACHIEVEMENTS).toHaveLength(11);
     const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-    expect(ids.size).toBe(12);
+    expect(ids.size).toBe(11);
     expect(ids.has("score_500")).toBe(false);
     expect(ids.has("shield_master")).toBe(false);
+    expect(ids.has("dodge_master")).toBe(false);
     expect(ids.has("victory_first")).toBe(true);
+  });
+
+  it("configures 6 passive skills with max levels and specs accurately", () => {
+    expect(PASSIVE_IDS).toHaveLength(6);
+    expect(PASSIVE_SPECS.attack_up.maxLevel).toBe(5);
+    expect(PASSIVE_SPECS.crit_chance_up.maxLevel).toBe(4);
+    expect(PASSIVE_SPECS.max_hp_up.maxLevel).toBe(4);
+    expect(PASSIVE_SPECS.crit_damage_up.maxLevel).toBe(4);
+    expect(PASSIVE_SPECS.dodge_up.maxLevel).toBe(3);
+    expect(PASSIVE_SPECS.cooldown_reduction.maxLevel).toBe(5);
+
+    expect(GAME_CONFIG.LEVEL_CAP_TEMP).toBe(60);
+    expect(GAME_CONFIG.CARDS.OWNED_ROLL_CHANCE).toBe(0.35);
   });
 });

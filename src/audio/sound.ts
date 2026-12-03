@@ -115,6 +115,66 @@ export class SoundManager {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  getMenuTracks(): readonly MusicTrack[] {
+    return GAME_CONFIG.MUSIC.MENU_TRACKS;
+  }
+
+  getInGameTracks(): readonly MusicTrack[] {
+    return this.tracks;
+  }
+
+  getMenuTrack(): MusicTrack {
+    const savedId = getString(STORAGE_KEYS.MENU_MUSIC_ID);
+    const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
+    if (savedId) {
+      const found = menuTracks.find((t) => t.id === savedId);
+      if (found) return found;
+    }
+    const randomTrack = menuTracks[Math.floor(Math.random() * menuTracks.length)] || menuTracks[0];
+    setString(STORAGE_KEYS.MENU_MUSIC_ID, randomTrack.id);
+    return randomTrack;
+  }
+
+  setMenuTrack(trackId: string): MusicTrack | null {
+    const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
+    const found = menuTracks.find((t) => t.id === trackId);
+    if (!found) return null;
+    setString(STORAGE_KEYS.MENU_MUSIC_ID, found.id);
+    return found;
+  }
+
+  startMenuMusic(trackId?: string): MusicTrack {
+    const track = trackId
+      ? GAME_CONFIG.MUSIC.MENU_TRACKS.find((t) => t.id === trackId) || this.getMenuTrack()
+      : this.getMenuTrack();
+    this.loadTrackPair(track);
+    this.musicActive = true;
+    this.musicPaused = false;
+    this.isBossMusic = false;
+    this.musicBlend = 1;
+
+    try {
+      if (this.normalAudio) this.normalAudio.currentTime = 0;
+      if (this.underscoreAudio) this.underscoreAudio.currentTime = 0;
+    } catch {
+      // Bỏ qua nếu metadata chưa nạp
+    }
+
+    this.applyMusicVolumes();
+    this.normalAudio?.play().catch(() => {});
+    this.underscoreAudio?.play().catch(() => {});
+    this.stopMusicLoop();
+    return track;
+  }
+
+  getTrackByIdAny(trackId: string): MusicTrack | null {
+    return (
+      this.tracks.find((t) => t.id === trackId) ||
+      GAME_CONFIG.MUSIC.MENU_TRACKS.find((t) => t.id === trackId) ||
+      null
+    );
+  }
+
   startRunMusic(
     trackCount = GAME_CONFIG.MUSIC.RUN_TRACK_COUNT,
     isBossActive = false

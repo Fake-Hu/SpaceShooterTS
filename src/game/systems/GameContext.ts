@@ -2,15 +2,19 @@ import type { SoundManager } from "../../audio/sound";
 import { GAME_CONFIG } from "../../config";
 import { STORAGE_KEYS, getString } from "../../core/storage";
 import { DEFAULT_SHIP_ID, SHIPS, isValidShipId } from "../../data/ships";
+import { DEFAULT_STAGE_ID } from "../../data/stages";
 import type {
   EnemyPhase,
   EnemyShape,
   EnemyTier,
+  GameMode,
   GameState,
   OwnedSkillState,
+  PassiveSkillId,
   PendingCardMode,
   ShipId,
-  SkillId
+  SkillId,
+  StageId
 } from "../../types";
 import type { GameUI } from "../../ui/GameUI";
 import { expToNextLevel } from "../formulas";
@@ -77,6 +81,8 @@ export interface GameContext {
   stats: StatsSystem;
 
   selectedShip: ShipId;
+  selectedStage: StageId;
+  gameMode: GameMode;
   gameState: GameState;
   simTime: number;
   // Đồng hồ trận (ms): chạy khi đang chơi và KHÔNG ở trong Boss Wave (§7).
@@ -92,6 +98,7 @@ export interface GameContext {
   playerExp: number;
   expToNext: number;
   ownedSkills: Map<SkillId, OwnedSkillState>;
+  ownedPassives: Map<PassiveSkillId, number>;
   levelUpQueue: number;
   pendingCardMode: PendingCardMode;
 
@@ -133,6 +140,8 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     ui,
     stats: new StatsSystem(),
     selectedShip,
+    selectedStage: DEFAULT_STAGE_ID,
+    gameMode: "normal",
     gameState: "start",
     simTime: 0,
     runClockMs: 0,
@@ -145,6 +154,7 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     playerExp: 0,
     expToNext: expToNextLevel(1),
     ownedSkills: createInitialOwnedSkills(selectedShip),
+    ownedPassives: new Map<PassiveSkillId, number>(),
     levelUpQueue: 0,
     pendingCardMode: "cards",
     autoFire: true,

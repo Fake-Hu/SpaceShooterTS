@@ -29,20 +29,22 @@ src/
   core/
     storage.ts             # Gom toàn bộ localStorage & storage keys
   data/
-    achievements.ts        # Danh sách 12 thành tựu roguelite (ACHIEVEMENTS)
+    achievements.ts        # Danh sách 11 thành tựu roguelite (ACHIEVEMENTS)
     enemies.ts             # 4 hình quái: màu neon, có nhắm mục tiêu, hệ số sát thương
+    passives.ts            # Dữ liệu 6 kỹ năng bị động (PASSIVE_SPECS, PASSIVE_IDS)
     ships.ts               # 6 chiến cơ tương ứng 6 kỹ năng khởi đầu Lv 2 + ×1,1 ST (SHIPS, SHIP_IDS)
     skills.ts              # Dữ liệu kỹ năng (SKILL_SPECS, SKILL_IDS) cho thẻ chọn khi lên cấp
-    waves.ts               # Túi quái theo mốc phút, Format Wave và Boss Wave
+    stages.ts              # Định nghĩa màn chơi (STAGES, Màn 1: Biển Ngân Hà 9p, Boss mỗi 3p)
+    waves.ts               # Túi quái theo mốc phút, Format Wave (45s) và Boss Wave (3p/6p/9p)
   input/
     keyboard.ts            # Điều khiển bàn phím (hỗ trợ Unikey/EVKey)
     fullscreen.ts          # Xử lý chế độ toàn màn hình
   audio/
     sound.ts               # Quản lý nhạc nền crossfade và hiệu ứng âm thanh (gồm power-up)
   ui/
-    GameUI.ts              # Điều phối DOM UI (HUD, Buff HUD, Pause 2 tab, tóm tắt cuối trận, thành tựu)
-    screens.ts             # Chuyển đổi màn hình, intro splash & ẩn HUD ngoài trận (.is-in-match)
-    controls.ts            # Hangar chọn 6 chiến cơ, Cài đặt (Menu & Pause), Công cụ Dev Mode
+    GameUI.ts              # Điều phối DOM UI (HUD, Buff HUD + Vô tận, Pause 2 tab, tóm tắt cuối trận, thành tựu)
+    screens.ts             # Chuyển đổi màn hình (gồm Stage Select), intro splash & ẩn HUD ngoài trận (.is-in-match)
+    controls.ts            # Chọn màn & chế độ Vô tận, Hangar 6 chiến cơ, Cài đặt, Công cụ Dev Mode
     achievementsPanel.ts   # Danh sách & thông báo thành tựu
     AchievementManager.ts  # Logic theo dõi & mở khóa thành tựu
     dom.ts                 # Tiện ích truy xuất phần tử DOM
@@ -79,4 +81,4 @@ src/
 - **Zero per-frame allocation**: Đạn, địch, vật phẩm, hạt nổ và chữ bay dùng object pool (`Group.get()` / `enableBody()` / `disableBody(true, true)`).
 - **Thời gian mô phỏng (`simTime`)**: Mọi cooldown, buff, cảnh báo và nhấp nháy chạy theo `simTime` (chỉ tăng khi `gameState === "playing"`), đảm bảo tạm dừng (`paused`) không làm trôi bộ đếm.
 - **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi máu, đồng hồ, cấp/EXP hoặc buff thay đổi; HUD thời gian/HP/EXP tự ẩn ngoài trận đấu.
-- **Lõi roguelite (đến GĐ6)**: hỗ trợ chọn 6 chiến cơ gắn 6 kỹ năng khởi đầu Lv 2 (×1,1 ST), +300% hiệu suất EXP ở Lv 1, 3 power-up hiếm, Pause 2 tab (đủ 9 chỉ số + bấm Atk xem cộng thêm + danh sách kỹ năng), Dev Mode, 12 thành tựu roguelite và màn kết thúc chi tiết. Quy tắc làm việc ở `AGENTS.md`, trạng thái ở `docs/STATE.md`, thiết kế ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`.
+- **Lõi roguelite (đến GĐ6 + Chọn màn & Vô tận)**: hỗ trợ Chọn màn (Màn 1: Biển Ngân Hà, lưu kỷ lục cao nhất, mở khóa Vô tận sau khi thắng 9 phút), 6 chiến cơ (Lv 2 + ×1,1 ST), +300% hiệu suất EXP ở Lv 1, 3 power-up hiếm, Pause 2 tab, Dev Mode và 11 thành tựu roguelite. Quy tắc làm việc ở `AGENTS.md`, trạng thái ở `docs/STATE.md`, thiết kế ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`.

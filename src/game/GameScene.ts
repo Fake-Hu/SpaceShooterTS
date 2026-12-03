@@ -1,19 +1,30 @@
 import Phaser from "phaser";
 import type { SoundManager } from "../audio/sound";
 import { GAME_CONFIG } from "../config";
-import { STORAGE_KEYS, getString, setString } from "../core/storage";
+import {
+  STORAGE_KEYS,
+  getStageRecord,
+  getString,
+  recordStageRun,
+  setString
+} from "../core/storage";
+import { PASSIVE_IDS, PASSIVE_SPECS } from "../data/passives";
 import { DEFAULT_SHIP_ID, isValidShipId } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../data/skills";
+import { DEFAULT_STAGE_ID, STAGES } from "../data/stages";
 import type {
+  GameMode,
   GameState,
   OwnedSkillSummary,
   RawStatField,
   RunSnapshot,
   ShipId,
-  SkillId
+  SkillId,
+  StageId
 } from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
+import { calculateEndlessCycle } from "./formulas";
 import { BossSystem } from "./systems/BossSystem";
 import { CardSystem } from "./systems/CardSystem";
 import { CollisionSystem } from "./systems/CollisionSystem";
@@ -245,6 +256,28 @@ export class GameScene extends Phaser.Scene {
     return next;
   }
 
+  getSelectedStage(): StageId {
+    return this.ctx?.selectedStage ?? DEFAULT_STAGE_ID;
+  }
+
+  setSelectedStage(stageId: StageId): StageId {
+    const next = stageId in STAGES ? stageId : DEFAULT_STAGE_ID;
+    if (this.ctx) this.ctx.selectedStage = next;
+    return next;
+  }
+
+  getGameMode(): GameMode {
+    return this.ctx?.gameMode ?? "normal";
+  }
+
+  setGameMode(mode: GameMode): GameMode {
+    const stageId = this.getSelectedStage();
+    const canEndless = getStageRecord(stageId).cleared || this.devMode;
+    const next: GameMode = mode === "endless" && canEndless ? "endless" : "normal";
+    if (this.ctx) this.ctx.gameMode = next;
+    return next;
+  }
+
   isDevMode(): boolean {
     return this.devMode;
   }
@@ -377,8 +410,30 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    const passives: RunSnapshot["passives"] = [];
+    for (const id of PASSIVE_IDS) {
+      const level = c.ownedPassives.get(id);
+      if (level && level > 0) {
+        const spec = PASSIVE_SPECS[id];
+        passives.push({
+          id,
+          name: spec.name,
+          level,
+          maxLevel: spec.maxLevel,
+          desc: `${spec.desc} (Hiện tại: Lv ${level})`
+        });
+      }
+    }
+
+    const bossesPassed = c.bossSprite ? c.bossCount - 1 : c.bossCount;
+    const endlessCycle =
+      c.gameMode === "endless" ? calculateEndlessCycle(bossesPassed) : 0;
+
     return {
       selectedShip: c.selectedShip,
+      stageId: c.selectedStage,
+      gameMode: c.gameMode,
+      endlessCycle,
       runClockMs: c.runClockMs,
       runKills: c.runKills,
       bossCount: c.bossCount,
@@ -396,7 +451,8 @@ export class GameScene extends Phaser.Scene {
       sharedCdrRaw: c.stats.sharedCdrRaw,
       effectiveSharedCdrRaw: c.stats.getEffectiveSharedCdrRaw(),
       devGodMode: c.devGodMode,
-      skills
+      skills,
+      passives
     };
   }
 
@@ -408,8 +464,12 @@ export class GameScene extends Phaser.Scene {
     this.playerSystem?.clearInputs();
   }
 
-  startNewGame(): void {
+  startNewGame(stageId?: StageId, mode?: GameMode): void {
     const c = this.ctx;
+    if (stageId) this.setSelectedStage(stageId);
+    if (mode) this.setGameMode(mode);
+    else this.setGameMode(c.gameMode);
+
     this.clearInputs();
     this.soundMgr.ensureContext();
 
@@ -597,6 +657,13 @@ export class GameScene extends Phaser.Scene {
 
   private triggerGameOver(): void {
     const snapshot = this.getRunSnapshot();
+    const stageOutcome = recordStageRun(snapshot.stageId, {
+      cleared: false,
+      runClockMs: snapshot.runClockMs,
+      runKills: snapshot.runKills,
+      playerLevel: snapshot.playerLevel,
+      endlessCycle: snapshot.gameMode === "endless" ? snapshot.endlessCycle : 0
+    });
     this.setGameState("gameover");
     this.clearInputs();
     this.powerUpSystem.reset();
@@ -608,11 +675,18 @@ export class GameScene extends Phaser.Scene {
 
     this.ui.achievements.flushSave();
     this.hud.syncDomHUD(true);
-    this.ui.showGameOver(snapshot);
+    this.ui.showGameOver(snapshot, stageOutcome);
   }
 
   private triggerVictory(): void {
     const snapshot = this.getRunSnapshot();
+    const stageOutcome = recordStageRun(snapshot.stageId, {
+      cleared: true,
+      runClockMs: snapshot.runClockMs,
+      runKills: snapshot.runKills,
+      playerLevel: snapshot.playerLevel,
+      endlessCycle: 0
+    });
     this.setGameState("gameover");
     this.clearInputs();
     this.resetHitStop();
@@ -627,7 +701,7 @@ export class GameScene extends Phaser.Scene {
     this.ui.achievements.notify("victory");
     this.ui.achievements.flushSave();
     this.hud.syncDomHUD(true);
-    this.ui.showVictory(snapshot);
+    this.ui.showVictory(snapshot, stageOutcome);
   }
 
   private cleanupOffscreen(): void {

@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
+import { calculateEndlessCycle } from "../formulas";
 import { FX_LOW_HP_TEXTURE_KEY } from "../textures";
 import type { GameContext } from "./GameContext";
 
@@ -129,10 +130,13 @@ export class HudOverlay {
 
     const atkSec = Math.max(0, Math.ceil((c.atkBoostUntil - c.simTime) / 1000));
     const invSec = Math.max(0, Math.ceil((c.powerupInvincibleUntil - c.simTime) / 1000));
-    const buffKey = `${atkSec}|${invSec}|${c.devGodMode ? 1 : 0}`;
+    const isEndless = c.gameMode === "endless";
+    const bossesPassed = c.bossSprite ? c.bossCount - 1 : c.bossCount;
+    const endlessCycle = isEndless ? calculateEndlessCycle(bossesPassed) : 0;
+    const buffKey = `${atkSec}|${invSec}|${c.devGodMode ? 1 : 0}|${isEndless ? 1 : 0}|${endlessCycle}`;
     if (force || buffKey !== this.lastDomBuffKey) {
       this.lastDomBuffKey = buffKey;
-      c.ui.updateBuffHUD(atkSec, invSec, c.devGodMode);
+      c.ui.updateBuffHUD(atkSec, invSec, c.devGodMode, isEndless, endlessCycle);
     }
   }
 

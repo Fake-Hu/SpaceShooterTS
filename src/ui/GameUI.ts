@@ -2,8 +2,9 @@ import type { SoundManager } from "../audio/sound";
 import { GAME_CONFIG } from "../config";
 import { STORAGE_KEYS, getString } from "../core/storage";
 import { SHIPS } from "../data/ships";
+import { STAGES } from "../data/stages";
 import { cdrFromRaw, clamp, formatRunClock } from "../game/formulas";
-import type { RunSnapshot, ScreenState, SkillAttrDetailLine } from "../types";
+import type { RunSnapshot, ScreenState, SkillAttrDetailLine, StageRecord } from "../types";
 import { AchievementManager } from "./AchievementManager";
 import { AchievementsPanel } from "./achievementsPanel";
 import { getOptionalElement, requireElement } from "./dom";
@@ -15,6 +16,7 @@ export interface LevelUpCardView {
   desc: string;
   isMilestone: boolean;
   isUpgrade?: boolean;
+  isPassive?: boolean;
 }
 
 export interface AttributeOptionView {
@@ -23,10 +25,21 @@ export interface AttributeOptionView {
   lines?: readonly SkillAttrDetailLine[];
 }
 
+interface StageRunOutcome {
+  record: StageRecord;
+  isNewBestTime: boolean;
+  unlockedEndlessNow: boolean;
+}
+
 function formatPct(fraction: number): string {
   const pct = fraction * 100;
   const rounded = Math.round(pct * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1).replace(".", ",")}%`;
+}
+
+function formatModeLabel(gameMode: RunSnapshot["gameMode"], endlessCycle: number): string {
+  if (gameMode !== "endless") return "Thường";
+  return endlessCycle > 0 ? `Vô tận • Chu kỳ ${endlessCycle}` : "Vô tận";
 }
 
 export class GameUI {
@@ -142,6 +155,17 @@ export class GameUI {
         guideOpenBtn.blur();
       });
       getOptionalElement("guideCloseBtn")?.addEventListener("click", () => {
+        this.showScreen("start", false);
+      });
+    }
+
+    const creditsOpenBtn = getOptionalElement<HTMLButtonElement>("creditsOpenBtn");
+    if (creditsOpenBtn && this.router.creditsScreen) {
+      creditsOpenBtn.addEventListener("click", () => {
+        this.showScreen("credits", false);
+        creditsOpenBtn.blur();
+      });
+      getOptionalElement("creditsCloseBtn")?.addEventListener("click", () => {
         this.showScreen("start", false);
       });
     }
@@ -267,14 +291,26 @@ export class GameUI {
     }
   }
 
-  updateBuffHUD(atkSec: number, invSec: number, devGodMode: boolean): void {
+  updateBuffHUD(
+    atkSec: number,
+    invSec: number,
+    devGodMode: boolean,
+    isEndless = false,
+    endlessCycle = 0
+  ): void {
     if (!this.buffHud) return;
-    if (atkSec <= 0 && invSec <= 0 && !devGodMode) {
+    if (atkSec <= 0 && invSec <= 0 && !devGodMode && !isEndless) {
       this.buffHud.hidden = true;
       this.buffHud.replaceChildren();
       return;
     }
     const badges: HTMLSpanElement[] = [];
+    if (isEndless) {
+      const el = document.createElement("span");
+      el.className = "buff-badge is-endless";
+      el.textContent = endlessCycle > 0 ? `VÔ TẬN • CHU KỲ ${endlessCycle}` : "VÔ TẬN";
+      badges.push(el);
+    }
     if (atkSec > 0) {
       const el = document.createElement("span");
       el.className = "buff-badge is-atk";
@@ -386,6 +422,10 @@ export class GameUI {
       "Hồi chiêu chung (X)",
       `${snapshot.effectiveSharedCdrRaw.toFixed(2)} (CDR ${formatPct(cdrFromRaw(snapshot.effectiveSharedCdrRaw))})`
     );
+    addRow(
+      "Màn chơi",
+      `${STAGES[snapshot.stageId].name} (${formatModeLabel(snapshot.gameMode, snapshot.endlessCycle)})`
+    );
     addRow("Chiến cơ", `${SHIPS[snapshot.selectedShip].name} • Lv ${snapshot.playerLevel}`);
     addRow("Đã hạ", `${snapshot.runKills} quái • ${snapshot.bossCount} Boss`);
 
@@ -408,7 +448,9 @@ export class GameUI {
 
   private renderPauseSkills(snapshot: RunSnapshot): void {
     if (!this.pauseSkillsPanel) return;
-    if (snapshot.skills.length === 0) {
+    const hasSkills = snapshot.skills.length > 0;
+    const hasPassives = Boolean(snapshot.passives && snapshot.passives.length > 0);
+    if (!hasSkills && !hasPassives) {
       const empty = document.createElement("div");
       empty.className = "pause-stat-row";
       empty.textContent = "Chưa có kỹ năng nào.";
@@ -464,6 +506,29 @@ export class GameUI {
       items.push(box);
     }
 
+    if (snapshot.passives && snapshot.passives.length > 0) {
+      for (const p of snapshot.passives) {
+        const box = document.createElement("div");
+        box.className = "pause-skill-item is-passive";
+
+        const head = document.createElement("div");
+        head.className = "pause-skill-head";
+        const nameEl = document.createElement("span");
+        nameEl.textContent = p.name;
+        const lvEl = document.createElement("span");
+        lvEl.className = "pause-skill-lv is-passive";
+        lvEl.textContent = p.level >= p.maxLevel ? `LV ${p.level} MAX` : `LV ${p.level}/${p.maxLevel}`;
+        head.append(nameEl, lvEl);
+
+        const meta = document.createElement("div");
+        meta.className = "pause-skill-meta";
+        meta.textContent = p.desc;
+
+        box.append(head, meta);
+        items.push(box);
+      }
+    }
+
     this.pauseSkillsPanel.replaceChildren(...items);
   }
 
@@ -490,11 +555,15 @@ export class GameUI {
         const card = cards[i];
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = card.isMilestone
-          ? "skill-card is-milestone"
-          : card.isUpgrade
-            ? "skill-card is-upgrade"
-            : "skill-card";
+        let cardClass = "skill-card";
+        if (card.isMilestone) {
+          cardClass = "skill-card is-milestone";
+        } else if (card.isPassive) {
+          cardClass = card.isUpgrade ? "skill-card is-passive is-upgrade" : "skill-card is-passive";
+        } else if (card.isUpgrade) {
+          cardClass = "skill-card is-upgrade";
+        }
+        btn.className = cardClass;
 
         const badgeEl = document.createElement("span");
         badgeEl.className = "skill-card-badge";
@@ -642,16 +711,35 @@ export class GameUI {
     }
   }
 
-  private renderRunSummary(container: HTMLElement | null, snapshot: RunSnapshot): void {
+  private renderRunSummary(
+    container: HTMLElement | null,
+    snapshot: RunSnapshot,
+    outcome?: StageRunOutcome
+  ): void {
     if (!container) return;
+
+    const summaryNodes: HTMLElement[] = [];
+
+    if (outcome?.unlockedEndlessNow) {
+      const banner = document.createElement("div");
+      banner.className = "summary-record-banner";
+      banner.textContent = "ĐÃ MỞ KHÓA CHẾ ĐỘ VÔ TẬN CHO MÀN NÀY!";
+      summaryNodes.push(banner);
+    } else if (outcome?.isNewBestTime) {
+      const banner = document.createElement("div");
+      banner.className = "summary-record-banner";
+      banner.textContent = `KỶ LỤC THỜI GIAN MỚI: ${formatRunClock(outcome.record.bestTimeMs)}`;
+      summaryNodes.push(banner);
+    }
 
     const shipLine = document.createElement("div");
     shipLine.className = "summary-ship-line";
     const shipLeft = document.createElement("span");
-    shipLeft.textContent = `Chiến cơ: ${SHIPS[snapshot.selectedShip].name}`;
+    shipLeft.textContent = `${STAGES[snapshot.stageId].name} • ${formatModeLabel(snapshot.gameMode, snapshot.endlessCycle)}`;
     const shipRight = document.createElement("span");
-    shipRight.textContent = `Lv ${snapshot.playerLevel}`;
+    shipRight.textContent = `${SHIPS[snapshot.selectedShip].name} • Lv ${snapshot.playerLevel}`;
     shipLine.append(shipLeft, shipRight);
+    summaryNodes.push(shipLine);
 
     const metrics = document.createElement("div");
     metrics.className = "summary-metrics";
@@ -671,10 +759,12 @@ export class GameUI {
       card.append(l, v);
       metrics.appendChild(card);
     }
+    summaryNodes.push(metrics);
 
     const skillsTitle = document.createElement("div");
     skillsTitle.className = "summary-skills-title";
     skillsTitle.textContent = `KỸ NĂNG ĐÃ SỞ HỮU (${snapshot.skills.length})`;
+    summaryNodes.push(skillsTitle);
 
     const skillsList = document.createElement("div");
     skillsList.className = "summary-skills-list";
@@ -711,17 +801,18 @@ export class GameUI {
 
       skillsList.appendChild(row);
     }
+    summaryNodes.push(skillsList);
 
-    container.replaceChildren(shipLine, metrics, skillsTitle, skillsList);
+    container.replaceChildren(...summaryNodes);
   }
 
-  showGameOver(snapshot: RunSnapshot): void {
-    this.renderRunSummary(this.gameOverSummaryBox, snapshot);
+  showGameOver(snapshot: RunSnapshot, outcome?: StageRunOutcome): void {
+    this.renderRunSummary(this.gameOverSummaryBox, snapshot, outcome);
     this.showScreen("gameover", false);
   }
 
-  showVictory(snapshot: RunSnapshot): void {
-    this.renderRunSummary(this.victorySummaryBox, snapshot);
+  showVictory(snapshot: RunSnapshot, outcome?: StageRunOutcome): void {
+    this.renderRunSummary(this.victorySummaryBox, snapshot, outcome);
     this.showScreen("victory", false);
   }
 

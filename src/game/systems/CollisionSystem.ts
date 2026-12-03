@@ -29,15 +29,18 @@ export class CollisionSystem {
   // Nguồn đòn đánh dùng lại (overlap gọi callback mỗi frame khi đang chạm nhau, không tạo object mới mỗi lần).
   private readonly enemyContactSource: PlayerHitSource = {
     damageMul: 1,
-    isBossWaveCollision: false
+    isBossWaveCollision: false,
+    baseDamage: GAME_CONFIG.ENEMY_DAMAGE.BASE
   };
   private readonly bossContactSource: PlayerHitSource = {
     damageMul: GAME_CONFIG.ENEMY_DAMAGE.BOSS_DAMAGE_MUL,
-    isBossWaveCollision: true
+    isBossWaveCollision: true,
+    baseDamage: GAME_CONFIG.ENEMY_DAMAGE.BASE
   };
   private readonly bossBulletSource: PlayerHitSource = {
     damageMul: GAME_CONFIG.ENEMY_DAMAGE.BOSS_DAMAGE_MUL,
-    isBossWaveCollision: false
+    isBossWaveCollision: false,
+    baseDamage: GAME_CONFIG.ENEMY_DAMAGE.BULLET_BASE
   };
 
   constructor(

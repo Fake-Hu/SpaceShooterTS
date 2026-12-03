@@ -21,7 +21,8 @@ function toCardView(choice: SkillLevelChoice): LevelUpCardView {
     badge: choice.badge,
     desc: choice.desc,
     isMilestone: choice.isMilestone,
-    isUpgrade: choice.kind === "upgrade" || choice.kind === "dualChoice"
+    isUpgrade: choice.kind === "upgrade" || choice.kind === "dualChoice",
+    isPassive: choice.isPassive
   };
 }
 

@@ -184,10 +184,10 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "fusion",
             name: "Hợp Thể",
-            desc: "Hợp thành 1 Trợ Thủ bắn tỏa nón 85° (chuỗi 0,05s), +10 phát mỗi Trợ Thủ; Hồi chiêu +400%.",
+            desc: "Hợp thành 1 Trợ Thủ bắn tỏa nón 85° (chuỗi 0,05s), +7 phát mỗi Trợ Thủ; Hồi chiêu +400%.",
             lines: [
               { text: "Hợp toàn bộ thành 1 Trợ Thủ bắn tỏa nón 85° (chuỗi 0,05s)", tone: "mechanic" },
-              { text: "+10 phát bắn cho mỗi Trợ Thủ đã hợp", tone: "buff" },
+              { text: "+7 phát bắn cho mỗi Trợ Thủ đã hợp", tone: "buff" },
               { text: "Hồi chiêu +400% (chậm hơn)", tone: "debuff" }
             ],
             effect: { cooldownSlow: 4 }
@@ -293,9 +293,9 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "chargedOrb",
             name: "Hạt Tích Điện",
-            desc: "Gây sát thương mỗi 0,45s và giật điện kẻ địch gần nhất; Thời lượng +2.5s, Kích cỡ +30%, Tốc độ bay −50%, Sát thương −25%.",
+            desc: "Gây sát thương mỗi 0,5s và giật điện kẻ địch gần nhất; Thời lượng +2.5s, Kích cỡ +30%, Tốc độ bay −50%, Sát thương −25%.",
             lines: [
-              { text: "Gây sát thương mỗi 0,45s và phóng sét vào địch gần nhất", tone: "mechanic" },
+              { text: "Gây sát thương mỗi 0,5s và phóng sét vào địch gần nhất", tone: "mechanic" },
               { text: "Thời lượng tồn tại +2,5s", tone: "buff" },
               { text: "Kích cỡ hạt +30%", tone: "buff" },
               { text: "Tốc độ bay −50%", tone: "debuff" },

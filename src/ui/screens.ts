@@ -8,6 +8,7 @@ export class ScreenRouter {
   readonly resetPromptScreen = getOptionalElement<HTMLElement>("resetPromptScreen");
   readonly resetPromptSummary = getOptionalElement<HTMLElement>("resetPromptSummary");
   readonly startScreen = requireElement<HTMLElement>("startScreen");
+  readonly stageSelectScreen = getOptionalElement<HTMLElement>("stageSelectScreen");
   readonly pauseScreen = requireElement<HTMLElement>("pauseScreen");
   readonly settingsScreen = getOptionalElement<HTMLElement>("settingsScreen");
   readonly devToolsScreen = getOptionalElement<HTMLElement>("devToolsScreen");
@@ -16,6 +17,9 @@ export class ScreenRouter {
   readonly victoryScreen = getOptionalElement<HTMLElement>("victoryScreen");
   readonly achScreen = requireElement<HTMLElement>("achievementsScreen");
   readonly guideScreen = getOptionalElement<HTMLElement>("guideScreen");
+  readonly creditsScreen = getOptionalElement<HTMLElement>("creditsScreen");
+  readonly musicScreen = getOptionalElement<HTMLElement>("musicScreen");
+  readonly shipListScreen = getOptionalElement<HTMLElement>("shipListScreen");
 
   readonly pauseMenuBtn = getOptionalElement<HTMLButtonElement>("pauseMenuBtn");
   readonly canvasContainer = document.querySelector<HTMLElement>(".canvas-container");
@@ -48,6 +52,7 @@ export class ScreenRouter {
   showScreen(state: ScreenState, inMatch?: boolean): void {
     this.resetPromptScreen?.classList.remove("active");
     this.startScreen.classList.remove("active");
+    this.stageSelectScreen?.classList.remove("active");
     this.pauseScreen.classList.remove("active");
     this.settingsScreen?.classList.remove("active");
     this.devToolsScreen?.classList.remove("active");
@@ -56,6 +61,9 @@ export class ScreenRouter {
     this.victoryScreen?.classList.remove("active");
     this.achScreen.classList.remove("active");
     this.guideScreen?.classList.remove("active");
+    this.creditsScreen?.classList.remove("active");
+    this.musicScreen?.classList.remove("active");
+    this.shipListScreen?.classList.remove("active");
 
     const resolvedInMatch =
       state === "playing" ||
@@ -86,8 +94,16 @@ export class ScreenRouter {
       this.resetPromptScreen?.classList.add("active");
     } else if (state === "start") {
       this.startScreen.classList.add("active");
+    } else if (state === "stageSelect") {
+      this.stageSelectScreen?.classList.add("active");
     } else if (state === "guide") {
       this.guideScreen?.classList.add("active");
+    } else if (state === "credits") {
+      this.creditsScreen?.classList.add("active");
+    } else if (state === "music") {
+      this.musicScreen?.classList.add("active");
+    } else if (state === "shipList") {
+      this.shipListScreen?.classList.add("active");
     } else if (state === "achievements") {
       this.achScreen.classList.add("active");
     } else if (state === "paused") {

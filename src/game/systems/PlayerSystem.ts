@@ -30,6 +30,7 @@ export interface PlayerHitCallbacks {
 export interface PlayerHitSource {
   damageMul: number;
   isBossWaveCollision: boolean;
+  baseDamage?: number;
 }
 
 // damaged: đã trừ HP (quái va chạm sẽ chết). dodged: né, không nhận sát thương (quái không chết), bất tử ngắn.
@@ -384,7 +385,8 @@ export class PlayerSystem {
       source.damageMul,
       source.isBossWaveCollision,
       c.stats.stats.damageReduction,
-      c.playerMaxHp
+      c.playerMaxHp,
+      source.baseDamage
     );
     c.playerHp = Math.max(0, c.playerHp - damage);
     c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.INVINCIBLE_MS;

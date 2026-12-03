@@ -1,8 +1,10 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { ENEMY_SPECS } from "../../data/enemies";
+import { STAGES } from "../../data/stages";
 import type { EnemyPhase, EnemyShape, EnemyTier } from "../../types";
 import {
+  calculateEndlessMultiplier,
   calculateEnemyHp,
   calculateEnemySpeedMultiplier,
   calculateSeparationPush,
@@ -486,14 +488,18 @@ export class EnemySystem {
 
     // Boss đang trên sân thì chưa tính là đã qua (khớp BossSystem.spawn và PlayerSystem.handleHit).
     const bossesPassed = c.bossSprite ? c.bossCount - 1 : c.bossCount;
-    // HP quái theo cấp thật của người chơi (GĐ4).
+    const endlessMultiplier =
+      c.gameMode === "endless" ? calculateEndlessMultiplier(bossesPassed, c.isBossWave) : 1;
+    // HP quái theo cấp thật của người chơi (GĐ4) và hệ số màn / Vô tận.
     const hp = calculateEnemyHp({
       shape,
       tier,
       minutesPlayed: c.runClockMs / GAME_CONFIG.ENEMY_HP.MS_PER_MINUTE,
       playerLevel: c.playerLevel,
       bossesPassed,
+      stageDifficulty: STAGES[c.selectedStage].difficulty,
       bossWaveDifficulty: c.isBossWave ? GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY : 1,
+      endlessMultiplier,
       hpReduction: c.stats.stats.enemyHpReduction
     });
 

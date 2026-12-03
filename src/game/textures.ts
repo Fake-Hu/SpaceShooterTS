@@ -287,36 +287,72 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     }
   }
 
-  // 5. Đạn địch (hào quang neon + vòng sáng + lõi trắng rực kiểu Nova Drift)
-  const drawEnemyBullet = (key: string, color: string, radius: number) => {
-    const size = radius * 2 + 16;
+  // 5. Đạn địch (tia sao 8 cánh + viền tối tương phản cao + viền neon rực + lõi trắng sáng để luôn nổi bật)
+  const drawEnemyBullet = (key: string, color: string, outerGlow: string, radius: number) => {
+    const size = radius * 2 + 44;
     const c = size / 2;
+    const longSpike = radius * 2.15;
+    const shortSpike = radius * 1.48;
+    const innerHub = radius * 0.62;
     createCanvasTexture(scene, key, size, size, (ctx) => {
       ctx.save();
-      const halo = ctx.createRadialGradient(c, c, radius * 0.3, c, c, c);
-      halo.addColorStop(0, color);
-      halo.addColorStop(0.55, color + "88");
-      halo.addColorStop(1, color + "00");
+      // Hào quang rộng giúp tách nền
+      const halo = ctx.createRadialGradient(c, c, radius * 0.25, c, c, c);
+      halo.addColorStop(0, outerGlow + "cc");
+      halo.addColorStop(0.42, outerGlow + "55");
+      halo.addColorStop(1, outerGlow + "00");
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, size, size);
 
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
+      // 8 tia nhọn xen kẽ (4 dài + 4 phụ) có viền đen đậm để nổi bật trên mọi hiệu ứng kỹ năng
       ctx.beginPath();
-      ctx.arc(c, c, radius * 0.92, 0, Math.PI * 2);
+      for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI / 8) * i - Math.PI / 2;
+        const r =
+          i % 2 === 0
+            ? i % 4 === 0
+              ? longSpike
+              : shortSpike
+            : innerHub;
+        const px = c + Math.cos(ang) * r;
+        const py = c + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 4.6;
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.1;
       ctx.stroke();
 
+      // Vòng tròn thân đạn có viền tối + viền neon dày + vòng trắng + lõi trắng rực
+      ctx.beginPath();
+      ctx.arc(c, c, radius * 0.96, 0, Math.PI * 2);
+      ctx.fillStyle = "#020617";
+      ctx.fill();
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 4.4;
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(c, c, Math.max(3.6, radius * 0.62), 0, Math.PI * 2);
       ctx.fillStyle = "#ffffff";
       ctx.shadowColor = "#ffffff";
-      ctx.shadowBlur = 5;
-      ctx.beginPath();
-      ctx.arc(c, c, Math.max(3, radius * 0.52), 0, Math.PI * 2);
+      ctx.shadowBlur = 4;
       ctx.fill();
       ctx.restore();
     });
   };
-  drawEnemyBullet("ebullet_pink", "#fb7185", GAME_CONFIG.BOSS.BULLET_PINK_RADIUS);
-  drawEnemyBullet("ebullet_orange", "#f97316", GAME_CONFIG.BOSS.BULLET_ORANGE_RADIUS);
+  drawEnemyBullet("ebullet_pink", "#ff2e63", "#fb7185", GAME_CONFIG.BOSS.BULLET_PINK_RADIUS);
+  drawEnemyBullet("ebullet_orange", "#f97316", "#facc15", GAME_CONFIG.BOSS.BULLET_ORANGE_RADIUS);
 
   // 6. Boss (giáp đa giác phân mảng phong cách Nova Drift: thân tối, khe năng lượng, pháo cánh và lõi trắng).
   // Bản nháy (flashStrength > 0) phủ trắng lên phần đã vẽ để chớp sáng rõ khi trúng đạn.

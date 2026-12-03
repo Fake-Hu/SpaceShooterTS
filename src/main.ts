@@ -71,4 +71,5 @@ if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
 }
 
 controls.syncSettingsUI();
+sound.startMenuMusic();
 ui.playIntroSplash(1800);

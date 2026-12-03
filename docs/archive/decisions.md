@@ -38,3 +38,8 @@ Chỉ ghi khi một **quyết định hoặc thiết kế đã bị thay** và c
 - Cũ: Mỗi tàu khởi đầu kỹ năng tương ứng ở Lv 1; Lv 1 hiệu suất EXP 0%; 8 thành tựu gồm 4 mục cũ gắn điểm số/khiên/độ khó (`score_500`, `untouchable`, `shield_master`, `hard_300`).
 - Mới: Chọn tàu vào trận ở **Lv 2** kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó; khi ở **cấp 1** nhận thêm **+300% hiệu suất EXP**; xóa 4 thành tựu cũ không đạt được, mở rộng thành **12 thành tựu** gắn thẳng với vòng lặp roguelite.
 - Lý do: chủ dự án bổ sung sau khi thử nghiệm Hangar và bản cập nhật GĐ6.
+
+## 2026-12-03: Chọn màn, Vô tận, Boss 3/6/9p và cân bằng đợt 12 mục
+- Cũ: Không có màn chọn màn; Boss Wave ở 4p/7p/10p (thắng tạm ở 7p); Endless làm sau cùng; Format Wave hồi chiêu 60s; Hợp Thể +10 phát/trợ thủ; Hạt tích điện tick 0,45s; 12 thành tựu (gồm `dodge_master`); tốc độ Tam giác/Vuông cũ; HP gốc 200/160/130/100 × 2 và +4%/lv; sát thương quái và đạn chung gốc 15.
+- Mới: Thêm màn chọn màn (Màn 1: Biển Ngân Hà + lưu kỷ lục cao nhất) và mở khóa chế độ Vô tận sau khi thắng màn lần đầu; Boss mỗi 3p (3p/6p/9p), thắng ở 9p; Format Wave 45s; Hợp Thể +7; Hạt tích điện 0,5s; xóa `dodge_master` (còn 11 thành tựu); tốc độ Tam giác & Vuông `4,5`; Base HP 500/380/360/300 (`GLOBAL_MUL = 1`) và +5%/lv; sát thương va chạm 30, đạn quái/Boss 20 (tạo hình sao 8 cánh tương phản cao).
+- Lý do: chủ dự án điều chỉnh nhịp trận, độ rõ của đạn địch, tiến trình chọn màn và cân bằng chỉ số.

@@ -248,7 +248,18 @@ export function calculateRunDifficulty(bossesPassed: number): number {
   return 1 + GAME_CONFIG.RUN_DIFFICULTY.PER_BOSS_PASSED * Math.max(0, bossesPassed);
 }
 
-// §6.2: HP quái (chưa có hệ số Endless, làm ở giai đoạn sau cùng). Math.round, tối thiểu 1.
+// §6.2: Chu kỳ Vô tận (0 cho 0..2 Boss đã qua; 1 cho 3..5; 2 cho 6..8...).
+export function calculateEndlessCycle(bossesPassed: number): number {
+  return Math.floor(Math.max(0, bossesPassed) / 3);
+}
+
+// §6.2: Hệ số HP chế độ Vô tận: chu kỳ 1 ×2 (×3 ở Boss Wave); chu kỳ 2 ×4 (×6); chu kỳ 3 ×6 (×9)...
+export function calculateEndlessMultiplier(bossesPassed: number, isBossWave: boolean): number {
+  const cycle = calculateEndlessCycle(bossesPassed);
+  return cycle === 0 ? 1 : cycle * (isBossWave ? 3 : 2);
+}
+
+// §6.2: HP quái (đã loại bỏ hoàn toàn hệ số Endless trong HP). Math.round, tối thiểu 1.
 export function calculateEnemyHp(input: EnemyHpInput): number {
   const cfg = GAME_CONFIG.ENEMY_HP;
   const timeFactor = Math.pow(cfg.TIME_GROWTH_PER_MINUTE, Math.max(0, input.minutesPlayed));
@@ -275,12 +286,13 @@ export function calculateEnemyHitDamage(
   enemyDamageMul: number,
   isBossWaveCollision: boolean,
   damageReduction: number,
-  playerMaxHp: number
+  playerMaxHp: number,
+  baseDamage = GAME_CONFIG.ENEMY_DAMAGE.BASE
 ): number {
   const cfg = GAME_CONFIG.ENEMY_DAMAGE;
   const reduction = clamp(damageReduction, 0, GAME_CONFIG.STATS.MAX_DAMAGE_REDUCTION);
   const raw =
-    cfg.BASE *
+    baseDamage *
     calculateRunDifficulty(bossesPassed) *
     enemyDamageMul *
     (isBossWaveCollision ? cfg.BOSS_WAVE_COLLISION_MUL : 1) *

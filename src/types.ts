@@ -26,6 +26,8 @@ export interface EnemyHpInput {
   stageDifficulty?: number;
   // ĐộKhóBoss (chỉ trong Boss Wave), mặc định 1.
   bossWaveDifficulty?: number;
+  // Hệ số chế độ Vô tận (§6.2), mặc định 1.
+  endlessMultiplier?: number;
 }
 
 // Chỉ số của người chơi (§3). Tỉ lệ dùng phân số: 0.05 = 5%. Giá trị thô, trần áp dụng khi tính.
@@ -46,10 +48,32 @@ export interface PlayerStats {
 }
 
 export type GameState = "start" | "playing" | "paused" | "gameover";
+export type StageId = "galaxy_sea";
+export type GameMode = "normal" | "endless";
+
+export interface StageSpec {
+  id: StageId;
+  name: string;
+  subtitle: string;
+  desc: string;
+  difficulty: number;
+  durationMs: number;
+  bossIntervalMs: number;
+}
+
+export interface StageRecord {
+  cleared: boolean;
+  bestTimeMs: number;
+  bestKills: number;
+  bestLevel: number;
+  bestEndlessCycle: number;
+}
+
 export type ScreenState =
   | "intro"
   | "resetPrompt"
   | "start"
+  | "stageSelect"
   | "guide"
   | "achievements"
   | "playing"
@@ -58,7 +82,10 @@ export type ScreenState =
   | "settings"
   | "devTools"
   | "gameover"
-  | "victory";
+  | "victory"
+  | "credits"
+  | "music"
+  | "shipList";
 
 export type ShipId =
   | "vanguard"
@@ -80,6 +107,22 @@ export type SkillId =
   | "energyOrb"
   | "electricShock"
   | "sniperShot";
+
+export type PassiveSkillId =
+  | "attack_up"
+  | "crit_chance_up"
+  | "max_hp_up"
+  | "crit_damage_up"
+  | "dodge_up"
+  | "cooldown_reduction";
+
+export interface PassiveSkillSpec {
+  id: PassiveSkillId;
+  name: string;
+  desc: string;
+  maxLevel: number;
+  perLevelText: string;
+}
 
 export interface ShipSpec {
   id: ShipId;
@@ -136,14 +179,16 @@ export interface SkillAttrOption {
 }
 
 export interface SkillLevelChoice {
-  kind: "upgrade" | "new" | "milestone" | "dualChoice";
-  skillId: SkillId;
+  kind: "upgrade" | "new" | "milestone" | "dualChoice" | "passive";
+  skillId?: SkillId;
+  passiveId?: PassiveSkillId;
   title: string;
   subtitle: string;
   desc: string;
   badge: string;
   nextLevel: number;
   isMilestone: boolean;
+  isPassive?: boolean;
   dualOptions?: readonly SkillAttrOption[];
   attrChoices?: readonly SkillAttrOption[];
 }
@@ -254,6 +299,9 @@ export interface OwnedSkillSummary {
 
 export interface RunSnapshot {
   selectedShip: ShipId;
+  stageId: StageId;
+  gameMode: GameMode;
+  endlessCycle: number;
   runClockMs: number;
   runKills: number;
   bossCount: number;
@@ -272,4 +320,11 @@ export interface RunSnapshot {
   effectiveSharedCdrRaw: number;
   devGodMode: boolean;
   skills: OwnedSkillSummary[];
+  passives: Array<{
+    id: PassiveSkillId;
+    name: string;
+    level: number;
+    maxLevel: number;
+    desc: string;
+  }>;
 }

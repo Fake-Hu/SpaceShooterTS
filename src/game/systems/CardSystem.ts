@@ -1,8 +1,10 @@
 import { GAME_CONFIG } from "../../config";
+import { PASSIVE_IDS, PASSIVE_SPECS } from "../../data/passives";
 import { SHIPS } from "../../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../../data/skills";
 import type {
   OwnedSkillState,
+  PassiveSkillId,
   SkillAttrOption,
   SkillId,
   SkillLevelChoice
@@ -25,14 +27,18 @@ export type CardApplyResult =
       options: readonly SkillAttrOption[];
     };
 
+type CardCandidate =
+  | { type: "skill"; id: SkillId }
+  | { type: "passive"; id: PassiveSkillId };
+
 function pickRandomFromPool<T>(pool: T[], rng: () => number): T {
   const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
   const [picked] = pool.splice(idx, 1);
   return picked;
 }
 
-// GĐ4 (§8, §9): Khung rút thẻ khi lên cấp (3 thẻ không trùng, 50/50 đã có vs mới,
-// đánh dấu mốc thuộc tính và xử lý lựa chọn nối tiếp cho milestone / Lv6-Lv7 Đạn Năng Lượng).
+// GĐ4 (§8, §9): Khung rút thẻ khi lên cấp (3 thẻ không trùng, 35/65 đã có vs mới,
+// gồm cả 6 kỹ năng chủ động và 6 kỹ năng bị động, đánh dấu mốc thuộc tính và xử lý lựa chọn nối tiếp).
 export class CardSystem {
   constructor(private readonly ctx: GameContext) {}
 
@@ -44,6 +50,7 @@ export class CardSystem {
     c.levelUpQueue = 0;
     c.pendingCardMode = "cards";
     c.ownedSkills.clear();
+    c.ownedPassives.clear();
 
     const devGrants = GAME_CONFIG.DEV_GRANT_SKILLS;
     if (devGrants.length === 0) {
@@ -115,19 +122,32 @@ export class CardSystem {
       const owned = this.ctx.ownedSkills.get(id);
       if (!owned || owned.level < SKILL_SPECS[id].maxLevel) return true;
     }
+    for (const id of PASSIVE_IDS) {
+      const lvl = this.ctx.ownedPassives.get(id) ?? 0;
+      if (lvl < PASSIVE_SPECS[id].maxLevel) return true;
+    }
     return false;
   }
 
   rollChoices(rng: () => number = Math.random): SkillLevelChoice[] {
-    const ownedPool: SkillId[] = [];
-    const newPool: SkillId[] = [];
+    const ownedPool: CardCandidate[] = [];
+    const newPool: CardCandidate[] = [];
 
     for (const id of SKILL_IDS) {
       const owned = this.ctx.ownedSkills.get(id);
       if (!owned) {
-        newPool.push(id);
+        newPool.push({ type: "skill", id });
       } else if (owned.level < SKILL_SPECS[id].maxLevel) {
-        ownedPool.push(id);
+        ownedPool.push({ type: "skill", id });
+      }
+    }
+
+    for (const id of PASSIVE_IDS) {
+      const lvl = this.ctx.ownedPassives.get(id) ?? 0;
+      if (lvl === 0) {
+        newPool.push({ type: "passive", id });
+      } else if (lvl < PASSIVE_SPECS[id].maxLevel) {
+        ownedPool.push({ type: "passive", id });
       }
     }
 
@@ -143,17 +163,35 @@ export class CardSystem {
         pickOwned = ownedPool.length > 0;
       }
 
-      const skillId = pickOwned
+      const candidate = pickOwned
         ? pickRandomFromPool(ownedPool, rng)
         : pickRandomFromPool(newPool, rng);
 
-      choices.push(this.buildChoice(skillId));
+      if (candidate.type === "skill") {
+        choices.push(this.buildChoice(candidate.id));
+      } else {
+        choices.push(this.buildPassiveChoice(candidate.id));
+      }
     }
 
     return choices;
   }
 
   applyChoice(choice: SkillLevelChoice): CardApplyResult {
+    if (choice.isPassive && choice.passiveId) {
+      const current = this.ctx.ownedPassives.get(choice.passiveId) ?? 0;
+      const nextLevel = Math.min(PASSIVE_SPECS[choice.passiveId].maxLevel, current + 1);
+      this.ctx.ownedPassives.set(choice.passiveId, nextLevel);
+      this.applyPassiveEffect(choice.passiveId);
+      this.ctx.pendingCardMode = "cards";
+      return { followUp: "none" };
+    }
+
+    if (!choice.skillId) {
+      this.ctx.pendingCardMode = "cards";
+      return { followUp: "none" };
+    }
+
     let state = this.ctx.ownedSkills.get(choice.skillId);
     if (!state) {
       state = { level: choice.nextLevel, chosenAttrs: {}, dualPicks: {} };
@@ -200,6 +238,53 @@ export class CardSystem {
       state.dualPicks[level] = optionIndex;
     }
     this.ctx.pendingCardMode = "cards";
+  }
+
+  private applyPassiveEffect(id: PassiveSkillId): void {
+    const c = this.ctx;
+    switch (id) {
+      case "attack_up":
+        c.stats.stats.atkBonus += 0.05;
+        break;
+      case "crit_chance_up":
+        c.stats.stats.critChance += 0.05;
+        break;
+      case "max_hp_up":
+        c.stats.stats.maxHp += 25;
+        c.playerMaxHp = c.stats.stats.maxHp;
+        c.playerHp = Math.min(c.playerMaxHp, c.playerHp + 25);
+        c.ui.updateHUD(c.playerHp, c.playerMaxHp);
+        break;
+      case "crit_damage_up":
+        c.stats.stats.critDamage += 0.1;
+        break;
+      case "dodge_up":
+        c.stats.stats.dodgeChance += 0.05;
+        break;
+      case "cooldown_reduction":
+        c.stats.sharedCdrRaw += 0.04;
+        break;
+    }
+  }
+
+  private buildPassiveChoice(passiveId: PassiveSkillId): SkillLevelChoice {
+    const spec = PASSIVE_SPECS[passiveId];
+    const current = this.ctx.ownedPassives.get(passiveId) ?? 0;
+    const isNew = current === 0;
+    const nextLevel = current + 1;
+    const subtitle = isNew ? "Bị động mới • Lv 1" : `Lv ${current} → Lv ${nextLevel}`;
+
+    return {
+      kind: isNew ? "new" : "upgrade",
+      passiveId,
+      title: spec.name,
+      subtitle,
+      desc: `${spec.desc} (${spec.perLevelText})`,
+      badge: isNew ? "BỊ ĐỘNG" : `BỊ ĐỘNG • LV ${nextLevel}`,
+      nextLevel,
+      isMilestone: false,
+      isPassive: true
+    };
   }
 
   private buildChoice(skillId: SkillId): SkillLevelChoice {

@@ -15,20 +15,20 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
 | GĐ4 EXP, cấp độ, màn chọn thẻ | XONG |
 | GĐ5 Kỹ năng thật | XONG |
 | Juice-2 Cảm giác đã tay đợt 2 | XONG |
-| GĐ6 Power-up, menu tạm dừng, Dev Mode, màn kết thúc, thành tựu, tài liệu | CHỜ TEST |
-| Sau cùng (Endless, Overlevel, Chúc phúc, Di vật, kỹ năng mở rộng) | CHƯA LÀM |
+| GĐ6 Power-up, menu tạm dừng, Dev Mode, màn kết thúc, thành tựu, chọn màn & Vô tận, tài liệu | CHỜ TEST |
+| Sau cùng (Overlevel, Chúc phúc, Di vật, kỹ năng mở rộng, thêm màn mới) | CHƯA LÀM |
 
 ## Việc đang mở
 
-- **Mục tiêu**: Hoàn thiện GĐ6 (3 power-up mới, menu tạm dừng đủ chỉ số + nâng cấp, Dev Mode, màn kết thúc thắng/thua), ẩn HUD ngoài trận, làm đẹp menu + Hangar chọn 6 tàu (vào trận **Lv 2** kỹ năng tương ứng + **×1,1** ST kỹ năng đó), **Lv 1 +300% hiệu suất EXP**, và làm mới **12 thành tựu** roguelite (xóa 4 mục cũ không thể đạt).
+- **Mục tiêu**: Thêm mục Nhạc (kho nhạc menu & trong trận, chọn nhạc menu ngẫu nhiên khi khởi động, Đặt làm nhạc menu) và mục Danh sách tàu (hiển thị tên tàu kèm chi tiết kỹ năng khởi đầu).
 - **Trạng thái**: `CHỜ TEST`
-- **Bước tiếp theo**: Chủ dự án test tay các tính năng GĐ6, Hangar chọn 6 tàu (Lv 2 + ×1,1 ST), Lv 1 nhận +300% EXP và 12 thành tựu mới.
+- **Bước tiếp theo**: Chủ dự án kiểm tra mục Nhạc và Danh sách tàu ở Menu chính.
 - **Danh sách bước**:
-  - [x] `src/types.ts`, `src/core/storage.ts`, `src/data/ships.ts`, `src/data/achievements.ts`, `src/config.ts`: kiểu dữ liệu, 6 tàu Lv 2 + ×1,1 ST, +300% EXP ở Lv 1, 12 thành tựu roguelite, `POWERUPS`.
-  - [x] `src/game/shipShape.ts`, `src/game/textures.ts`, `src/game/formulas.ts`: vẽ 6 tàu + 3 power-up, hỗ trợ `extraDamageFactor` trong `resolveSkillStats`.
-  - [x] `src/game/systems/`, `src/game/GameScene.ts`: `PowerUpSystem`, `StatsSystem.getEffectiveExpEfficiency`, `SkillSystem` nhân ×1,1 kỹ năng tàu, `CardSystem` cấp Lv 2, nối đủ trigger thành tựu (`dodge`, `milestone`, `level`, `runClock`, `victory`).
-  - [x] `src/audio/sound.ts`, `index.html`, `src/style.css`, `src/ui/`: ẩn HUD ngoài trận, Hangar chọn tàu, Pause 2 tab, Dev Tools, Màn kết thúc thắng/thua, `AchievementManager` 12 thành tựu.
-  - [x] `src/game/formulas.test.ts`, `src/game/systems/StatsSystem.test.ts`, tài liệu (`AGENTS.md`, `README.md`, `docs/DESIGN.md`, `docs/STATE.md`, `docs/archive/decisions.md`) và kiểm tra tĩnh/test/build.
-- **Cách test**: `npm run typecheck && npm run lint && npm run knip && npm run build` (kèm `npm test`), sau đó chơi thử chọn từng tàu (kiểm tra Lv 2 + ×1,1 ST trong Pause), kiểm tra Lv 1 lên Lv 2 nhanh với +300% EXP, power-up, Dev Mode và mở khóa các thành tựu mới.
-- **Điều kiện xong**: Không lỗi kiểm tra tĩnh/build, chủ dự án test đạt toàn bộ mục tiêu và xác nhận.
+  - [x] `src/config.ts`, `src/core/storage.ts`, `src/audio/sound.ts`: cấu hình 5 bản nhạc menu, lưu trữ nhạc menu mặc định/ngẫu nhiên, phát lặp lại.
+  - [x] `index.html`, `src/types.ts`, `src/ui/screens.ts`: thêm màn hình `#musicScreen` và `#shipListScreen`.
+  - [x] `src/ui/controls.ts`, `src/style.css`: kết nối nút bấm, tab, danh sách nghe thử, Đặt làm nhạc menu và danh sách chọn tàu kèm kỹ năng.
+  - [x] Kiểm tra `npm run typecheck && npm run lint && npm run knip && npm test && npm run build`.
+- **Cách test**: Mở menu chính, bấm "Nhạc" để nghe thử các bài, đặt nhạc menu, bấm "Danh sách tàu" để xem chi tiết tàu và kỹ năng.
+- **Điều kiện xong**: Pass toàn bộ typecheck, lint, knip, test và build.
+
 

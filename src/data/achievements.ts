@@ -6,7 +6,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "kills_1000", icon: "☠️", title: "Kẻ hủy diệt", desc: "Hạ tổng cộng 1.000 kẻ địch", test: (st) => st.kills >= 1000 },
   { id: "boss_slayer", icon: "👾", title: "Diệt Boss", desc: "Hạ Boss lần đầu", test: (st) => st.bosses >= 1 },
   { id: "collector", icon: "🎁", title: "Nhà sưu tầm", desc: "Nhặt 15 vật phẩm hỗ trợ", test: (st) => st.powerups >= 15 },
-  { id: "dodge_master", icon: "💨", title: "Bóng ma vũ trụ", desc: "Né đòn thành công 10 lần", test: (st) => st.dodges >= 10 },
   { id: "level_10", icon: "⚡", title: "Thức tỉnh hỏa lực", desc: "Đạt cấp 10 trong một trận", test: (_st, run) => run.level >= 10 },
   { id: "level_25", icon: "🌟", title: "Bậc thầy nâng cấp", desc: "Đạt cấp 25 trong một trận", test: (_st, run) => run.level >= 25 },
   { id: "milestone_master", icon: "💠", title: "Đột phá giới hạn", desc: "Mở khóa thuộc tính đột phá cho một kỹ năng", test: (st) => st.milestones >= 1 },

@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
+import { STAGES } from "../../data/stages";
 import { BOSS_WAVES, ENEMY_BAGS, FORMAT_WAVES } from "../../data/waves";
 import type { BossWaveSpec, EnemyShape, EnemyTier, FormatWaveSpec } from "../../types";
 import { calculateSpawnInterval, clamp, expandBagEntries, pickBagStage } from "../formulas";
@@ -20,7 +21,7 @@ interface BagEntry {
  * Spawner 3 tầng theo đồng hồ trận (§7 ROGUELITE_PLAN):
  * - Tầng 1: Túi ngẫu nhiên (Enemy Bag) theo mốc phút.
  * - Tầng 2: Format Wave định kỳ (thả đội hình vượt giới hạn quái thường; quái wave giữ screen wrap, không biến mất khi ra rìa).
- * - Tầng 3: Boss Wave ở phút 4, 7, 10 (dừng đồng hồ trận, thả Boss + cận vệ, thắng ở Boss phút 10).
+ * - Tầng 3: Boss Wave mỗi 3 phút (3p, 6p, 9p; dừng đồng hồ trận, thả Boss + cận vệ, thắng ở Boss phút 9 trong Thường; Vô tận lặp vô hạn).
  */
 export class SpawnSystem {
   private readonly scene: Phaser.Scene;
@@ -106,9 +107,14 @@ export class SpawnSystem {
     this.bagCursor = 0;
 
     c.runClockMs = targetMs;
+    const intervalMs = STAGES[c.selectedStage].bossIntervalMs;
     let passedBossWaves = 0;
-    for (const spec of BOSS_WAVES) {
-      if (spec.triggerAtMs < targetMs) passedBossWaves++;
+    if (c.gameMode === "endless") {
+      passedBossWaves = targetMs <= 0 ? 0 : Math.ceil(targetMs / intervalMs) - 1;
+    } else {
+      for (const spec of BOSS_WAVES) {
+        if (spec.triggerAtMs < targetMs) passedBossWaves++;
+      }
     }
     c.bossWaveIndex = passedBossWaves;
     c.bossCount = passedBossWaves;
@@ -120,7 +126,10 @@ export class SpawnSystem {
   forceBossWave(): boolean {
     const c = this.ctx;
     if (c.isBossWave || BOSS_WAVES.length === 0) return false;
-    const spec = BOSS_WAVES[Math.min(c.bossWaveIndex, BOSS_WAVES.length - 1)];
+    const spec =
+      c.gameMode === "endless"
+        ? BOSS_WAVES[c.bossWaveIndex % BOSS_WAVES.length]
+        : BOSS_WAVES[Math.min(c.bossWaveIndex, BOSS_WAVES.length - 1)];
     this.startBossWave(spec);
     return true;
   }
@@ -133,7 +142,16 @@ export class SpawnSystem {
       return;
     }
 
-    if (c.bossWaveIndex < BOSS_WAVES.length) {
+    if (c.gameMode === "endless") {
+      if (BOSS_WAVES.length > 0) {
+        const triggerAtMs = (c.bossWaveIndex + 1) * STAGES[c.selectedStage].bossIntervalMs;
+        if (c.runClockMs >= triggerAtMs) {
+          const spec = BOSS_WAVES[c.bossWaveIndex % BOSS_WAVES.length];
+          this.startBossWave(spec);
+          return;
+        }
+      }
+    } else if (c.bossWaveIndex < BOSS_WAVES.length) {
       const nextBossWave = BOSS_WAVES[c.bossWaveIndex];
       if (c.runClockMs >= nextBossWave.triggerAtMs) {
         this.startBossWave(nextBossWave);
@@ -277,7 +295,10 @@ export class SpawnSystem {
       c.isBossWave = false;
       this.activeBossWave = null;
 
-      if (clearedWave?.isFinal || c.bossWaveIndex >= GAME_CONFIG.SPAWN.BOSS_WAVE_TIMES_MS.length) {
+      if (
+        c.gameMode === "normal" &&
+        (clearedWave?.isFinal || c.bossWaveIndex >= GAME_CONFIG.SPAWN.BOSS_WAVE_TIMES_MS.length)
+      ) {
         this.callbacks.onVictory();
         return;
       }

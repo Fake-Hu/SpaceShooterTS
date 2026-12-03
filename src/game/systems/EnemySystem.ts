@@ -74,7 +74,7 @@ export class EnemySystem {
         if (c.simTime >= data.hitFlashUntil) {
           data.hitFlashUntil = 0;
           data.warnShown = false;
-          enemy.setTexture(enemyTextureKey(data.shape));
+          enemy.setTexture(enemyTextureKey(data.shape, data.tier));
         }
       } else {
         // Telegraph: nhấp nháy giữa texture thường và texture cảnh báo. Chỉ đổi texture khi trạng thái đổi.
@@ -83,7 +83,7 @@ export class EnemySystem {
         const warn = data.phase === "telegraph" && blinkOn;
         if (warn !== data.warnShown) {
           data.warnShown = warn;
-          enemy.setTexture(warn ? enemyWarnTextureKey(data.shape) : enemyTextureKey(data.shape));
+          enemy.setTexture(warn ? enemyWarnTextureKey(data.shape, data.tier) : enemyTextureKey(data.shape, data.tier));
         }
       }
 
@@ -123,7 +123,7 @@ export class EnemySystem {
     }
     data.hitFlashUntil = this.ctx.simTime + GAME_CONFIG.ENEMY.HIT_FLASH_MS;
     data.hitPunchStart = this.ctx.simTime;
-    enemy.setTexture(enemyTextureKey(data.shape, true));
+    enemy.setTexture(enemyTextureKey(data.shape, data.tier, true));
     return false;
   }
 
@@ -471,7 +471,7 @@ export class EnemySystem {
     const spawnY = y ?? -size.HEIGHT / 2;
     const spawnX = x ?? this.pickFreeX(shape, spawnY, null);
     if (spawnX === null) return false;
-    const texKey = enemyTextureKey(shape);
+    const texKey = enemyTextureKey(shape, tier);
 
     const enemy = this.group.get(spawnX, spawnY, texKey) as Phaser.Physics.Arcade.Sprite | null;
     if (!enemy) return false;
@@ -539,6 +539,8 @@ export class EnemySystem {
         .setDepth(6);
       this.hpLabels.set(enemy, label);
     }
+    const labelColor = tier === "super" ? "#fca5a5" : tier === "elite" ? "#d8b4fe" : "#ffffff";
+    label.setColor(labelColor);
     label.setText(formatCompactNumber(hp));
     label.setScale(1);
     label.setPosition(spawnX, spawnY + cfg.HP_LABEL_OFFSET_Y[shape]);

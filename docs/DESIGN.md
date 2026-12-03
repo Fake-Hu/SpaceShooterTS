@@ -9,7 +9,7 @@
 
 - Thể loại: **Shoot 'em up dọc kết hợp Roguelite sinh tồn** (720×1280), phong cách Neon Vector (glow/bloom, particle mảnh vỡ), lấy cảm hứng Nova Drift.
 - Vòng lặp: di chuyển bắn các khối hình học → nhặt hạt EXP → lên cấp thì **dừng game** chọn 1/3 thẻ → sống sót qua các mốc thời gian và hạ **Boss Wave**.
-- **Thay hẳn** lõi cũ (wave theo điểm, power-up cũ, tim máu, khiên, đạn theo `weaponLevel`). Người chơi bắt đầu với **Đạn Năng Lượng Lv1**.
+- **Thay hẳn** lõi cũ (wave theo điểm, power-up cũ, tim máu, khiên, đạn theo `weaponLevel`). Người chơi chọn 1 trong **6 chiến cơ** ở menu chính để vào trận với **Lv2 kỹ năng tương ứng** (kèm **×1,1 sát thương** kỹ năng đó); HUD thời gian/HP/EXP ẩn ngoài trận.
 - Game **lạm phát sức mạnh rất nhanh** (kiểu Gacha), nên mọi con số cân bằng phải nằm ở `config.ts` để chỉnh sau.
 
 ## 2. Các quyết định đã chốt (không tự đổi, hỏi người dùng nếu cần đổi)
@@ -17,14 +17,14 @@
 | # | Quyết định |
 |---|---|
 | 1 | Thay hẳn lõi cũ bằng lõi roguelite. |
-| 2 | **Bỏ**: bảng xếp hạng, chọn tàu (sẽ thêm lại sau), hệ thống điểm số (kể cả điểm cao nhất), selector độ khó Dễ/Thường/Khó. **Giữ**: thành tựu (xem §10). Không đổi tên key `localStorage` đã có; chỉ ngừng dùng. |
-| 3 | Người chơi bắt đầu với Đạn Năng Lượng Lv1. Không giới hạn số kỹ năng cầm cùng lúc. |
-| 4 | "%sát thương" trong nâng cấp kỹ năng **cộng dồn vào một biến riêng** (`damageBonus`), rồi nhân lại một lần: `Bội số gốc × (1 + damageBonus)`. Các dòng "xN lần" **nhân vào Bội số thực tế** theo công thức tổng quát (§4). |
+| 2 | **Bỏ**: bảng xếp hạng, hệ thống điểm số (kể cả điểm cao nhất), selector độ khó Dễ/Thường/Khó, và 4 thành tựu cũ không thể đạt được (`score_500`, `untouchable`, `shield_master`, `hard_300`). **Mở lại (chủ dự án bổ sung)**: chọn 6 chiến cơ tại menu chính (gắn 6 kỹ năng khởi đầu Lv2 + ×1,1 ST). **Giữ & mở rộng**: 12 thành tựu roguelite (§10). Không đổi tên key `localStorage` đã có. |
+| 3 | Mỗi chiến cơ khởi đầu với **Lv2** của kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó (mặc định Xung Kích → Đạn Năng Lượng Lv2). Ở **cấp 1**, người chơi nhận thêm **+300% hiệu suất EXP** (`EXP.LEVEL_1_EFFICIENCY_BONUS`). Không giới hạn số kỹ năng cầm cùng lúc. |
+| 4 | "%sát thương" tách thành **2 biến riêng**: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân nhau: `Bội số gốc × (1 + upgradeDamageBonus) × (1 + attrDamageBonus)`. Các dòng "xN lần" **nhân tiếp** theo §4. |
 | 5 | Hồi chiêu: mỗi kỹ năng có **điểm hồi chiêu thô X riêng** (nâng cấp giảm hồi chiêu của nó + nguồn chung, luôn ≥ 0 và qua soft lock, §5). Dòng kiểu "Hồi chiêu gốc −0.075s" hoặc "Hồi chiêu gốc +1.5s" là chỉnh trực tiếp thời gian gốc, không qua X. |
 | 6 | Va chạm: quái chỉ **tự chết nếu thực sự gây sát thương** cho người chơi (né/bất tử/bị chặn thì không chết). |
 | 7 | Thẻ kỹ năng mỗi lần lên cấp: 3 thẻ ngẫu nhiên, **không trùng trong 3 lựa chọn**; mỗi lựa chọn 50% là thẻ **đã có** (nâng cấp) và 50% là thẻ **mới**. |
 | 8 | Cấp tối đa thật: **100**. **Tạm thời cap ở Lv 40** (hằng số `LEVEL_CAP_TEMP` trong `config.ts`) cho đến khi toàn bộ kỹ năng hoàn thiện. |
-| 9 | Khi một kỹ năng đủ cấp mở thuộc tính, thẻ của nó **nổi bật** trong 3 thẻ; khi chọn sẽ chuyển sang **pool chọn thuộc tính riêng** (3 lựa chọn). |
+| 9 | Đủ cấp mở thuộc tính: thẻ **nổi bật**; chọn sẽ mở bảng **3 tab thuộc tính** phía trên + khung chi tiết phía dưới (buff xanh lá, debuff đỏ) và nút **Xác nhận**. |
 | 10 | Mốc Boss Wave giả sử màn 10 phút: **phút 4, 7, 10**. Thắng khi diệt Boss phút 10 (tạm thời: đánh xong Boss phút 7 là chiến thắng) → màn **Chiến thắng**. Màn kết thúc (thắng/thua) hiển thị: thời gian sống sót, cấp, số quái hạ, danh sách kỹ năng. |
 | 11 | Màn chơi **tự đặt hệ số độ khó**; không có selector độ khó. |
 | 12 | Base HP: **Tròn 200, Tam giác 160, Vuông 130, Máy bay giấy 100**, rồi nhân `BASE_HP_GLOBAL_MUL = 2` (quái đang quá dễ chết). Người chơi sẽ cân bằng sau. |
@@ -49,7 +49,7 @@
 - Nổ quái, Boss, đạn trúng làm theo phong cách Nova Drift (cầu lửa + sóng xung kích + tàn lửa; Boss thêm tro xám và chớp trắng toàn màn hình); số sát thương to/đậm theo mốc `sát thương / Atk thực tế`.
 
 **Chưa chốt (giá trị tạm, chủ dự án chỉnh sau):**
-- Base HP riêng của Boss: tạm dùng Base HP của Tròn (200 × 2 = 400), nhân bậc Boss ×25.
+- Base HP riêng của Boss: tạm dùng Base HP của Tròn (200 × 2 = 400), nhân bậc Boss ×20.
 - Hệ số thời gian, level, độ khó trong trận, tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
 - Thời gian bất tử sau khi bị đánh (1200 ms): tạm giữ.
 
@@ -77,13 +77,14 @@
 Sát thương = Bội số thực tế × Atk thực tế × (1 + %tăng sát thương) × (nếu chí mạng: 1 + %sát thương chí mạng)
 
 Bội số thực tế = Bội số gốc của kỹ năng
-               × (1 + damageBonus)        // cộng dồn từ các dòng "Sát thương +N%"
+               × (1 + upgradeDamageBonus) // cộng dồn từ nâng cấp & chọn 1/2
+               × (1 + attrDamageBonus)    // cộng dồn từ thuộc tính
                × xN1 × xN2 × ... × xNn    // các dòng "Sát thương xN lần"
 
 Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 ```
 
-- Ví dụ: Trợ thủ gốc 170%, Lv2 và Lv3 đều "+20%" → `damageBonus = 0.4` → bội số 170% × 1,4 = 238%; Bầy Đàn (x2.5) → 595%.
+- Ví dụ: Trợ thủ gốc 170%, nâng cấp +100% (`upgradeDamageBonus = 1`) và Bầy Đàn (×2.5) → 170% × 2 × 2,5 = 850%; hoặc Đạn Năng Lượng Lv5 (+20% nâng cấp, Volfram +80%) → 100% × 1,2 × 1,8 = 216%.
 - Số sát thương nhảy lên và HP trên khối quái hiển thị **tối đa 4 ký tự**, dấu phẩy thập phân: `850`, `4k`, `8,5k`, `12k`, `1M`.
 
 ## 5. Giảm hồi chiêu (CDR) và soft lock
@@ -110,7 +111,7 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 | Tròn | 200 | Trượt xuống hàng chờ, lảng vảng 5-7s → khựng 0,8s → khóa vị trí người chơi và lao xuống (nhắm). |
 | Máy bay giấy | 100 | Trượt xuống hàng chờ, đứng yên 0,2s → khựng 0,8s → bay lượn bám đuổi liên tục tọa độ người chơi (nhắm). |
 
-Bậc quái: Thường, Tinh anh, Siêu cấp, Boss.
+Bậc quái: Thường (màu gốc theo hình), Tinh anh (chỉ thêm outline tím neon #c084fc, số HP tím nhạt), Siêu cấp (chỉ thêm outline đỏ neon #ef4444, số HP đỏ nhạt), Boss.
 
 ### 6.2 Công thức HP (tạm thời)
 
@@ -119,10 +120,10 @@ HP = BaseHP(hình) × BASE_HP_GLOBAL_MUL × Bậc × ĐộKhóMàn × Thời gia
    × ĐộKhóTrongTrận × ĐộKhóBoss × Endless × (1 − %GiảmHP)
 ```
 
-- `BASE_HP_GLOBAL_MUL` = 2 (nút chỉnh tổng). Bậc: Thường ×1, Tinh anh ×5, Siêu cấp ×10, Boss ×25. ĐộKhóMàn = 1,0 (mỗi màn tự đặt).
+- `BASE_HP_GLOBAL_MUL` = 2 (nút chỉnh tổng). Bậc: Thường ×1, Tinh anh ×5, Siêu cấp ×10, Boss ×20. ĐộKhóMàn = 1,0 (mỗi màn tự đặt).
 - Thời gian = `1,30 ^ số phút đã chơi` (liên tục, không làm tròn; đồng hồ trận dừng trong Boss Wave). Level = `1 + 0,04 × min(Lv, 100)`. ĐộKhóTrongTrận = `1 + 0,25 × số Boss đã qua`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss).
 - Endless (làm sau cùng): chu kỳ 1 ×2 (×3 ở Boss Wave); chu kỳ 2 ×4 (×6); chu kỳ 3 ×6 (×9)... %GiảmHP cap 90% (hằng số).
-- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 ≈ 416; phút 4 Lv15 ≈ 1.828; phút 7 Lv25 sau 1 Boss ≈ 6.275; phút 10 Lv35 sau 2 Boss ≈ 19.852. Boss phút 4 ≈ 45.700 (tạm).
+- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 ≈ 416; phút 4 Lv15 ≈ 1.828; phút 7 Lv25 sau 1 Boss ≈ 6.275; phút 10 Lv35 sau 2 Boss ≈ 19.852. Boss phút 4 ≈ 36.600 (tạm).
 
 ### 6.3 Sát thương quái gây ra
 
@@ -155,7 +156,7 @@ Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts`.
 - Quỹ đạo **2 nhịp**: 0,25s đầu văng ngẫu nhiên và giảm tốc; sau đó uốn cong, tăng tốc dần lao vào tàu, có vệt đuôi mờ ngắn.
 - **Giới hạn 50 hạt** hiển thị cùng lúc; vượt thì EXP mới cộng dồn vào hạt gần nhất (hạt đó sáng và lớn hơn một chút).
 - Nhặt hạt: viền tàu nháy (micro-pulse); âm "tink" tăng cao độ theo chuỗi nhặt liên tiếp ngắn hạn.
-- Lên cấp: đóng băng toàn bộ hạt, hiện bảng 3 thẻ; EXP dư cộng sang thanh mới. `% hiệu suất EXP` nhân vào EXP nhận.
+- Lên cấp: đóng băng toàn bộ hạt, hiện bảng 3 thẻ; EXP dư cộng sang thanh mới. `% hiệu suất EXP` nhân vào EXP nhận (ở **Lv 1** cộng thêm **+300% hiệu suất EXP**, tổng ×4).
 
 ### 8.2 EXP cần để lên cấp (Lv → Lv+1), `floor` ở phần nhân hệ số
 
@@ -183,7 +184,7 @@ Mọi thời lượng dùng `ctx.simTime`.
 Xem `docs/SKILLS.md` (chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng).
 
 ## 10. Thành tựu
-- **Giữ** hệ thống thành tựu hiện có; không đổi `id` thành tựu và key lưu trữ đã có. Điểm số/wave/khiên đã bỏ nên `score_500`, `untouchable`, `hard_300`, `shield_master`, `collector` hiện không thể mở. Chờ chủ dự án định nghĩa lại ở GĐ6; **không tự đổi hay xóa**.
+- Giữ nguyên key lưu trữ `STORAGE_KEYS.ACHIEVEMENTS` và `STORAGE_KEYS.ACH_STATS`; xóa 4 thành tựu cũ gắn điểm/khiên/độ khó (`score_500`, `untouchable`, `shield_master`, `hard_300`), giữ `first_kill`, `kills_100`, `boss_slayer`, `collector` và bổ sung 8 thành tựu roguelite (`kills_1000`, `dodge_master`, `level_10`, `level_25`, `milestone_master`, `survivor_4m`, `no_hit_boss`, `victory_first`) — tổng **12 thành tựu**.
 
 ## 11. Dev Mode (bật trong Cài đặt)
 Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp chỉ định**, **nhảy tới phút N**, **gọi Boss**, **cộng điểm hồi chiêu thô** (và các chỉ số thô khác). Chỉ số không-thô (như `damageBonus`) không cộng được. Lưu cờ bật/tắt qua `src/core/storage.ts` (key mới, không đụng key cũ).
@@ -199,9 +200,9 @@ Trạng thái và checklist nằm ở `docs/STATE.md`. Mỗi giai đoạn một 
 
 - **GĐ4 EXP, cấp độ, thẻ (khung):** `ExpOrbSystem.ts` (3 loại, bay 2 nhịp, gộp hạt >50, pitch tăng, micro-pulse); thanh EXP; time-stop khi lên cấp; màn chọn 3 thẻ (50-50 đã có/mới, không trùng); pool chọn thuộc tính riêng; cap Lv35. Dùng 1 kỹ năng mẫu để kiểm khung. *Xong khi:* lên cấp dừng game đúng, chọn thẻ hoạt động, hạt không vượt 50.
 - **GĐ5 Kỹ năng thật:** `SkillSystem.ts` + `data/skills.ts`; mỗi kỹ năng một lượt, thứ tự đề xuất: Đạn Năng Lượng → Đạn bắn tỉa → Sốc Điện → Bom lửa → Trợ thủ → Hạt năng lượng. Mỗi kỹ năng: dữ liệu (gốc, từng cấp, thuộc tính), hành vi, hồi chiêu riêng theo X, `damageBonus`, hiệu ứng. **Trước khi code mỗi kỹ năng, hỏi chủ dự án các điểm ⚠ trong `SKILLS.md`.** *Xong khi:* từng kỹ năng chạy từ Lv1 đến cấp thuộc tính, mỗi lựa chọn thuộc tính test được.
-- **Juice-2:** bloom neon đã đưa lên làm sớm (cần đo hiệu năng, tinh chỉnh theo kỹ năng thật); còn lại: quang sai màu rất nhẹ lúc rung mạnh (tùy chọn), âm thanh khác nhau theo cỡ sát thương, âm riêng cho chí mạng, biến thiên cao độ nhẹ. Cân lại rung, hit-stop, bloom, cỡ số sát thương theo từng kỹ năng thật. Rủi ro: bloom tốn GPU (cần phương án tắt, kiểm FPS); âm thanh cần file âm mới (hỏi chủ dự án nguồn âm). *Xong khi:* bloom bật/tắt được và không tụt FPS đáng kể, âm theo cỡ sát thương hoạt động, chủ dự án xác nhận.
-- **GĐ6 Hoàn thiện:** 3 power-up mới (§8.3), menu tạm dừng (liệt kê chỉ số + danh sách nâng cấp, bấm Atk để xem số cộng thêm), Dev Mode (§11), màn kết thúc (thắng/thua, §2 mục 10), định nghĩa lại thành tựu theo hướng dẫn của chủ dự án, cập nhật `README.md` + `AGENTS.md`.
-- **Sau cùng** (khi kỹ năng không còn W.I.P): Endless Mode (hệ số HP chu kỳ), Overlevel Lv100+ (buff bị động vô hạn), Chúc phúc, Di vật, bỏ `LEVEL_CAP_TEMP`, thêm lại hệ thống tàu, các kỹ năng còn lại.
+- **Juice-2:** bloom neon đã đưa lên làm sớm; chỉnh âm lượng tách 3 mức (Tổng / Nhạc nền / SFX) trong Cài đặt, làm hạt EXP nhạt hơn để dịu mắt, phân tầng âm trúng/chết theo cỡ sát thương & bậc quái (không làm âm riêng cho chí mạng và không làm quang sai màu theo yêu cầu chủ dự án), thêm âm thanh biến thiên cao độ + hiệu ứng hình ảnh/rung nhẹ cho cả 6 kỹ năng thật, thêm mốc cỡ số thứ 4 (`damageRatio > 10`). *Xong khi:* bloom và 3 thanh âm lượng hoạt động ổn, hạt EXP dịu hơn, âm và hình ảnh 6 chiêu rõ ràng, chủ dự án xác nhận.
+- **GĐ6 Hoàn thiện:** 3 power-up mới (§8.3), menu tạm dừng (2 tab: 9 chỉ số + bấm Atk xem cộng thêm; danh sách kỹ năng/nâng cấp), Dev Mode (§11), màn kết thúc (thắng/thua, §2 mục 10), làm mới 12 thành tựu roguelite (§10), cập nhật menu chính (ẩn HUD ngoài trận, Hangar chọn 6 tàu gắn 6 kỹ năng khởi đầu Lv2 + ×1,1 ST, Lv1 nhận +300% hiệu suất EXP), cập nhật `README.md` + `AGENTS.md`.
+- **Sau cùng** (khi kỹ năng không còn W.I.P): Endless Mode (hệ số HP chu kỳ), Overlevel Lv100+ (buff bị động vô hạn), Chúc phúc, Di vật, bỏ `LEVEL_CAP_TEMP`, các kỹ năng còn lại.
 
 ## 13. Rủi ro chung
 - `GameScene.ts` dễ phình: chỉ điều phối, logic vào system.

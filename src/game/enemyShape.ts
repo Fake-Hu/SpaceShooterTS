@@ -230,7 +230,9 @@ export function drawEnemyShape(
   fillColor: string,
   labelOffsetY: number,
   flashStrength = 0,
-  glowBlur?: number
+  glowBlur?: number,
+  strokeBonus = 0,
+  outlineColor?: string
 ): void {
   const left = pad;
   const top = pad;
@@ -269,16 +271,30 @@ export function drawEnemyShape(
   ctx.fillRect(left, top, width, height);
   ctx.restore();
 
-  // Viền neon vẽ sau cùng + viền trắng mảnh bên trong để nổi khối khi có Bloom.
+  // Viền neon vẽ sau cùng + viền trắng mảnh bên trong; nếu có outlineColor (Tinh Anh/Siêu Cấp) thì vẽ viền ngoài nổi bật.
   const edge = flashing ? lighten(strokeColor, 0.72) : strokeColor;
   ctx.save();
   tracePath(ctx, shape, left, top, width, height);
-  ctx.lineWidth = 3.2;
   ctx.lineJoin = "round";
-  ctx.strokeStyle = edge;
-  ctx.shadowColor = edge;
-  ctx.shadowBlur = glowBlur ?? (flashing ? 10 : 8);
-  ctx.stroke();
+
+  if (outlineColor) {
+    ctx.lineWidth = 6 + strokeBonus;
+    ctx.strokeStyle = outlineColor;
+    ctx.shadowColor = outlineColor;
+    ctx.shadowBlur = glowBlur ?? 8;
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+  } else {
+    ctx.lineWidth = 3.2 + strokeBonus;
+    ctx.strokeStyle = edge;
+    ctx.shadowColor = edge;
+    ctx.shadowBlur = glowBlur ?? (flashing ? 10 : 8);
+    ctx.stroke();
+  }
 
   ctx.shadowBlur = 0;
   ctx.lineWidth = 1.1;

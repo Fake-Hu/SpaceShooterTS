@@ -25,15 +25,19 @@ export function calculateEffectiveAtk(baseAtk: number, atkBonus: number): number
 
 const NO_FACTORS: readonly number[] = [];
 
-// Bội số thực tế = Bội số gốc × (1 + damageBonus) × mọi thừa số "xN lần" (§4, §2 mục 4 và 22).
+// Bội số thực tế = Bội số gốc × (1 + upgradeDamageBonus) × (1 + attrDamageBonus) × mọi thừa số "xN lần".
 // Mỗi "xN lần" là một thừa số duy nhất trong `factors`; dạng "×k mỗi số lượng" phải do nơi gọi đổi
 // thành 1 + (k - 1) * n trước khi truyền vào.
 export function calculateSkillMultiplier(
   baseMultiplier: number,
-  damageBonus: number,
-  factors: readonly number[] = NO_FACTORS
+  upgradeDamageBonus: number,
+  factors: readonly number[] = NO_FACTORS,
+  attrDamageBonus = 0
 ): number {
-  let result = baseMultiplier * (1 + damageBonus);
+  let result =
+    baseMultiplier *
+    Math.max(0, 1 + upgradeDamageBonus) *
+    Math.max(0, 1 + attrDamageBonus);
   for (const factor of factors) result *= factor;
   return result;
 }
@@ -93,7 +97,8 @@ export interface ResolvedSkillStats {
 }
 
 interface SkillEffectTotals {
-  damageBonus: number;
+  upgradeDamageBonus: number;
+  attrDamageBonus: number;
   factors: number[];
   quantityAdd: number;
   quantityMul: number;
@@ -106,9 +111,17 @@ interface SkillEffectTotals {
   durationAddSec: number;
 }
 
-function addSkillEffect(totals: SkillEffectTotals, effect: SkillEffect | undefined): void {
+function addSkillEffect(
+  totals: SkillEffectTotals,
+  effect: SkillEffect | undefined,
+  isAttribute = false
+): void {
   if (!effect) return;
-  totals.damageBonus += effect.damageBonus ?? 0;
+  if (isAttribute) {
+    totals.attrDamageBonus += effect.damageBonus ?? 0;
+  } else {
+    totals.upgradeDamageBonus += effect.damageBonus ?? 0;
+  }
   if (effect.damageFactor !== undefined) totals.factors.push(effect.damageFactor);
   totals.quantityAdd += effect.quantityAdd ?? 0;
   totals.quantityMul *= effect.quantityMul ?? 1;
@@ -122,17 +135,18 @@ function addSkillEffect(totals: SkillEffectTotals, effect: SkillEffect | undefin
 }
 
 // Gom hiệu ứng từ Lv2 đến `state.level` (mỗi cấp: hiệu ứng cấp + thuộc tính đã chọn + lựa chọn 1/2 đã chọn). Cấp
-// mới đạt mà chưa chọn thuộc tính thì chưa có hiệu ứng phần đó. Số lượng = (gốc + tổng cộng) × tích các "xN", làm
-// tròn, tối thiểu 1. Hồi chiêu: hồi chiêu gốc + chỉnh theo giây, rồi nhân CDR từ X (cộng cả `extraCdrRaw` từ
-// nguồn chung) và hệ số làm chậm tách riêng qua `calculateCooldown`. Chỉ gọi khi đổi kỹ năng (không gọi mỗi frame).
+// mới đạt mà chưa chọn thuộc tính thì chưa có hiệu ứng phần đó. Sát thương nâng cấp và sát thương thuộc tính tách
+// riêng: gốc × (1 + upgradeDamageBonus) × (1 + attrDamageBonus) × tích các "xN". Chỉ gọi khi đổi kỹ năng.
 export function resolveSkillStats(
   spec: SkillSpec,
   state: OwnedSkillState,
-  extraCdrRaw = 0
+  extraCdrRaw = 0,
+  extraDamageFactor = 1
 ): ResolvedSkillStats {
   const totals: SkillEffectTotals = {
-    damageBonus: 0,
-    factors: [],
+    upgradeDamageBonus: 0,
+    attrDamageBonus: 0,
+    factors: extraDamageFactor !== 1 ? [extraDamageFactor] : [],
     quantityAdd: 0,
     quantityMul: 1,
     cdrRaw: extraCdrRaw,
@@ -147,19 +161,20 @@ export function resolveSkillStats(
 
   for (let level = 2; level <= state.level; level++) {
     const def: SkillLevelDef | undefined = spec.levels[level];
-    addSkillEffect(totals, def?.effect);
+    addSkillEffect(totals, def?.effect, false);
 
     const attrId: string | undefined = state.chosenAttrs[level];
     if (attrId !== undefined) {
       attrs.add(attrId);
       addSkillEffect(
         totals,
-        def?.milestoneAttrs?.find((option) => option.id === attrId)?.effect
+        def?.milestoneAttrs?.find((option) => option.id === attrId)?.effect,
+        true
       );
     }
 
     const dualPick: number | undefined = state.dualPicks[level];
-    if (dualPick !== undefined) addSkillEffect(totals, def?.dualOptions?.[dualPick]?.effect);
+    if (dualPick !== undefined) addSkillEffect(totals, def?.dualOptions?.[dualPick]?.effect, false);
   }
 
   const quantity = Math.max(
@@ -177,8 +192,9 @@ export function resolveSkillStats(
   return {
     damageMultiplier: calculateSkillMultiplier(
       spec.baseDamageMul,
-      totals.damageBonus,
-      totals.factors
+      totals.upgradeDamageBonus,
+      totals.factors,
+      totals.attrDamageBonus
     ),
     quantity,
     cooldownMs: calculateCooldown(baseCooldownSec, totals.cdrRaw, totals.cooldownSlow) * 1000,

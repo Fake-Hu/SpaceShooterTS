@@ -17,21 +17,58 @@ function createBaseStats(): PlayerStats {
   };
 }
 
-// Giữ chỉ số thô của người chơi trong một ván (ROGUELITE_PLAN §3). Các nguồn (nâng cấp, power-up, Dev Mode)
-// cộng thẳng vào `stats`; trần chỉ được áp dụng khi tính (xem các hàm dưới và `formulas.ts`).
-// Được tạo trong GameContext (`ctx.stats`) và reset mỗi ván bởi GameScene.startNewGame.
+// Giữ chỉ số thô của người chơi trong một ván (ROGUELITE_PLAN §3). Các nguồn (nâng cấp, Dev Mode)
+// cộng thẳng vào `stats` và `sharedCdrRaw`; buff tạm từ Power-up tách riêng để tắt sạch khi hết hạn.
 export class StatsSystem {
   readonly stats: PlayerStats = createBaseStats();
+  // Điểm hồi chiêu thô X dùng chung cho mọi kỹ năng (Dev Mode + nguồn chung).
+  sharedCdrRaw = 0;
+  private atkBoostActive = false;
   // Lần rollDamage gần nhất có chí mạng không (để hiển thị số chí mạng mà không cấp phát object mỗi lần trúng).
   lastRollWasCrit = false;
 
   reset(): void {
     Object.assign(this.stats, createBaseStats());
+    this.sharedCdrRaw = 0;
+    this.atkBoostActive = false;
     this.lastRollWasCrit = false;
   }
 
+  setAtkBoostActive(active: boolean): boolean {
+    if (this.atkBoostActive === active) return false;
+    this.atkBoostActive = active;
+    return true;
+  }
+
+  isAtkBoostActive(): boolean {
+    return this.atkBoostActive;
+  }
+
+  getEffectiveAtkBonus(): number {
+    return this.stats.atkBonus + (this.atkBoostActive ? GAME_CONFIG.POWERUPS.ATK_BOOST_BONUS : 0);
+  }
+
+  getEffectiveSharedCdrRaw(): number {
+    return (
+      this.sharedCdrRaw + (this.atkBoostActive ? GAME_CONFIG.POWERUPS.ATK_BOOST_CDR_RAW : 0)
+    );
+  }
+
   getEffectiveAtk(): number {
-    return calculateEffectiveAtk(this.stats.baseAtk, this.stats.atkBonus);
+    return calculateEffectiveAtk(this.stats.baseAtk, this.getEffectiveAtkBonus());
+  }
+
+  // Ở cấp 1 nhận thêm +300% hiệu suất EXP (tổng ×4 EXP gốc) để qua cấp đầu nhanh hơn.
+  getEffectiveExpEfficiency(playerLevel: number): number {
+    return (
+      this.stats.expEfficiency +
+      (playerLevel <= 1 ? GAME_CONFIG.EXP.LEVEL_1_EFFICIENCY_BONUS : 0)
+    );
+  }
+
+  // Phần Atk cộng thêm = Atk thực tế - Atk cơ bản (§3: hiện khi bấm vào Atk trong menu tạm dừng).
+  getAddedAtk(): number {
+    return this.getEffectiveAtk() - this.stats.baseAtk;
   }
 
   // Sát thương một lần trúng của kỹ năng có bội số thực tế `skillMultiplier` (§4). `critRoll` thuộc [0, 1).

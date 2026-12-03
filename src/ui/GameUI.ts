@@ -1,7 +1,9 @@
 import type { SoundManager } from "../audio/sound";
+import { GAME_CONFIG } from "../config";
 import { STORAGE_KEYS, getString } from "../core/storage";
-import { formatRunClock } from "../game/formulas";
-import type { ScreenState } from "../types";
+import { SHIPS } from "../data/ships";
+import { cdrFromRaw, clamp, formatRunClock } from "../game/formulas";
+import type { RunSnapshot, ScreenState, SkillAttrDetailLine } from "../types";
 import { AchievementManager } from "./AchievementManager";
 import { AchievementsPanel } from "./achievementsPanel";
 import { getOptionalElement, requireElement } from "./dom";
@@ -15,6 +17,18 @@ export interface LevelUpCardView {
   isUpgrade?: boolean;
 }
 
+export interface AttributeOptionView {
+  name: string;
+  desc: string;
+  lines?: readonly SkillAttrDetailLine[];
+}
+
+function formatPct(fraction: number): string {
+  const pct = fraction * 100;
+  const rounded = Math.round(pct * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1).replace(".", ",")}%`;
+}
+
 export class GameUI {
   private sound?: SoundManager;
 
@@ -23,10 +37,28 @@ export class GameUI {
   private readonly runClockText = getOptionalElement<HTMLElement>("runClockText");
   private readonly levelText = getOptionalElement<HTMLElement>("levelText");
   private readonly expBarFill = getOptionalElement<HTMLElement>("expBarFill");
+  private readonly buffHud = getOptionalElement<HTMLElement>("buffHud");
+
   private readonly levelUpTitle = getOptionalElement<HTMLElement>("levelUpTitle");
   private readonly levelUpSubtitle = getOptionalElement<HTMLElement>("levelUpSubtitle");
   private readonly levelUpCards = getOptionalElement<HTMLElement>("levelUpCards");
-  private readonly victorySummary = getOptionalElement<HTMLElement>("victorySummary");
+  private readonly attrSelectPanel = getOptionalElement<HTMLElement>("attrSelectPanel");
+  private readonly attrTabs = getOptionalElement<HTMLElement>("attrTabs");
+  private readonly attrDetailBox = getOptionalElement<HTMLElement>("attrDetailBox");
+  private readonly attrConfirmBtn = getOptionalElement<HTMLButtonElement>("attrConfirmBtn");
+  private onAttrConfirm: (() => void) | null = null;
+
+  private readonly pauseTabStatsBtn = getOptionalElement<HTMLButtonElement>("pauseTabStatsBtn");
+  private readonly pauseTabSkillsBtn = getOptionalElement<HTMLButtonElement>("pauseTabSkillsBtn");
+  private readonly pauseStatsPanel = getOptionalElement<HTMLElement>("pauseStatsPanel");
+  private readonly pauseSkillsPanel = getOptionalElement<HTMLElement>("pauseSkillsPanel");
+  private readonly openDevToolsBtn = getOptionalElement<HTMLButtonElement>("openDevToolsBtn");
+  private readonly gameOverSummaryBox = getOptionalElement<HTMLElement>("gameOverSummaryBox");
+  private readonly victorySummaryBox = getOptionalElement<HTMLElement>("victorySummaryBox");
+
+  private pauseTab: "stats" | "skills" = "stats";
+  private showAddedAtk = false;
+  private lastSnapshot: RunSnapshot | null = null;
 
   private readonly musicToast = getOptionalElement<HTMLElement>("musicToast");
   private musicToastTimer: number | null = null;
@@ -46,6 +78,7 @@ export class GameUI {
     this.router = new ScreenRouter(this.achievements);
 
     this.bindModalButtons();
+    this.bindPauseTabs();
     this.bindUISoundEffects();
   }
 
@@ -53,39 +86,63 @@ export class GameUI {
     this.sound = sound;
   }
 
+  bindDynamicButtonSound(btn: HTMLButtonElement, isBack = false): void {
+    btn.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "mouse" && !btn.disabled) {
+        this.sound?.playUIHover();
+      }
+    });
+    btn.addEventListener("click", () => {
+      if (isBack) {
+        this.sound?.playUIBack();
+      } else {
+        this.sound?.playUIClick();
+      }
+    });
+  }
+
   private bindUISoundEffects(): void {
     const buttons = document.querySelectorAll<HTMLButtonElement>("button");
     for (const btn of buttons) {
-      btn.addEventListener("pointerenter", (e) => {
-        if (e.pointerType === "mouse" && !btn.disabled) {
-          this.sound?.playUIHover();
-        }
-      });
-      btn.addEventListener("click", () => {
-        const isBack =
-          btn.id.includes("Close") ||
-          btn.id.includes("Back") ||
-          btn.id.includes("mainMenu");
-        if (isBack) {
-          this.sound?.playUIBack();
-        } else {
-          this.sound?.playUIClick();
-        }
-      });
+      const isBack =
+        btn.id.includes("Close") ||
+        btn.id.includes("Back") ||
+        btn.id.includes("mainMenu");
+      this.bindDynamicButtonSound(btn, isBack);
     }
+  }
+
+  private bindPauseTabs(): void {
+    const switchTab = (tab: "stats" | "skills"): void => {
+      this.pauseTab = tab;
+      const isStats = tab === "stats";
+      this.pauseTabStatsBtn?.classList.toggle("is-active", isStats);
+      this.pauseTabStatsBtn?.setAttribute("aria-selected", isStats ? "true" : "false");
+      this.pauseTabSkillsBtn?.classList.toggle("is-active", !isStats);
+      this.pauseTabSkillsBtn?.setAttribute("aria-selected", !isStats ? "true" : "false");
+      if (this.pauseStatsPanel) this.pauseStatsPanel.hidden = !isStats;
+      if (this.pauseSkillsPanel) this.pauseSkillsPanel.hidden = isStats;
+    };
+
+    this.pauseTabStatsBtn?.addEventListener("click", () => {
+      switchTab("stats");
+      this.pauseTabStatsBtn?.blur();
+    });
+    this.pauseTabSkillsBtn?.addEventListener("click", () => {
+      switchTab("skills");
+      this.pauseTabSkillsBtn?.blur();
+    });
   }
 
   private bindModalButtons(): void {
     const guideOpenBtn = getOptionalElement<HTMLButtonElement>("guideOpenBtn");
     if (guideOpenBtn && this.router.guideScreen) {
       guideOpenBtn.addEventListener("click", () => {
-        this.router.startScreen.classList.remove("active");
-        this.router.guideScreen?.classList.add("active");
+        this.showScreen("guide", false);
         guideOpenBtn.blur();
       });
       getOptionalElement("guideCloseBtn")?.addEventListener("click", () => {
-        this.router.guideScreen?.classList.remove("active");
-        this.router.startScreen.classList.add("active");
+        this.showScreen("start", false);
       });
     }
 
@@ -102,7 +159,7 @@ export class GameUI {
     const keepProgressBtn = getOptionalElement<HTMLButtonElement>("keepProgressBtn");
     if (keepProgressBtn) {
       keepProgressBtn.addEventListener("click", () => {
-        this.showScreen("start");
+        this.showScreen("start", false);
         keepProgressBtn.blur();
       });
     }
@@ -111,10 +168,17 @@ export class GameUI {
     if (confirmResetBtn) {
       confirmResetBtn.addEventListener("click", () => {
         this.resetProgress();
-        this.showScreen("start");
+        this.showScreen("start", false);
         confirmResetBtn.blur();
       });
     }
+
+    this.attrConfirmBtn?.addEventListener("click", () => {
+      const handler = this.onAttrConfirm;
+      this.onAttrConfirm = null;
+      this.attrConfirmBtn?.blur();
+      handler?.();
+    });
   }
 
   shake(intensity = 6, durationMs = 300): void {
@@ -203,12 +267,216 @@ export class GameUI {
     }
   }
 
+  updateBuffHUD(atkSec: number, invSec: number, devGodMode: boolean): void {
+    if (!this.buffHud) return;
+    if (atkSec <= 0 && invSec <= 0 && !devGodMode) {
+      this.buffHud.hidden = true;
+      this.buffHud.replaceChildren();
+      return;
+    }
+    const badges: HTMLSpanElement[] = [];
+    if (atkSec > 0) {
+      const el = document.createElement("span");
+      el.className = "buff-badge is-atk";
+      el.textContent = `+40% ATK • ${atkSec}s`;
+      badges.push(el);
+    }
+    if (invSec > 0) {
+      const el = document.createElement("span");
+      el.className = "buff-badge is-invincible";
+      el.textContent = `BẤT TỬ • ${invSec}s`;
+      badges.push(el);
+    }
+    if (devGodMode) {
+      const el = document.createElement("span");
+      el.className = "buff-badge is-god";
+      el.textContent = "DEV GOD";
+      badges.push(el);
+    }
+    this.buffHud.replaceChildren(...badges);
+    this.buffHud.hidden = false;
+  }
+
+  showPause(snapshot: RunSnapshot, devModeEnabled: boolean): void {
+    this.showAddedAtk = false;
+    this.renderPauseInspection(snapshot, devModeEnabled);
+    this.showScreen("paused", true);
+  }
+
+  renderPauseInspection(snapshot: RunSnapshot, devModeEnabled: boolean): void {
+    this.lastSnapshot = snapshot;
+    if (this.openDevToolsBtn) {
+      this.openDevToolsBtn.hidden = !devModeEnabled;
+    }
+    const isStats = this.pauseTab === "stats";
+    this.pauseTabStatsBtn?.classList.toggle("is-active", isStats);
+    this.pauseTabStatsBtn?.setAttribute("aria-selected", isStats ? "true" : "false");
+    this.pauseTabSkillsBtn?.classList.toggle("is-active", !isStats);
+    this.pauseTabSkillsBtn?.setAttribute("aria-selected", !isStats ? "true" : "false");
+    if (this.pauseStatsPanel) this.pauseStatsPanel.hidden = !isStats;
+    if (this.pauseSkillsPanel) this.pauseSkillsPanel.hidden = isStats;
+
+    this.renderPauseStats(snapshot);
+    this.renderPauseSkills(snapshot);
+  }
+
+  private renderPauseStats(snapshot: RunSnapshot): void {
+    if (!this.pauseStatsPanel) return;
+    const st = snapshot.stats;
+    const nodes: HTMLElement[] = [];
+
+    const addRow = (label: string, value: string): void => {
+      const row = document.createElement("div");
+      row.className = "pause-stat-row";
+      const lbl = document.createElement("span");
+      lbl.textContent = label;
+      const val = document.createElement("span");
+      val.className = "pause-stat-val";
+      val.textContent = value;
+      row.append(lbl, val);
+      nodes.push(row);
+    };
+
+    addRow("HP", `${snapshot.playerHp}/${snapshot.playerMaxHp}`);
+
+    // §3: bấm vào Atk để xem số Atk cộng thêm
+    const atkBtn = document.createElement("button");
+    atkBtn.type = "button";
+    atkBtn.className = this.showAddedAtk
+      ? "pause-stat-row pause-stat-atk-btn is-expanded"
+      : "pause-stat-row pause-stat-atk-btn";
+    const atkLabelWrap = document.createElement("span");
+    const atkTitle = document.createElement("span");
+    atkTitle.textContent = "Atk ";
+    const atkHint = document.createElement("span");
+    atkHint.className = "pause-stat-sub";
+    atkHint.textContent = this.showAddedAtk ? "(Thu gọn)" : "(Bấm xem cộng thêm)";
+    atkLabelWrap.append(atkTitle, atkHint);
+
+    const atkVal = document.createElement("span");
+    atkVal.className = "pause-stat-val";
+    if (this.showAddedAtk) {
+      const added = Math.round(snapshot.addedAtk);
+      atkVal.textContent = `+${added} Atk cộng thêm (Gốc ${Math.round(st.baseAtk)} → ${Math.round(snapshot.effectiveAtk)})`;
+    } else {
+      atkVal.textContent = `${Math.round(snapshot.effectiveAtk)}`;
+    }
+    atkBtn.append(atkLabelWrap, atkVal);
+    this.bindDynamicButtonSound(atkBtn);
+    atkBtn.addEventListener("click", () => {
+      this.showAddedAtk = !this.showAddedAtk;
+      atkBtn.blur();
+      if (this.lastSnapshot) this.renderPauseStats(this.lastSnapshot);
+    });
+    nodes.push(atkBtn);
+
+    addRow("% tăng sát thương", `+${formatPct(st.damageBonus)}`);
+    addRow("% chí mạng", formatPct(clamp(st.critChance, 0, GAME_CONFIG.STATS.MAX_CRIT_CHANCE)));
+    addRow("% sát thương chí mạng", `+${formatPct(st.critDamage)}`);
+    addRow("% giảm HP kẻ địch", formatPct(clamp(st.enemyHpReduction, 0, GAME_CONFIG.ENEMY_HP.MAX_REDUCTION)));
+    const expEffText =
+      snapshot.playerLevel <= 1
+        ? `+${formatPct(snapshot.effectiveExpEfficiency)} (gồm +${formatPct(GAME_CONFIG.EXP.LEVEL_1_EFFICIENCY_BONUS)} Lv 1)`
+        : `+${formatPct(snapshot.effectiveExpEfficiency)}`;
+    addRow("% hiệu suất EXP", expEffText);
+    addRow("% giảm sát thương nhận", formatPct(clamp(st.damageReduction, 0, GAME_CONFIG.STATS.MAX_DAMAGE_REDUCTION)));
+    addRow("% né", formatPct(clamp(st.dodgeChance, 0, GAME_CONFIG.STATS.MAX_DODGE_CHANCE)));
+
+    addRow(
+      "Hồi chiêu chung (X)",
+      `${snapshot.effectiveSharedCdrRaw.toFixed(2)} (CDR ${formatPct(cdrFromRaw(snapshot.effectiveSharedCdrRaw))})`
+    );
+    addRow("Chiến cơ", `${SHIPS[snapshot.selectedShip].name} • Lv ${snapshot.playerLevel}`);
+    addRow("Đã hạ", `${snapshot.runKills} quái • ${snapshot.bossCount} Boss`);
+
+    const activeBuffs: string[] = [];
+    if (snapshot.atkBoostRemainingSec > 0) {
+      activeBuffs.push(`+40% Atk (${Math.ceil(snapshot.atkBoostRemainingSec)}s)`);
+    }
+    if (snapshot.invincibleRemainingSec > 0) {
+      activeBuffs.push(`Bất tử (${Math.ceil(snapshot.invincibleRemainingSec)}s)`);
+    }
+    if (snapshot.devGodMode) {
+      activeBuffs.push("Dev God");
+    }
+    if (activeBuffs.length > 0) {
+      addRow("Buff hiệu lực", activeBuffs.join(", "));
+    }
+
+    this.pauseStatsPanel.replaceChildren(...nodes);
+  }
+
+  private renderPauseSkills(snapshot: RunSnapshot): void {
+    if (!this.pauseSkillsPanel) return;
+    if (snapshot.skills.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "pause-stat-row";
+      empty.textContent = "Chưa có kỹ năng nào.";
+      this.pauseSkillsPanel.replaceChildren(empty);
+      return;
+    }
+
+    const items: HTMLElement[] = [];
+    for (const sk of snapshot.skills) {
+      const box = document.createElement("div");
+      box.className = "pause-skill-item";
+
+      const head = document.createElement("div");
+      head.className = "pause-skill-head";
+      const nameEl = document.createElement("span");
+      nameEl.textContent = sk.name;
+      const lvEl = document.createElement("span");
+      lvEl.className = "pause-skill-lv";
+      lvEl.textContent = sk.level >= sk.maxLevel ? `LV ${sk.level} MAX` : `LV ${sk.level}/${sk.maxLevel}`;
+      head.append(nameEl, lvEl);
+
+      const meta = document.createElement("div");
+      meta.className = "pause-skill-meta";
+      meta.textContent = `Sát thương ${Math.round(sk.damageMultiplier * 100)}% • Số lượng ${sk.quantity} • Hồi chiêu ${sk.cooldownSec.toFixed(2)}s`;
+
+      box.append(head, meta);
+
+      const isShipSkill = sk.id === SHIPS[snapshot.selectedShip].skillId;
+      if (isShipSkill || sk.chosenAttrNames.length > 0 || sk.dualPickLabels.length > 0) {
+        const tags = document.createElement("div");
+        tags.className = "pause-skill-tags";
+        if (isShipSkill) {
+          const tag = document.createElement("span");
+          tag.className = "pause-tag";
+          tag.textContent = `Chiến cơ ×${String(GAME_CONFIG.PLAYER.SHIP_SKILL_DAMAGE_FACTOR).replace(".", ",")} ST`;
+          tags.appendChild(tag);
+        }
+        for (const attr of sk.chosenAttrNames) {
+          const tag = document.createElement("span");
+          tag.className = "pause-tag";
+          tag.textContent = attr;
+          tags.appendChild(tag);
+        }
+        for (const dual of sk.dualPickLabels) {
+          const tag = document.createElement("span");
+          tag.className = "pause-tag is-dual";
+          tag.textContent = dual;
+          tags.appendChild(tag);
+        }
+        box.appendChild(tags);
+      }
+
+      items.push(box);
+    }
+
+    this.pauseSkillsPanel.replaceChildren(...items);
+  }
+
   showLevelUpCards(
     title: string,
     subtitle: string,
     cards: LevelUpCardView[],
     onSelect: (index: number) => void
   ): void {
+    this.onAttrConfirm = null;
+    if (this.attrSelectPanel) {
+      this.attrSelectPanel.hidden = true;
+    }
     if (this.levelUpTitle) {
       this.levelUpTitle.textContent = title;
     }
@@ -216,6 +484,7 @@ export class GameUI {
       this.levelUpSubtitle.textContent = subtitle;
     }
     if (this.levelUpCards) {
+      this.levelUpCards.hidden = false;
       this.levelUpCards.replaceChildren();
       for (let i = 0; i < cards.length; i++) {
         const card = cards[i];
@@ -244,21 +513,113 @@ export class GameUI {
         descEl.textContent = card.desc;
 
         btn.append(badgeEl, keyEl, titleEl, descEl);
-        btn.addEventListener("pointerenter", (e) => {
-          if (e.pointerType === "mouse" && !btn.disabled) {
-            this.sound?.playUIHover();
-          }
-        });
+        this.bindDynamicButtonSound(btn);
         const cardIndex = i;
         btn.addEventListener("click", () => {
-          this.sound?.playUIClick();
           btn.blur();
           onSelect(cardIndex);
         });
         this.levelUpCards.appendChild(btn);
       }
     }
-    this.showScreen("levelUp");
+    this.showScreen("levelUp", true);
+  }
+
+  showAttributeOptions(
+    title: string,
+    subtitle: string,
+    options: readonly AttributeOptionView[],
+    onConfirm: (index: number) => void
+  ): void {
+    if (!this.attrSelectPanel || !this.attrTabs || !this.attrDetailBox || options.length === 0) {
+      this.showLevelUpCards(
+        title,
+        subtitle,
+        options.map((opt) => ({
+          title: opt.name,
+          badge: "THUỘC TÍNH",
+          desc: opt.desc,
+          isMilestone: true
+        })),
+        onConfirm
+      );
+      return;
+    }
+
+    if (this.levelUpTitle) {
+      this.levelUpTitle.textContent = title;
+    }
+    if (this.levelUpSubtitle) {
+      this.levelUpSubtitle.textContent = subtitle;
+    }
+    if (this.levelUpCards) {
+      this.levelUpCards.hidden = true;
+      this.levelUpCards.replaceChildren();
+    }
+    this.attrSelectPanel.hidden = false;
+
+    let selectedIndex = 0;
+    const tabButtons: HTMLButtonElement[] = [];
+
+    const renderDetail = (index: number): void => {
+      selectedIndex = index;
+      for (let i = 0; i < tabButtons.length; i++) {
+        const active = i === index;
+        tabButtons[i].classList.toggle("is-active", active);
+        tabButtons[i].setAttribute("aria-selected", active ? "true" : "false");
+      }
+
+      const opt = options[index];
+      const titleEl = document.createElement("div");
+      titleEl.className = "attr-detail-title";
+      titleEl.textContent = opt.name;
+
+      const listEl = document.createElement("ul");
+      listEl.className = "attr-detail-list";
+      const lines = opt.lines && opt.lines.length > 0
+        ? opt.lines
+        : [{ tone: "mechanic" as const, text: opt.desc }];
+
+      for (const line of lines) {
+        const li = document.createElement("li");
+        li.className = `attr-detail-line is-${line.tone}`;
+        li.textContent = line.text;
+        listEl.appendChild(li);
+      }
+
+      this.attrDetailBox?.replaceChildren(titleEl, listEl);
+    };
+
+    this.attrTabs.replaceChildren();
+    for (let i = 0; i < options.length; i++) {
+      const opt = options[i];
+      const tabBtn = document.createElement("button");
+      tabBtn.type = "button";
+      tabBtn.className = "attr-tab";
+      tabBtn.setAttribute("role", "tab");
+
+      const keyEl = document.createElement("span");
+      keyEl.className = "attr-tab-key";
+      keyEl.textContent = `[${i + 1}]`;
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "attr-tab-name";
+      nameEl.textContent = opt.name;
+
+      tabBtn.append(keyEl, nameEl);
+      this.bindDynamicButtonSound(tabBtn);
+      const tabIndex = i;
+      tabBtn.addEventListener("click", () => {
+        tabBtn.blur();
+        renderDetail(tabIndex);
+      });
+      tabButtons.push(tabBtn);
+      this.attrTabs.appendChild(tabBtn);
+    }
+
+    renderDetail(0);
+    this.onAttrConfirm = () => onConfirm(selectedIndex);
+    this.showScreen("levelUp", true);
   }
 
   isLevelUpOpen(): boolean {
@@ -266,21 +627,105 @@ export class GameUI {
   }
 
   triggerLevelUpHotkey(index: number): void {
-    if (!this.isLevelUpOpen() || !this.levelUpCards) return;
+    if (!this.isLevelUpOpen()) return;
+    if (this.attrSelectPanel && !this.attrSelectPanel.hidden) {
+      const tabTarget = this.attrTabs?.children.item(index);
+      if (tabTarget instanceof HTMLButtonElement && !tabTarget.disabled) {
+        tabTarget.click();
+      }
+      return;
+    }
+    if (!this.levelUpCards) return;
     const target = this.levelUpCards.children.item(index);
     if (target instanceof HTMLButtonElement && !target.disabled) {
       target.click();
     }
   }
 
-  showVictory(runClockMs: number, bossCount: number): void {
-    if (this.victorySummary) {
-      this.victorySummary.textContent = `Thời gian: ${formatRunClock(runClockMs)} • Boss đã hạ: ${bossCount}`;
+  private renderRunSummary(container: HTMLElement | null, snapshot: RunSnapshot): void {
+    if (!container) return;
+
+    const shipLine = document.createElement("div");
+    shipLine.className = "summary-ship-line";
+    const shipLeft = document.createElement("span");
+    shipLeft.textContent = `Chiến cơ: ${SHIPS[snapshot.selectedShip].name}`;
+    const shipRight = document.createElement("span");
+    shipRight.textContent = `Lv ${snapshot.playerLevel}`;
+    shipLine.append(shipLeft, shipRight);
+
+    const metrics = document.createElement("div");
+    metrics.className = "summary-metrics";
+    const metricItems: Array<[string, string]> = [
+      ["THỜI GIAN SỐNG SÓT", formatRunClock(snapshot.runClockMs)],
+      ["CẤP ĐỘ ĐẠT ĐƯỢC", `LV ${snapshot.playerLevel}`],
+      ["KẺ ĐỊCH ĐÃ HẠ", `${snapshot.runKills}`],
+      ["BOSS ĐÃ HẠ", `${snapshot.bossCount}`]
+    ];
+    for (const [label, value] of metricItems) {
+      const card = document.createElement("div");
+      card.className = "summary-metric";
+      const l = document.createElement("span");
+      l.textContent = label;
+      const v = document.createElement("strong");
+      v.textContent = value;
+      card.append(l, v);
+      metrics.appendChild(card);
     }
-    this.showScreen("victory");
+
+    const skillsTitle = document.createElement("div");
+    skillsTitle.className = "summary-skills-title";
+    skillsTitle.textContent = `KỸ NĂNG ĐÃ SỞ HỮU (${snapshot.skills.length})`;
+
+    const skillsList = document.createElement("div");
+    skillsList.className = "summary-skills-list";
+    for (const sk of snapshot.skills) {
+      const row = document.createElement("div");
+      row.className = "summary-skill-row";
+
+      const head = document.createElement("div");
+      head.className = "summary-skill-head";
+      const n = document.createElement("span");
+      n.textContent = sk.name;
+      const lv = document.createElement("span");
+      lv.textContent = sk.level >= sk.maxLevel ? `LV ${sk.level} MAX` : `LV ${sk.level}/${sk.maxLevel}`;
+      head.append(n, lv);
+      row.appendChild(head);
+
+      if (sk.chosenAttrNames.length > 0 || sk.dualPickLabels.length > 0) {
+        const tags = document.createElement("div");
+        tags.className = "pause-skill-tags";
+        for (const attr of sk.chosenAttrNames) {
+          const tag = document.createElement("span");
+          tag.className = "pause-tag";
+          tag.textContent = attr;
+          tags.appendChild(tag);
+        }
+        for (const dual of sk.dualPickLabels) {
+          const tag = document.createElement("span");
+          tag.className = "pause-tag is-dual";
+          tag.textContent = dual;
+          tags.appendChild(tag);
+        }
+        row.appendChild(tags);
+      }
+
+      skillsList.appendChild(row);
+    }
+
+    container.replaceChildren(shipLine, metrics, skillsTitle, skillsList);
   }
 
-  showScreen(state: ScreenState): void {
-    this.router.showScreen(state);
+  showGameOver(snapshot: RunSnapshot): void {
+    this.renderRunSummary(this.gameOverSummaryBox, snapshot);
+    this.showScreen("gameover", false);
+  }
+
+  showVictory(snapshot: RunSnapshot): void {
+    this.renderRunSummary(this.victorySummaryBox, snapshot);
+    this.showScreen("victory", false);
+  }
+
+  showScreen(state: ScreenState, inMatch?: boolean): void {
+    this.router.showScreen(state, inMatch);
   }
 }

@@ -122,7 +122,7 @@ export class SniperShotSkill implements SkillBehavior {
         cfg.EXCAVATE_RING_MS,
         0
       );
-      this.rt.effects.triggerShake(3, 140);
+      this.rt.effects.triggerShake(4.5, 170);
       applyAoeDamage(
         this.rt,
         tx,
@@ -132,7 +132,7 @@ export class SniperShotSkill implements SkillBehavior {
         cfg.EXCAVATE_CORE_RATIO,
         stats.damageMultiplier * cfg.EXCAVATE_OUTER_DAMAGE_RATIO
       );
-      this.rt.ctx.soundMgr.playShoot();
+      this.rt.ctx.soundMgr.playSkillSniper("excavate");
       return true;
     }
 
@@ -195,6 +195,10 @@ export class SniperShotSkill implements SkillBehavior {
     for (const beam of this.beams) {
       if (!beam.active) continue;
       const alpha = Math.max(0, 1 - beam.elapsedMs / beam.durationMs);
+      this.graphics.fillStyle(beam.color, alpha * 0.42);
+      this.graphics.fillCircle(beam.x1, beam.y1, beam.width * 2);
+      this.graphics.fillStyle(0xffffff, alpha * 0.85);
+      this.graphics.fillCircle(beam.x1, beam.y1, beam.width * 0.9);
       this.graphics.lineStyle(beam.width * 4.4, beam.color, alpha * 0.16);
       this.graphics.lineBetween(beam.x1, beam.y1, beam.x2, beam.y2);
       this.graphics.lineStyle(beam.width * 2.2, beam.color, alpha * 0.48);
@@ -215,20 +219,10 @@ export class SniperShotSkill implements SkillBehavior {
     if (count === 0) return false;
 
     const cfg = GAME_CONFIG.SKILLS.SNIPER_SHOT;
-    for (let i = 0; i < quantity; i++) {
-      // Chọn vòng qua các mục tiêu còn sống nếu mục tiêu trước đó vừa bị hạ trong loạt.
-      let picked = this.targets[i % count];
-      if (!picked.sprite.active) {
-        let fallbackFound = false;
-        for (let k = 0; k < count; k++) {
-          if (this.targets[k].sprite.active) {
-            picked = this.targets[k];
-            fallbackFound = true;
-            break;
-          }
-        }
-        if (!fallbackFound) break;
-      }
+    const shots = Math.min(quantity, count);
+    for (let i = 0; i < shots; i++) {
+      const picked = this.targets[i];
+      if (!picked.sprite.active) continue;
       const tx = picked.sprite.x;
       const ty = picked.sprite.y;
       const color = isStardust
@@ -238,10 +232,12 @@ export class SniperShotSkill implements SkillBehavior {
       this.addBeam(pose.muzzleX, pose.muzzleY, tx, ty, width, color);
       if (isStardust) {
         this.rt.effects.spawnSkillBlast(tx, ty, 24, color, 120, 0);
+      } else {
+        this.rt.effects.spawnSkillBlast(tx, ty, 20, cfg.BEAM_COLOR, 105, 0);
       }
       dealDamageToTarget(this.rt, picked, damageMul, tx, ty);
     }
-    this.rt.ctx.soundMgr.playShoot();
+    this.rt.ctx.soundMgr.playSkillSniper(isStardust ? "stardust" : "normal");
     return true;
   }
 
@@ -260,7 +256,7 @@ export class SniperShotSkill implements SkillBehavior {
     this.addBeam(pose.muzzleX, pose.muzzleY, tx, ty, cfg.BEAM_WIDTH_PX * 1.4, cfg.CARPET_COLOR);
     this.rt.effects.spawnSkillBlast(tx, ty, radius, cfg.CARPET_RING_COLOR, 240, 56);
     applyAoeDamage(this.rt, tx, ty, radius, damageMul);
-    this.rt.ctx.soundMgr.playShoot();
+    this.rt.ctx.soundMgr.playSkillSniper("carpet");
   }
 
   private queueAction(

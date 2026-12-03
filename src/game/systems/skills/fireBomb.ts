@@ -52,6 +52,8 @@ interface GasCloudSlot {
   x: number;
   y: number;
   radius: number;
+  baseScale: number;
+  pulseMs: number;
   elapsedMs: number;
   durationMs: number;
   tickLeftMs: number;
@@ -61,14 +63,17 @@ interface GasCloudSlot {
 // Bom Lửa (Lv1–7): bắn đạn nổ về phía kẻ địch; hỗ trợ Khí Ăn Mòn (vùng khí độc 3s DoT),
 // Bom Nhiệt Hạch (hợp thành 1 bom lớn nhân (1 + 0,15×n) cả sát thương & phạm vi) và Pháo Hoa (tách 3 sau 0,2s).
 export class FireBombSkill implements SkillBehavior {
+  private readonly trailGraphics: Phaser.GameObjects.Graphics;
   private readonly bombs: BombSlot[] = [];
   private readonly clouds: GasCloudSlot[] = [];
   private readonly targets = createTargetBuffer();
   private readonly tmpHit = this.targets[0];
   private readonly shipPose: ShipPose = { x: 0, y: 0, muzzleX: 0, muzzleY: 0, tiltRad: 0 };
+  private hasDrawnTrails = false;
 
   constructor(private readonly rt: SkillRuntime) {
     const cfg = GAME_CONFIG.SKILLS.FIRE_BOMB;
+    this.trailGraphics = rt.scene.add.graphics().setDepth(4).setBlendMode(Phaser.BlendModes.ADD);
     for (let i = 0; i < cfg.POOL_SIZE; i++) {
       const obj = rt.scene.add
         .image(0, 0, SKILL_FIRE_BOMB_TEXTURE_KEY)
@@ -109,6 +114,8 @@ export class FireBombSkill implements SkillBehavior {
         x: 0,
         y: 0,
         radius: cfg.EXPLOSION_RADIUS_PX,
+        baseScale: 1,
+        pulseMs: 0,
         elapsedMs: 0,
         durationMs: cfg.GAS_BASE_DURATION_MS,
         tickLeftMs: cfg.GAS_TICK_MS,
@@ -124,7 +131,12 @@ export class FireBombSkill implements SkillBehavior {
     }
     for (const cloud of this.clouds) {
       cloud.active = false;
+      cloud.pulseMs = 0;
       cloud.obj.setVisible(false);
+    }
+    if (this.hasDrawnTrails) {
+      this.trailGraphics.clear();
+      this.hasDrawnTrails = false;
     }
   }
 
@@ -170,7 +182,7 @@ export class FireBombSkill implements SkillBehavior {
         cfg.THERMONUCLEAR_COLOR,
         true
       );
-      this.rt.ctx.soundMgr.playShoot();
+      this.rt.ctx.soundMgr.playSkillFireBombLaunch(true);
       return true;
     }
 
@@ -219,7 +231,7 @@ export class FireBombSkill implements SkillBehavior {
       );
     }
 
-    this.rt.ctx.soundMgr.playShoot();
+    this.rt.ctx.soundMgr.playSkillFireBombLaunch(false);
     return true;
   }
 
@@ -228,6 +240,8 @@ export class FireBombSkill implements SkillBehavior {
     const dtSec = dtMs / 1000;
     const w = this.rt.scene.scale.width;
     const h = this.rt.scene.scale.height;
+    let drawnTrails = false;
+    if (this.hasDrawnTrails) this.trailGraphics.clear();
 
     for (const bomb of this.bombs) {
       if (!bomb.active) continue;
@@ -255,6 +269,7 @@ export class FireBombSkill implements SkillBehavior {
         bomb.active = false;
         bomb.obj.setVisible(false);
 
+        this.rt.ctx.soundMgr.playSkillBlast("fireworks");
         this.rt.effects.spawnSkillBlast(bx, by, 40, cfg.FIREWORKS_SPLIT_RING_COLOR, 140, 28);
         const spreadRad = Phaser.Math.DegToRad(cfg.FIREWORKS_SPREAD_DEG);
         const subCount = cfg.FIREWORKS_SUB_COUNT;
@@ -285,6 +300,16 @@ export class FireBombSkill implements SkillBehavior {
       bomb.obj.rotation += 4.2 * dtSec;
       bomb.obj.setScale(bomb.baseScale * (1 + 0.06 * Math.sin(bomb.elapsedMs * 0.015)));
 
+      const spd = Math.hypot(bomb.vx, bomb.vy) || 1;
+      const tailLen = (bomb.isThermonuclear ? 38 : 26) * bomb.baseScale;
+      const tx = bomb.x - (bomb.vx / spd) * tailLen;
+      const ty = bomb.y - (bomb.vy / spd) * tailLen;
+      this.trailGraphics.lineStyle(9 * bomb.baseScale, bomb.blastColor, 0.24);
+      this.trailGraphics.lineBetween(bomb.x, bomb.y, tx, ty);
+      this.trailGraphics.lineStyle(3.5 * bomb.baseScale, 0xffffff, 0.5);
+      this.trailGraphics.lineBetween(bomb.x, bomb.y, (bomb.x + tx) * 0.5, (bomb.y + ty) * 0.5);
+      drawnTrails = true;
+
       if (findFirstCircleHit(this.rt, bomb.x, bomb.y, bomb.hitRadius, this.tmpHit)) {
         const bx = bomb.x;
         const by = bomb.y;
@@ -297,6 +322,7 @@ export class FireBombSkill implements SkillBehavior {
         bomb.active = false;
         bomb.obj.setVisible(false);
 
+        this.rt.ctx.soundMgr.playSkillBlast(isThermo ? "thermo" : "bomb");
         this.rt.effects.spawnSkillBlast(
           bx,
           by,
@@ -314,7 +340,15 @@ export class FireBombSkill implements SkillBehavior {
             Math.round(cfg.EXPLOSION_RING_MS * 0.8),
             0
           );
-          this.rt.effects.triggerShake(2.5, 110);
+          this.rt.effects.spawnSkillBlast(
+            bx,
+            by,
+            blastRadius * 0.26,
+            0xfef08a,
+            Math.round(cfg.EXPLOSION_RING_MS * 0.6),
+            0
+          );
+          this.rt.effects.triggerShake(3.5, 150);
         }
         applyAoeDamage(this.rt, bx, by, blastRadius, damageMul);
 
@@ -323,6 +357,8 @@ export class FireBombSkill implements SkillBehavior {
         }
       }
     }
+
+    this.hasDrawnTrails = drawnTrails;
 
     for (const cloud of this.clouds) {
       if (!cloud.active) continue;
@@ -336,7 +372,12 @@ export class FireBombSkill implements SkillBehavior {
       cloud.tickLeftMs -= dtMs;
       if (cloud.tickLeftMs <= 0) {
         cloud.tickLeftMs += cfg.GAS_TICK_MS;
+        cloud.pulseMs = 180;
         applyAoeDamage(this.rt, cloud.x, cloud.y, cloud.radius, cloud.tickDamageMul);
+      }
+      if (cloud.pulseMs > 0) {
+        cloud.pulseMs = Math.max(0, cloud.pulseMs - dtMs);
+        cloud.obj.setScale(cloud.baseScale * (1 + 0.08 * (cloud.pulseMs / 180)));
       }
 
       const leftMs = cloud.durationMs - cloud.elapsedMs;
@@ -420,13 +461,15 @@ export class FireBombSkill implements SkillBehavior {
     slot.x = x;
     slot.y = y;
     slot.radius = radius;
+    slot.baseScale = (radius * 2) / (cfg.CLOUD_TEXTURE_PX * 0.9);
+    slot.pulseMs = 0;
     slot.elapsedMs = 0;
     slot.durationMs = durationMs;
     slot.tickLeftMs = cfg.GAS_TICK_MS;
     slot.tickDamageMul = tickDamageMul;
 
     slot.obj.setPosition(x, y);
-    slot.obj.setScale((radius * 2) / (cfg.CLOUD_TEXTURE_PX * 0.9));
+    slot.obj.setScale(slot.baseScale);
     slot.obj.setAlpha(0.9);
     slot.obj.setVisible(true);
   }

@@ -94,7 +94,6 @@ export class EnergyBoltSkill implements SkillBehavior {
     const cfg = GAME_CONFIG.SKILLS.ENERGY_BOLT;
     const pose = this.rt.player.getShipPose(this.shipPose);
     this.rt.player.triggerMuzzleFlash();
-    this.rt.ctx.soundMgr.playShoot();
 
     const qty = stats.quantity;
     const speed = GAME_CONFIG.BULLET.SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE * stats.speedMul;
@@ -103,6 +102,20 @@ export class EnergyBoltSkill implements SkillBehavior {
     const isScatter = stats.attrs.has("scatter");
     const isWolfram = stats.attrs.has("wolfram");
     const isDetonator = stats.attrs.has("detonator");
+    const soundVariant = isDetonator
+      ? "detonator"
+      : isScatter
+        ? "scatter"
+        : stats.attrs.has("rapidFire")
+          ? "rapid"
+          : isWolfram
+            ? "wolfram"
+            : stats.attrs.has("smg")
+              ? "smg"
+              : stats.attrs.has("homing")
+                ? "homing"
+                : "normal";
+    this.rt.ctx.soundMgr.playSkillEnergyBolt(soundVariant);
     const baseTex = isDetonator
       ? BULLET_DETONATOR_TEXTURE_KEY
       : isScatter
@@ -178,11 +191,13 @@ export class EnergyBoltSkill implements SkillBehavior {
         const hx = slot.x;
         const hy = slot.y;
         const detonator = slot.detonator;
+        const homing = slot.homing;
         const aoeRadius = slot.aoeRadius;
         const damageMul = slot.damageMul;
         this.releaseSlot(slot);
 
         if (detonator) {
+          this.rt.ctx.soundMgr.playSkillBlast("detonator");
           this.rt.effects.spawnSkillBlast(
             hx,
             hy,
@@ -201,6 +216,9 @@ export class EnergyBoltSkill implements SkillBehavior {
           );
           applyAoeDamage(this.rt, hx, hy, aoeRadius, damageMul);
         } else {
+          if (homing) {
+            this.rt.effects.spawnSkillBlast(hx, hy, 18, cfg.HOMING_COLOR, 95, 0);
+          }
           dealDamageToTarget(this.rt, this.tmpTarget, damageMul, hx, hy);
         }
       }
@@ -216,6 +234,7 @@ export class EnergyBoltSkill implements SkillBehavior {
       if (!isCircleHittingEnemy(enemy, slot.x, slot.y, slot.hitRadius)) continue;
       slot.hitTargets.add(enemy);
       if (slot.detonator) {
+        this.rt.ctx.soundMgr.playSkillBlast("detonator");
         this.rt.effects.spawnSkillBlast(slot.x, slot.y, slot.aoeRadius, ringColor, ringMs, 46);
         this.rt.effects.spawnSkillBlast(
           slot.x,
@@ -244,6 +263,7 @@ export class EnergyBoltSkill implements SkillBehavior {
       if (!slot.hitTargets.has(boss) && isCircleHittingBoss(boss, slot.x, slot.y, slot.hitRadius)) {
         slot.hitTargets.add(boss);
         if (slot.detonator) {
+          this.rt.ctx.soundMgr.playSkillBlast("detonator");
           this.rt.effects.spawnSkillBlast(slot.x, slot.y, slot.aoeRadius, ringColor, ringMs, 46);
           this.rt.effects.spawnSkillBlast(
             slot.x,

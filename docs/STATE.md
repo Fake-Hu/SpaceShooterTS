@@ -14,17 +14,21 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
 | GĐ3 Spawner 3 tầng và Boss Wave | XONG |
 | GĐ4 EXP, cấp độ, màn chọn thẻ | XONG |
 | GĐ5 Kỹ năng thật | XONG |
-| Juice-2 Cảm giác đã tay đợt 2 | CHƯA LÀM |
-| GĐ6 Power-up, menu tạm dừng, Dev Mode, màn kết thúc, thành tựu, tài liệu | CHƯA LÀM |
-| Sau cùng (Endless, Overlevel, Chúc phúc, Di vật, tàu) | CHƯA LÀM |
+| Juice-2 Cảm giác đã tay đợt 2 | XONG |
+| GĐ6 Power-up, menu tạm dừng, Dev Mode, màn kết thúc, thành tựu, tài liệu | CHỜ TEST |
+| Sau cùng (Endless, Overlevel, Chúc phúc, Di vật, kỹ năng mở rộng) | CHƯA LÀM |
 
 ## Việc đang mở
 
-### Juice-2: Cảm giác đã tay đợt 2 (CHỜ DUYỆT)
-Bước tiếp theo: Chủ dự án duyệt phạm vi/nguồn âm thanh (tổng hợp Web Audio hay file âm mới) và thứ tự làm (Juice-2 hay GĐ6 trước).
-Phạm vi & file ảnh hưởng: `src/config.ts`, `src/audio/sound.ts`, `src/game/systems/DamageSystem.ts`, `src/game/systems/EffectsSystem.ts`, `src/game/GameScene.ts`.
-Rủi ro: bloom tốn GPU trên máy yếu (đã có công tắc tắt); cần chốt nguồn âm thanh và có nên thêm quang sai màu khi rung mạnh không.
-- [ ] J2a. Phân tầng âm thanh trúng/chết theo cỡ sát thương, âm riêng cho đòn chí mạng, biến thiên cao độ nhẹ (`SoundManager`, `DamageSystem`)
-- [ ] J2b. Cân lại rung, hit-stop, bloom, cỡ số sát thương theo 6 kỹ năng thật (`config.ts`, `EffectsSystem`, `GameScene`)
-- [ ] J2c. Tùy chọn quang sai màu nhẹ khi rung mạnh (`EffectsSystem` / camera filter, nếu chủ dự án duyệt)
-Xong khi: bloom bật/tắt ổn định không tụt FPS đáng kể, âm theo cỡ sát thương và chí mạng hoạt động, chủ dự án xác nhận.
+- **Mục tiêu**: Hoàn thiện GĐ6 (3 power-up mới, menu tạm dừng đủ chỉ số + nâng cấp, Dev Mode, màn kết thúc thắng/thua), ẩn HUD ngoài trận, làm đẹp menu + Hangar chọn 6 tàu (vào trận **Lv 2** kỹ năng tương ứng + **×1,1** ST kỹ năng đó), **Lv 1 +300% hiệu suất EXP**, và làm mới **12 thành tựu** roguelite (xóa 4 mục cũ không thể đạt).
+- **Trạng thái**: `CHỜ TEST`
+- **Bước tiếp theo**: Chủ dự án test tay các tính năng GĐ6, Hangar chọn 6 tàu (Lv 2 + ×1,1 ST), Lv 1 nhận +300% EXP và 12 thành tựu mới.
+- **Danh sách bước**:
+  - [x] `src/types.ts`, `src/core/storage.ts`, `src/data/ships.ts`, `src/data/achievements.ts`, `src/config.ts`: kiểu dữ liệu, 6 tàu Lv 2 + ×1,1 ST, +300% EXP ở Lv 1, 12 thành tựu roguelite, `POWERUPS`.
+  - [x] `src/game/shipShape.ts`, `src/game/textures.ts`, `src/game/formulas.ts`: vẽ 6 tàu + 3 power-up, hỗ trợ `extraDamageFactor` trong `resolveSkillStats`.
+  - [x] `src/game/systems/`, `src/game/GameScene.ts`: `PowerUpSystem`, `StatsSystem.getEffectiveExpEfficiency`, `SkillSystem` nhân ×1,1 kỹ năng tàu, `CardSystem` cấp Lv 2, nối đủ trigger thành tựu (`dodge`, `milestone`, `level`, `runClock`, `victory`).
+  - [x] `src/audio/sound.ts`, `index.html`, `src/style.css`, `src/ui/`: ẩn HUD ngoài trận, Hangar chọn tàu, Pause 2 tab, Dev Tools, Màn kết thúc thắng/thua, `AchievementManager` 12 thành tựu.
+  - [x] `src/game/formulas.test.ts`, `src/game/systems/StatsSystem.test.ts`, tài liệu (`AGENTS.md`, `README.md`, `docs/DESIGN.md`, `docs/STATE.md`, `docs/archive/decisions.md`) và kiểm tra tĩnh/test/build.
+- **Cách test**: `npm run typecheck && npm run lint && npm run knip && npm run build` (kèm `npm test`), sau đó chơi thử chọn từng tàu (kiểm tra Lv 2 + ×1,1 ST trong Pause), kiểm tra Lv 1 lên Lv 2 nhanh với +300% EXP, power-up, Dev Mode và mở khóa các thành tựu mới.
+- **Điều kiện xong**: Không lỗi kiểm tra tĩnh/build, chủ dự án test đạt toàn bộ mục tiêu và xác nhận.
+

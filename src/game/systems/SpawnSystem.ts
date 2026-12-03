@@ -86,6 +86,45 @@ export class SpawnSystem {
     this.nextGuardSpawnAt = 0;
   }
 
+  // Dev Mode (§11): nhảy tới phút N trên đồng hồ trận và đồng bộ túi quái / Boss Wave tương ứng.
+  jumpToMinute(minutes: number): void {
+    const c = this.ctx;
+    const clampedMin = Math.max(0, Math.min(60, Number.isFinite(minutes) ? minutes : 0));
+    const targetMs = Math.round(clampedMin * 60000);
+
+    this.enemySystem.reset();
+    c.isBossWave = false;
+    this.activeBossWave = null;
+    this.guardsRemaining = 0;
+    this.guardSpawnIndex = 0;
+    this.nextGuardSpawnAt = 0;
+
+    this.activeFormatWave = null;
+    this.formatSpawnIndex = 0;
+    this.currentBagStageId = null;
+    this.bagQueue = [];
+    this.bagCursor = 0;
+
+    c.runClockMs = targetMs;
+    let passedBossWaves = 0;
+    for (const spec of BOSS_WAVES) {
+      if (spec.triggerAtMs < targetMs) passedBossWaves++;
+    }
+    c.bossWaveIndex = passedBossWaves;
+    c.bossCount = passedBossWaves;
+    this.lastBagSpawnAt = targetMs - GAME_CONFIG.SPAWN.BAG_SPAWN_INTERVAL_MS;
+    this.nextFormatWaveAt = targetMs + GAME_CONFIG.SPAWN.FORMAT_WAVE_COOLDOWN_MS;
+  }
+
+  // Dev Mode (§11): gọi Boss Wave tiếp theo ngay lập tức.
+  forceBossWave(): boolean {
+    const c = this.ctx;
+    if (c.isBossWave || BOSS_WAVES.length === 0) return false;
+    const spec = BOSS_WAVES[Math.min(c.bossWaveIndex, BOSS_WAVES.length - 1)];
+    this.startBossWave(spec);
+    return true;
+  }
+
   update(): void {
     const c = this.ctx;
 

@@ -50,20 +50,22 @@ export class DamageSystem {
     const c = this.ctx;
     const damage = c.stats.rollDamage(multiplier, Math.random());
     const isCrit = c.stats.lastRollWasCrit;
-    this.callbacks.onDamageNumber(x, y, damage, isCrit, damage / c.stats.getEffectiveAtk());
+    const damageRatio = damage / c.stats.getEffectiveAtk();
+    this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
 
     const ex = enemy.x;
     const ey = enemy.y;
     if (this.enemySystem.damage(enemy, damage)) {
+      c.runKills += 1;
       c.ui.achievements.notify("kill");
 
       this.callbacks.onEnemyDeath(data.tier, ex, ey);
       this.callbacks.onEnemyKilled(data.tier, ex, ey);
-      c.soundMgr.playExplosion(false);
+      c.soundMgr.playEnemyDeath(data.tier);
       return true;
     }
     this.callbacks.onHit(x, y);
-    c.soundMgr.playHit();
+    c.soundMgr.playHit(damageRatio);
     return false;
   }
 
@@ -77,7 +79,8 @@ export class DamageSystem {
 
     const damage = c.stats.rollDamage(multiplier, Math.random());
     const isCrit = c.stats.lastRollWasCrit;
-    this.callbacks.onDamageNumber(x, y, damage, isCrit, damage / c.stats.getEffectiveAtk());
+    const damageRatio = damage / c.stats.getEffectiveAtk();
+    this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
     bossData.hp = Math.max(0, bossData.hp - damage);
     bossData.hitFlashUntil = c.simTime + GAME_CONFIG.BOSS.HIT_FLASH_MS;
     bossData.hitPunchStart = c.simTime;
@@ -92,7 +95,7 @@ export class DamageSystem {
       this.callbacks.onHitStop(GAME_CONFIG.JUICE.HIT_STOP.BOSS_KILL_MS);
 
       this.callbacks.onBossDeath(bx, by);
-      c.soundMgr.playExplosion(true);
+      c.soundMgr.playEnemyDeath("boss");
       this.callbacks.onFloatingText(bx, by, "BOSS BỊ HẠ!", "#facc15");
       const nextTrack = c.soundMgr.advanceRunTrack();
       if (nextTrack?.title) {
@@ -101,7 +104,7 @@ export class DamageSystem {
       return true;
     }
     this.callbacks.onHit(x, y);
-    c.soundMgr.playHit();
+    c.soundMgr.playHit(damageRatio);
     return false;
   }
 }

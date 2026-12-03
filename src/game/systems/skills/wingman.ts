@@ -28,6 +28,8 @@ interface DroneSlot {
   active: boolean;
   x: number;
   y: number;
+  prevX: number;
+  prevY: number;
   homeX: number;
   homeY: number;
   state: "orbit" | "dash" | "return";
@@ -35,6 +37,7 @@ interface DroneSlot {
   targetY: number;
   damageMul: number;
   hitRadius: number;
+  muzzleMs: number;
   hitTargets: Set<object>;
 }
 
@@ -53,6 +56,7 @@ interface WingmanBulletSlot {
 // Quân Đội (giảm hồi chiêu gốc mỗi trợ thủ), Bầy Đàn (trợ thủ lao theo chuỗi 0,1s trong 520 px, không cần về tàu mới đánh tiếp),
 // Hợp Thể (hợp thành 1 trợ thủ bắn chuỗi tỏa nón 85° với 1 + 5×n phát).
 export class WingmanSkill implements SkillBehavior {
+  private readonly fxGraphics: Phaser.GameObjects.Graphics;
   private readonly drones: DroneSlot[] = [];
   private readonly bullets: WingmanBulletSlot[] = [];
   private readonly targets = createTargetBuffer();
@@ -61,7 +65,9 @@ export class WingmanSkill implements SkillBehavior {
   private activeDroneCount = 0;
   private isFusion = false;
   private isLegion = false;
+  private isSwarm = false;
   private orbitPhase = 0;
+  private hasDrawnFx = false;
   private burstMode: "normal" | "fusion" | "swarm" = "normal";
   private burstIndex = 0;
   private burstTotal = 0;
@@ -70,6 +76,7 @@ export class WingmanSkill implements SkillBehavior {
 
   constructor(private readonly rt: SkillRuntime) {
     const cfg = GAME_CONFIG.SKILLS.WINGMAN;
+    this.fxGraphics = rt.scene.add.graphics().setDepth(4).setBlendMode(Phaser.BlendModes.ADD);
     for (let i = 0; i < cfg.POOL_MAX_DRONES; i++) {
       const obj = rt.scene.add
         .image(0, 0, SKILL_WINGMAN_TEXTURE_KEY)
@@ -80,6 +87,8 @@ export class WingmanSkill implements SkillBehavior {
         active: false,
         x: 0,
         y: 0,
+        prevX: 0,
+        prevY: 0,
         homeX: 0,
         homeY: 0,
         state: "orbit",
@@ -87,6 +96,7 @@ export class WingmanSkill implements SkillBehavior {
         targetY: 0,
         damageMul: 1,
         hitRadius: cfg.SWARM_HIT_RADIUS,
+        muzzleMs: 0,
         hitTargets: new Set<object>()
       });
     }
@@ -118,6 +128,7 @@ export class WingmanSkill implements SkillBehavior {
     this.activeDroneCount = 0;
     this.isFusion = false;
     this.isLegion = false;
+    this.isSwarm = false;
     this.orbitPhase = 0;
     this.burstIndex = 0;
     this.burstTotal = 0;
@@ -126,12 +137,17 @@ export class WingmanSkill implements SkillBehavior {
     for (const drone of this.drones) {
       drone.active = false;
       drone.state = "orbit";
+      drone.muzzleMs = 0;
       drone.hitTargets.clear();
       drone.obj.setVisible(false);
     }
     for (const bullet of this.bullets) {
       bullet.active = false;
       bullet.obj.setVisible(false);
+    }
+    if (this.hasDrawnFx) {
+      this.fxGraphics.clear();
+      this.hasDrawnFx = false;
     }
   }
 
@@ -141,13 +157,19 @@ export class WingmanSkill implements SkillBehavior {
       this.activeDroneCount = 0;
       this.isFusion = false;
       this.isLegion = false;
+      this.isSwarm = false;
       this.burstIndex = 0;
       this.burstTotal = 0;
       this.burstTimerMs = 0;
       this.burstStats = null;
       for (const drone of this.drones) {
         drone.active = false;
+        drone.muzzleMs = 0;
         drone.obj.setVisible(false);
+      }
+      if (this.hasDrawnFx) {
+        this.fxGraphics.clear();
+        this.hasDrawnFx = false;
       }
       return;
     }
@@ -156,10 +178,10 @@ export class WingmanSkill implements SkillBehavior {
 
     this.isFusion = stats.attrs.has("fusion");
     this.isLegion = stats.attrs.has("legion");
-    const isSwarm = stats.attrs.has("swarm");
+    this.isSwarm = stats.attrs.has("swarm");
     const droneTexKey = this.isFusion
       ? SKILL_WINGMAN_FUSION_TEXTURE_KEY
-      : isSwarm
+      : this.isSwarm
         ? SKILL_WINGMAN_SWARM_TEXTURE_KEY
         : this.isLegion
           ? SKILL_WINGMAN_LEGION_TEXTURE_KEY
@@ -178,6 +200,9 @@ export class WingmanSkill implements SkillBehavior {
           drone.state = "orbit";
           drone.x = pose.x;
           drone.y = pose.y - cfg.ORBIT_RADIUS_PX;
+          drone.prevX = drone.x;
+          drone.prevY = drone.y;
+          drone.muzzleMs = 0;
           drone.hitTargets.clear();
         }
         drone.damageMul = stats.damageMultiplier;
@@ -240,7 +265,7 @@ export class WingmanSkill implements SkillBehavior {
 
     this.burstStats = stats;
     this.burstIndex = 0;
-    this.burstTimerMs = cfg.CHAIN_INTERVAL_MS;
+    this.burstTimerMs = this.burstMode === "fusion" ? cfg.FUSION_CHAIN_INTERVAL_MS : cfg.CHAIN_INTERVAL_MS;
     this.fireChainStep(stats, 0);
     this.burstIndex = 1;
     return true;
@@ -272,7 +297,7 @@ export class WingmanSkill implements SkillBehavior {
       drone.damageMul = stats.damageMultiplier;
       drone.hitRadius = cfg.SWARM_HIT_RADIUS * stats.sizeMul;
       drone.hitTargets.clear();
-      this.rt.ctx.soundMgr.playShoot();
+      this.rt.ctx.soundMgr.playSkillWingman("swarm");
       return;
     }
 
@@ -284,6 +309,7 @@ export class WingmanSkill implements SkillBehavior {
       if (!drone.active) return;
       const coneRad = Phaser.Math.DegToRad(cfg.FUSION_CONE_DEG);
       const angle = -Math.PI / 2 + (Math.random() - 0.5) * coneRad;
+      drone.muzzleMs = 75;
       this.spawnBullet(
         drone.x,
         drone.y,
@@ -294,7 +320,7 @@ export class WingmanSkill implements SkillBehavior {
         stats.damageMultiplier,
         SKILL_WINGMAN_BULLET_FUSION_KEY
       );
-      this.rt.ctx.soundMgr.playShoot();
+      this.rt.ctx.soundMgr.playSkillWingman("fusion");
       return;
     }
 
@@ -305,6 +331,7 @@ export class WingmanSkill implements SkillBehavior {
       ? Math.atan2(this.tmpTarget.y - drone.y, this.tmpTarget.x - drone.x)
       : -Math.PI / 2;
     drone.obj.setRotation(angle + Math.PI / 2);
+    drone.muzzleMs = 95;
     this.spawnBullet(
       drone.x,
       drone.y,
@@ -315,7 +342,7 @@ export class WingmanSkill implements SkillBehavior {
       stats.damageMultiplier,
       this.isLegion ? SKILL_WINGMAN_BULLET_LEGION_KEY : SKILL_WINGMAN_BULLET_TEXTURE_KEY
     );
-    this.rt.ctx.soundMgr.playShoot();
+    this.rt.ctx.soundMgr.playSkillWingman("normal");
   }
 
   update(dtMs: number, stats?: ResolvedSkillStats): void {
@@ -324,10 +351,11 @@ export class WingmanSkill implements SkillBehavior {
       const activeStats = stats ?? this.burstStats;
       if (activeStats) {
         this.burstTimerMs -= dtMs;
+        const interval = this.burstMode === "fusion" ? cfg.FUSION_CHAIN_INTERVAL_MS : cfg.CHAIN_INTERVAL_MS;
         while (this.burstIndex < this.burstTotal && this.burstTimerMs <= 0) {
           this.fireChainStep(activeStats, this.burstIndex);
           this.burstIndex++;
-          this.burstTimerMs += cfg.CHAIN_INTERVAL_MS;
+          this.burstTimerMs += interval;
         }
       }
     }
@@ -339,10 +367,20 @@ export class WingmanSkill implements SkillBehavior {
 
     this.orbitPhase += cfg.ORBIT_ANGULAR_SPEED * dtSec;
     const speedScale = stats?.speedMul ?? 1;
+    const fxColor = this.isFusion
+      ? cfg.FUSION_COLOR
+      : this.isSwarm
+        ? cfg.SWARM_COLOR
+        : cfg.LEGION_COLOR;
+    let drawnFx = false;
+    if (this.hasDrawnFx) this.fxGraphics.clear();
 
     for (let i = 0; i < this.activeDroneCount; i++) {
       const drone = this.drones[i];
       if (!drone.active) continue;
+      drone.prevX = drone.x;
+      drone.prevY = drone.y;
+      if (drone.muzzleMs > 0) drone.muzzleMs = Math.max(0, drone.muzzleMs - dtMs);
 
       if (this.isFusion) {
         drone.homeX = pose.x;
@@ -400,7 +438,54 @@ export class WingmanSkill implements SkillBehavior {
       }
 
       drone.obj.setPosition(drone.x, drone.y);
+
+      const moveDx = drone.x - drone.prevX;
+      const moveDy = drone.y - drone.prevY;
+      const moveLen = Math.hypot(moveDx, moveDy);
+      if (drone.state === "dash" || drone.state === "return") {
+        if (moveLen > 0.5) {
+          const tail = drone.state === "dash" ? 28 : 16;
+          const nx = moveDx / moveLen;
+          const ny = moveDy / moveLen;
+          this.fxGraphics.lineStyle(5, fxColor, drone.state === "dash" ? 0.55 : 0.28);
+          this.fxGraphics.lineBetween(drone.x, drone.y, drone.x - nx * tail, drone.y - ny * tail);
+          this.fxGraphics.lineStyle(2, 0xffffff, drone.state === "dash" ? 0.75 : 0.35);
+          this.fxGraphics.lineBetween(
+            drone.x,
+            drone.y,
+            drone.x - nx * tail * 0.55,
+            drone.y - ny * tail * 0.55
+          );
+          drawnFx = true;
+        }
+      } else {
+        // Phản lực nhẹ phía sau trợ thủ & vòng hào quang Hợp Thể
+        const rot = drone.obj.rotation - Math.PI / 2;
+        const bx = drone.x - Math.cos(rot) * 11 * drone.obj.scaleX;
+        const by = drone.y - Math.sin(rot) * 11 * drone.obj.scaleY;
+        this.fxGraphics.fillStyle(fxColor, 0.34);
+        this.fxGraphics.fillCircle(bx, by, 4 * drone.obj.scaleX);
+        if (this.isFusion) {
+          const auraPulse = 0.22 + 0.14 * Math.sin(this.rt.ctx.simTime * 0.014);
+          this.fxGraphics.lineStyle(2, cfg.FUSION_COLOR, auraPulse);
+          this.fxGraphics.strokeCircle(drone.x, drone.y, 20 * drone.obj.scaleX);
+        }
+        drawnFx = true;
+      }
+
+      if (drone.muzzleMs > 0) {
+        const rot = drone.obj.rotation - Math.PI / 2;
+        const mx = drone.x + Math.cos(rot) * 13 * drone.obj.scaleX;
+        const my = drone.y + Math.sin(rot) * 13 * drone.obj.scaleY;
+        const mAlpha = drone.muzzleMs / 95;
+        this.fxGraphics.fillStyle(fxColor, 0.55 * mAlpha);
+        this.fxGraphics.fillCircle(mx, my, 8 * drone.obj.scaleX);
+        this.fxGraphics.fillStyle(0xffffff, 0.9 * mAlpha);
+        this.fxGraphics.fillCircle(mx, my, 3.5 * drone.obj.scaleX);
+        drawnFx = true;
+      }
     }
+    this.hasDrawnFx = drawnFx;
 
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;

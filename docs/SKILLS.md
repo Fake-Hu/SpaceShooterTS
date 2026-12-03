@@ -5,7 +5,7 @@ Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi c�
 ## 9. Kỹ năng đang dùng (6 phép). W.I.P: từ Pháo yểm trợ trở đi **không dùng**
 
 **Quy ước đọc:**
-- "Sát thương gốc" là bội số gốc (% Atk). "Sát thương +X%" cộng vào `damageBonus` của kỹ năng đó (§2 mục 4). "Sát thương xN" nhân vào bội số thực tế.
+- "Sát thương gốc" là bội số gốc (% Atk). "Sát thương +X%" tách thành 2 biến cộng dồn riêng: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân `(1 + upgradeDamageBonus) × (1 + attrDamageBonus)` (§2 mục 4). "Sát thương xN" nhân tiếp vào bội số thực tế.
 - **Mỗi "xN lần sát thương" trong một nâng cấp là một thừa số duy nhất**, không nhân dồn lũy thừa (§2 mục 22). Nếu nâng cấp ghi "×k với mỗi số lượng" thì thừa số = `1 + (k−1) × n`.
 - "Số lượng +N" cộng vào số lượng. "Số lượng xN" nhân số lượng.
 - "Kích cỡ", "Phạm vi nổ", "Thời lượng": cộng % vào hệ số riêng của thuộc tính đó rồi nhân vào giá trị gốc.
@@ -54,10 +54,10 @@ Thuộc tính Lv9:
 Thuộc tính Lv7:
 1. **Quân Đội**: mỗi Trợ thủ giảm hồi chiêu gốc của Trợ thủ 0.04s; Hồi chiêu −20%.
 2. **Bầy Đàn**: Trợ thủ lao theo chuỗi 0,1s vào mục tiêu trong bán kính Sốc Điện (520 px), không cần quay về tàu mới đánh tiếp, hết chuỗi mới tính hồi chiêu; Sát thương **x2.5**.
-3. **Hợp Thể**: hợp toàn bộ Trợ thủ thành 1 Trợ thủ duy nhất bắn theo chuỗi 0,1s tỏa ngẫu nhiên (hình nón 85°) phía trước, **+10 phát bắn mỗi Trợ thủ**; Hồi chiêu +400% (`cooldownSlow = 4`, cooldown ×5).
+3. **Hợp Thể**: hợp toàn bộ Trợ thủ thành 1 Trợ thủ duy nhất bắn theo chuỗi 0,05s tỏa ngẫu nhiên (hình nón 85°) phía trước, **+10 phát bắn mỗi Trợ thủ**; Hồi chiêu +400% (`cooldownSlow = 4`, cooldown ×5).
 
 ### 9.3 Bom lửa (Lv7)
-- Gốc: sát thương **210%**, phạm vi nổ x1, số lượng **1**, hồi chiêu gốc **1,5s**. Cơ chế: bắn đạn nổ về phía kẻ địch phía trước (hình nón 85°).
+- Gốc: sát thương **250%**, phạm vi nổ x1, số lượng **1**, hồi chiêu gốc **1,5s**. Cơ chế: bắn đạn nổ về phía kẻ địch phía trước (hình nón 85°).
 
 | Cấp | Nâng cấp |
 |---|---|
@@ -70,7 +70,7 @@ Thuộc tính Lv7:
 
 Thuộc tính Lv7:
 1. **Khí ăn mòn**: sau khi nổ để lại vùng khí độc tồn tại 3s, gây 100% sát thương Bom lửa mỗi giây (DoT); Sát thương −30%.
-2. **Bom nhiệt hạch**: hợp bom lửa thành duy nhất; sát thương và phạm vi nổ nhân thừa số **`1 + 0,15 × n`** (n = tổng số lượng bom được hợp, một thừa số duy nhất, không lũy thừa, theo §2 mục 22; ví dụ 3 bom → ×1,45); Sát thương +80%. (Đã chốt với người dùng.)
+2. **Bom nhiệt hạch**: hợp bom lửa thành duy nhất; sát thương và phạm vi nổ nhân thừa số **`1 + 0,25 × n`** (n = tổng số lượng bom được hợp, một thừa số duy nhất, không lũy thừa; ví dụ 3 bom → ×1,75); Sát thương +80%. (Đã chốt với người dùng.)
 3. **Pháo hoa**: bom tách thành 3 sau 0.2s (hình nón 40°); Sát thương −25%.
 
 ### 9.4 Hạt năng lượng (Lv7)
@@ -91,7 +91,7 @@ Thuộc tính Lv7:
 3. **Hạt tích điện**: hạt gây sát thương mỗi 0,45s và giật điện một kẻ địch gần nhất trong lúc tồn tại; Thời lượng +2.5s, Kích cỡ +30%, Tốc độ bay −50%, Sát thương −25%.
 
 ### 9.5 Sốc Điện (Lv7)
-- Gốc: sát thương **150%**, kích cỡ x1, độ dài gốc **520 px**, số lượng **2**, hồi chiêu gốc **2s**. Cơ chế: giữ hiệu ứng sét răng cưa, gây sát thương dọc tia thẳng như laser về phía kẻ địch, xuyên mọi kẻ địch (không giật lan khi chưa nâng cấp).
+- Gốc: sát thương **150%**, kích cỡ x1, độ dài gốc **520 px**, số lượng **2**, hồi chiêu gốc **2s**. Cơ chế: phóng tia sét răng cưa ra trong **0,2s** (thay vì xuất hiện tức thì), xuyên mọi kẻ địch (không giật lan khi chưa nâng cấp).
 
 | Cấp | Nâng cấp |
 |---|---|
@@ -103,12 +103,12 @@ Thuộc tính Lv7:
 | 7 | **Chọn 1 thuộc tính** |
 
 Thuộc tính Lv7:
-1. **Điện cảm**: mỗi tia sau khi trúng mục tiêu đầu nảy chuỗi sang 1–3 kẻ địch lân cận; Sát thương +50%.
-2. **Siêu dẫn**: phóng điện trực tiếp vào kẻ địch gần nhất, bỏ giới hạn chiều dài (không giật lan); Sát thương **x3**, Kích cỡ x2.
-3. **Công suất lớn**: chiều dài x4, Sát thương **x1,75**, Hồi chiêu −15%.
+1. **Điện cảm**: mỗi tia sau khi trúng mục tiêu đầu nảy chuỗi sang 1–3 kẻ địch lân cận (mỗi tia chuỗi cũng phóng ra trong 0,2s); Sát thương +50%.
+2. **Siêu dẫn**: khóa cố định vị trí mục tiêu lúc kích hoạt và giáng tia sét liên tiếp theo chuỗi (0,1s) xuyên qua mọi kẻ địch hết màn hình (giữ nguyên hình ảnh xuất hiện tức thì, không giật lan); răng cưa to rõ; Sát thương **x3**, Kích cỡ x2, Hồi chiêu +40% (`cooldownSlow = 0.4`).
+3. **Công suất lớn**: mỗi dòng điện có **50% tỉ lệ gây x2 lần sát thương** (tính tỉ lệ riêng theo từng dòng), Hồi chiêu −15%.
 
 ### 9.6 Đạn bắn tỉa (Lv7)
-- Gốc: sát thương **450%**, số lượng **1**, hồi chiêu **2s**. Cơ chế: lập tức đánh trúng [số lượng] kẻ địch gần nhất.
+- Gốc: sát thương **450%**, số lượng **1**, hồi chiêu **2s**. Cơ chế: lập tức đánh trúng tối đa **[số lượng]** kẻ địch gần nhất, chỉ bắn 1 đòn cho mỗi kẻ địch (không bắn dồn đòn lên cùng một kẻ địch).
 
 | Cấp | Nâng cấp |
 |---|---|

@@ -27,6 +27,7 @@ export class HudOverlay {
   private lastDomLevel = -1;
   private lastDomExp = -1;
   private lastDomExpToNext = -1;
+  private lastDomBuffKey = "";
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -90,6 +91,7 @@ export class HudOverlay {
     this.lastDomLevel = -1;
     this.lastDomExp = -1;
     this.lastDomExpToNext = -1;
+    this.lastDomBuffKey = "";
   }
 
   invalidateBossHp(): void {
@@ -123,6 +125,14 @@ export class HudOverlay {
         c.expToNext,
         c.playerLevel >= GAME_CONFIG.LEVEL_CAP_TEMP
       );
+    }
+
+    const atkSec = Math.max(0, Math.ceil((c.atkBoostUntil - c.simTime) / 1000));
+    const invSec = Math.max(0, Math.ceil((c.powerupInvincibleUntil - c.simTime) / 1000));
+    const buffKey = `${atkSec}|${invSec}|${c.devGodMode ? 1 : 0}`;
+    if (force || buffKey !== this.lastDomBuffKey) {
+      this.lastDomBuffKey = buffKey;
+      c.ui.updateBuffHUD(atkSec, invSec, c.devGodMode);
     }
   }
 

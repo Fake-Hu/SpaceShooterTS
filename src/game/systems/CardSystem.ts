@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from "../../config";
+import { SHIPS } from "../../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../../data/skills";
 import type {
   OwnedSkillState,
@@ -46,7 +47,12 @@ export class CardSystem {
 
     const devGrants = GAME_CONFIG.DEV_GRANT_SKILLS;
     if (devGrants.length === 0) {
-      c.ownedSkills.set("energyBolt", { level: 1, chosenAttrs: {}, dualPicks: {} });
+      const startSkillId = SHIPS[c.selectedShip].skillId;
+      c.ownedSkills.set(startSkillId, {
+        level: GAME_CONFIG.PLAYER.SHIP_START_SKILL_LEVEL,
+        chosenAttrs: {},
+        dualPicks: {}
+      });
       return;
     }
 
@@ -59,6 +65,49 @@ export class CardSystem {
         dualPicks: grant.dualPicks ? { ...grant.dualPicks } : {}
       });
     }
+  }
+
+  // Dev Mode (§11): thêm hoặc đặt kỹ năng ở cấp chỉ định (tự gán thuộc tính/lựa chọn mặc định nếu người dùng chưa chọn).
+  devSetSkillLevel(
+    skillId: SkillId,
+    level: number,
+    chosenAttrs?: Record<number, string>,
+    dualPicks?: Record<number, number>
+  ): void {
+    const spec = SKILL_SPECS[skillId];
+    const clampedLevel = Math.max(1, Math.min(spec.maxLevel, Math.floor(level)));
+    const existing = this.ctx.ownedSkills.get(skillId);
+
+    const nextAttrs: Record<number, string> = {};
+    const nextDuals: Record<number, number> = {};
+
+    for (const milestoneLv of spec.milestoneLevels) {
+      if (clampedLevel < milestoneLv) continue;
+      const provided = chosenAttrs?.[milestoneLv] ?? existing?.chosenAttrs[milestoneLv];
+      const def = spec.levels[milestoneLv];
+      if (provided && def?.milestoneAttrs?.some((opt) => opt.id === provided)) {
+        nextAttrs[milestoneLv] = provided;
+      }
+    }
+
+    for (let lv = 2; lv <= clampedLevel; lv++) {
+      const def = spec.levels[lv];
+      if (!def?.dualOptions || def.dualOptions.length === 0) continue;
+      const provided = dualPicks?.[lv] ?? existing?.dualPicks[lv];
+      if (
+        provided !== undefined &&
+        provided >= 0 &&
+        provided < def.dualOptions.length
+      ) {
+        nextDuals[lv] = provided;
+      }
+    }
+
+    this.ctx.ownedSkills.set(skillId, {
+      level: clampedLevel,
+      chosenAttrs: nextAttrs,
+      dualPicks: nextDuals
+    });
   }
 
   canOfferCards(): boolean {

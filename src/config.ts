@@ -44,7 +44,10 @@ export const GAME_CONFIG = {
     // GĐ4 (§8.1): bán kính nhặt hạt EXP quanh tâm tàu và nháy phình nhẹ (micro-pulse) khi nhặt.
     EXP_PICKUP_RADIUS: 48,
     MICRO_PULSE_SCALE: 0.08,
-    MICRO_PULSE_MS: 120
+    MICRO_PULSE_MS: 120,
+    // Mỗi chiến cơ khởi đầu ở cấp 2 của kỹ năng tương ứng và nhân ×1.1 sát thương kỹ năng đó.
+    SHIP_START_SKILL_LEVEL: 2,
+    SHIP_SKILL_DAMAGE_FACTOR: 1.1
   },
 
   BULLET: {
@@ -96,6 +99,7 @@ export const GAME_CONFIG = {
       FUSION_SHOTS_PER_WINGMAN: 10,
       FUSION_CONE_DEG: 85,
       FUSION_SCALE: 1.45,
+      FUSION_CHAIN_INTERVAL_MS: 50,
       LEGION_COLOR: 0x38bdf8,
       SWARM_COLOR: 0xf43f5e,
       FUSION_COLOR: 0xfacc15
@@ -120,7 +124,7 @@ export const GAME_CONFIG = {
       GAS_BASE_DURATION_MS: 3000,
       GAS_TICK_MS: 500,
       GAS_DAMAGE_RATIO_PER_TICK: 0.5,
-      THERMONUCLEAR_PER_QTY: 0.15,
+      THERMONUCLEAR_PER_QTY: 0.25,
       FIREWORKS_SPLIT_DELAY_MS: 200,
       FIREWORKS_SPREAD_DEG: 40,
       FIREWORKS_SUB_COUNT: 3
@@ -154,10 +158,14 @@ export const GAME_CONFIG = {
       CHARGED_ZAP_BOLT_COLOR: 0x38bdf8
     },
     ELECTRIC_SHOCK: {
-      BOLT_POOL_SIZE: 48,
+      BOLT_POOL_SIZE: 64,
       BASE_LENGTH_PX: ELECTRIC_SHOCK_BASE_LENGTH_PX,
       BASE_HALF_WIDTH_PX: 14,
       BOLT_DURATION_MS: 180,
+      EXTEND_DURATION_MS: 200,
+      FADE_DURATION_MS: 110,
+      HIGH_VOLTAGE_PROC_CHANCE: 0.5,
+      HIGH_VOLTAGE_DAMAGE_MUL: 2,
       CONE_FALLBACK_DEG: 50,
       INDUCTION_CHAIN_MIN: 1,
       INDUCTION_CHAIN_MAX: 3,
@@ -166,6 +174,10 @@ export const GAME_CONFIG = {
       INDUCTION_CHAIN_COLOR: 0x67e8f9,
       INDUCTION_SPARK_RING_PX: 22,
       SUPERCONDUCTOR_HIT_RING_PX: 30,
+      SUPERCONDUCTOR_CHAIN_INTERVAL_MS: 100,
+      SUPERCONDUCTOR_BEAM_LENGTH_PX: 1600,
+      SUPERCONDUCTOR_WIDTH_PX: 5.5,
+      SUPERCONDUCTOR_JITTER_PX: 32,
       HIGH_VOLTAGE_COLOR: 0xfacc15,
       COLOR: 0x38bdf8,
       SUPERCONDUCTOR_COLOR: 0xc084fc
@@ -212,11 +224,11 @@ export const GAME_CONFIG = {
     // Có công tắc tắt trong Cài đặt nếu tụt FPS.
     BLOOM: {
       ENABLED_DEFAULT: true,
-      THRESHOLD: 0.58,
+      THRESHOLD: 0.61,
       BLUR_RADIUS: 2.4,
       BLUR_STEPS: 4,
       BLUR_QUALITY: 0,
-      BLEND_AMOUNT: 0.65
+      BLEND_AMOUNT: 0.62
     },
     // J1c: ánh lóe ở nòng súng khi bắn (đặt MS = 0 để tắt).
     MUZZLE: {
@@ -429,6 +441,8 @@ export const GAME_CONFIG = {
 
   // GĐ1 (§8.2): EXP cần để lên cấp = BASE + LINEAR*d + floor(QUAD*d^2), d = Lv - OFFSET.
   EXP: {
+    // Ở cấp 1 nhận thêm +300% hiệu suất EXP (tổng ×4 EXP gốc).
+    LEVEL_1_EFFICIENCY_BONUS: 3,
     STAGES: [
       { FROM_LEVEL: 1, OFFSET: 0, BASE: 15, LINEAR: 10, QUAD: 0 },
       { FROM_LEVEL: 25, OFFSET: 25, BASE: 265, LINEAR: 20, QUAD: 0.15 },
@@ -456,7 +470,11 @@ export const GAME_CONFIG = {
     PICKUP_CHAIN_MAX: 16,
     MERGE_SCALE_STEP: 0.14,
     MERGE_SCALE_MAX: 2.2,
-    TRAIL_LEN: 18,
+    TRAIL_LEN: 16,
+    ORB_ALPHA: 0.62,
+    TRAIL_WIDTH_PX: 2,
+    TRAIL_ALPHA_BASE: 0.1,
+    TRAIL_ALPHA_SPEED: 0.18,
     // Tốc độ bẻ hướng về phía tàu (1/giây) ở nhịp 2, để hạt cong vào tàu thay vì quay vòng quanh tàu.
     MAGNET_STEER_RATE: 8,
     // Màu vệt đuôi (0xRRGGBB) theo cỡ hạt, khớp màu texture trong textures.ts.
@@ -472,6 +490,27 @@ export const GAME_CONFIG = {
       super: { small: 0, medium: 2, large: 0 },
       boss: { small: 10, medium: 0, large: 2 }
     } satisfies Record<EnemyTier, Record<ExpOrbSize, number>>
+  },
+
+  // GĐ6 (§8.3): 3 power-up mới, xuất hiện hiếm hơn hẳn hạt EXP. Thời lượng tính theo ctx.simTime.
+  POWERUPS: {
+    MAX_ACTIVE: 8,
+    TEXTURE_PX: 46,
+    PICKUP_RADIUS: 42,
+    MAGNET_RADIUS: 115,
+    MAGNET_SPEED: 320,
+    FALL_SPEED: 115,
+    HEAL_AMOUNT: 30,
+    ATK_BOOST_BONUS: 0.4,
+    ATK_BOOST_CDR_RAW: 0.15,
+    ATK_BOOST_MS: 10000,
+    INVINCIBLE_MS: 10000,
+    DROP_CHANCE: {
+      normal: 0.012,
+      elite: 0.05,
+      super: 0.1,
+      boss: 0.75
+    } satisfies Record<EnemyTier, number>
   },
 
   // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 50% đã có / 50% mới).
@@ -498,7 +537,7 @@ export const GAME_CONFIG = {
       normal: 1,
       elite: 5,
       super: 10,
-      boss: 25
+      boss: 20
     } satisfies Record<EnemyTier, number>,
     TIME_GROWTH_PER_MINUTE: 1.3,
     LEVEL_STEP: 0.04,
@@ -522,9 +561,9 @@ export const GAME_CONFIG = {
     MAX_LOOSE_ENEMIES: 18,
     BAG_SPAWN_INTERVAL_MS: 1400,
     BAG_SPAWN_TIERS: [
-      { MAX_ALIVE: 5, MS: 500 },
-      { MAX_ALIVE: 10, MS: 1500 },
-      { MAX_ALIVE: 18, MS: 2000 }
+      { MAX_ALIVE: 5, MS: 300 },
+      { MAX_ALIVE: 10, MS: 1000 },
+      { MAX_ALIVE: 18, MS: 1700 }
     ],
     // Tầng 2: Format Wave (đội hình định kỳ). Hồi chiêu chỉ tính sau khi thả xong đội hình.
     FORMAT_WAVE_FIRST_AT_MS: 45000,
@@ -693,7 +732,8 @@ export const GAME_CONFIG = {
     TIERS: [
       { MIN_RATIO: 0, SCALE: 1, STROKE_BONUS: 0 },
       { MIN_RATIO: 1.5, SCALE: 1.1, STROKE_BONUS: 1 },
-      { MIN_RATIO: 4, SCALE: 1.25, STROKE_BONUS: 2 }
+      { MIN_RATIO: 4, SCALE: 1.25, STROKE_BONUS: 2 },
+      { MIN_RATIO: 10, SCALE: 1.4, STROKE_BONUS: 3 }
     ]
   },
 

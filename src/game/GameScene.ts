@@ -1,8 +1,17 @@
 import Phaser from "phaser";
-import { GAME_CONFIG } from "../config";
 import type { SoundManager } from "../audio/sound";
+import { GAME_CONFIG } from "../config";
 import { STORAGE_KEYS, getString, setString } from "../core/storage";
-import type { GameState } from "../types";
+import { DEFAULT_SHIP_ID, isValidShipId } from "../data/ships";
+import { SKILL_IDS, SKILL_SPECS } from "../data/skills";
+import type {
+  GameState,
+  OwnedSkillSummary,
+  RawStatField,
+  RunSnapshot,
+  ShipId,
+  SkillId
+} from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
 import { BossSystem } from "./systems/BossSystem";
@@ -25,6 +34,7 @@ import {
   type PlayerHitResult,
   type PlayerHitSource
 } from "./systems/PlayerSystem";
+import { PowerUpSystem } from "./systems/PowerUpSystem";
 import { SkillSystem } from "./systems/SkillSystem";
 import { SpawnSystem } from "./systems/SpawnSystem";
 
@@ -52,6 +62,7 @@ export class GameScene extends Phaser.Scene {
   private collisionSystem!: CollisionSystem;
   private cardSystem!: CardSystem;
   private expOrbSystem!: ExpOrbSystem;
+  private powerUpSystem!: PowerUpSystem;
   private levelUpSystem!: LevelUpSystem;
   private skillSystem!: SkillSystem;
 
@@ -67,6 +78,7 @@ export class GameScene extends Phaser.Scene {
       ? GAME_CONFIG.JUICE.BLOOM.ENABLED_DEFAULT
       : getString(STORAGE_KEYS.BLOOM) !== "off";
   private bloomFilter: Phaser.Filters.ParallelFilters | null = null;
+  private devMode = getString(STORAGE_KEYS.DEV_MODE) === "on";
 
   constructor() {
     super({ key: "GameScene" });
@@ -104,6 +116,11 @@ export class GameScene extends Phaser.Scene {
       onCollect: (amount) => this.levelUpSystem.gainExp(amount),
       onPickup: () => this.playerSystem.triggerPickupPulse()
     });
+    this.powerUpSystem = new PowerUpSystem(this, this.ctx, {
+      onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
+      onPickup: () => this.playerSystem.triggerPickupPulse(),
+      onBuffStatsChanged: () => this.skillSystem.refresh()
+    });
     this.levelUpSystem = new LevelUpSystem(this.ctx, this.cardSystem, {
       onOpen: () => this.pauseForLevelUp(),
       onClose: () => this.resumeFromLevelUp(),
@@ -125,10 +142,14 @@ export class GameScene extends Phaser.Scene {
         this.effects.addDamageNumber(x, y, damage, isCrit, damageRatio),
       onHitStop: (ms) => this.startHitStop(ms),
       onEnemyDeath: (tier, x, y) => this.effects.spawnEnemyDeath(tier, x, y),
-      onEnemyKilled: (tier, x, y) => this.expOrbSystem.spawnDrops(tier, x, y),
+      onEnemyKilled: (tier, x, y) => {
+        this.expOrbSystem.spawnDrops(tier, x, y);
+        this.powerUpSystem.maybeSpawnDrop(tier, x, y);
+      },
       onBossDeath: (x, y) => {
         this.effects.spawnBossDeath(x, y);
         this.expOrbSystem.spawnDrops("boss", x, y);
+        this.powerUpSystem.maybeSpawnDrop("boss", x, y);
       },
       onBossKilled: () => {
         this.collisionSystem.detachBoss();
@@ -210,6 +231,175 @@ export class GameScene extends Phaser.Scene {
     return this.bloomEnabled;
   }
 
+  getSelectedShip(): ShipId {
+    if (this.ctx) return this.ctx.selectedShip;
+    const saved = getString(STORAGE_KEYS.SHIP);
+    return isValidShipId(saved) ? saved : DEFAULT_SHIP_ID;
+  }
+
+  setSelectedShip(shipId: ShipId): ShipId {
+    const next = isValidShipId(shipId) ? shipId : DEFAULT_SHIP_ID;
+    setString(STORAGE_KEYS.SHIP, next);
+    if (this.ctx) this.ctx.selectedShip = next;
+    this.skillSystem?.refresh();
+    return next;
+  }
+
+  isDevMode(): boolean {
+    return this.devMode;
+  }
+
+  toggleDevMode(): boolean {
+    this.devMode = !this.devMode;
+    setString(STORAGE_KEYS.DEV_MODE, this.devMode ? "on" : "off");
+    if (!this.devMode && this.ctx) {
+      this.ctx.devGodMode = false;
+    }
+    return this.devMode;
+  }
+
+  toggleDevGodMode(): boolean {
+    if (!this.devMode || !this.ctx) return false;
+    this.ctx.devGodMode = !this.ctx.devGodMode;
+    this.hud?.syncDomHUD(true);
+    return this.ctx.devGodMode;
+  }
+
+  devLevelUp(): number {
+    if (!this.devMode || !this.ctx) return 0;
+    const c = this.ctx;
+    if (c.playerLevel >= GAME_CONFIG.LEVEL_CAP_TEMP) return c.levelUpQueue;
+    const need = Math.max(1, c.expToNext - c.playerExp);
+    const effMul = 1 + c.stats.getEffectiveExpEfficiency(c.playerLevel);
+    const rawBase = Math.ceil(need / Math.max(0.1, effMul));
+    this.levelUpSystem.gainExp(rawBase);
+    this.hud.syncDomHUD(true);
+    return c.levelUpQueue;
+  }
+
+  devGrantSkill(
+    skillId: SkillId,
+    level: number,
+    chosenAttrs?: Record<number, string>,
+    dualPicks?: Record<number, number>
+  ): void {
+    if (!this.devMode || !this.ctx) return;
+    this.cardSystem.devSetSkillLevel(skillId, level, chosenAttrs, dualPicks);
+    this.skillSystem.refresh();
+  }
+
+  devJumpToMinute(minutes: number): void {
+    if (!this.devMode || !this.ctx) return;
+    for (const child of this.enemyBullets.getChildren()) {
+      const s = child as Phaser.Physics.Arcade.Sprite;
+      if (s.active) s.disableBody(true, true);
+    }
+    this.collisionSystem.detachBoss();
+    this.bossSystem.reset();
+    this.spawnSystem.jumpToMinute(minutes);
+    this.hud.invalidateBossHp();
+    this.hud.syncDomHUD(true);
+  }
+
+  devSpawnBoss(): boolean {
+    if (!this.devMode || !this.ctx) return false;
+    return this.spawnSystem.forceBossWave();
+  }
+
+  devAddRawStat(field: RawStatField, delta: number): void {
+    if (!this.devMode || !this.ctx || !Number.isFinite(delta)) return;
+    const c = this.ctx;
+    const st = c.stats.stats;
+    if (field === "sharedCdrRaw") {
+      c.stats.sharedCdrRaw = Math.max(0, Number((c.stats.sharedCdrRaw + delta).toFixed(4)));
+      this.skillSystem.refresh();
+      return;
+    }
+    if (field === "maxHp") {
+      const nextMax = Math.max(10, Math.round(st.maxHp + delta));
+      const diff = nextMax - st.maxHp;
+      st.maxHp = nextMax;
+      c.playerMaxHp = nextMax;
+      c.playerHp = Math.min(nextMax, Math.max(1, c.playerHp + Math.max(0, diff)));
+      this.hud.syncDomHUD(true);
+      return;
+    }
+    if (field === "baseAtk") {
+      st.baseAtk = Math.max(1, Math.round(st.baseAtk + delta));
+      return;
+    }
+    if (field === "critChance" || field === "dodgeChance") {
+      st[field] = Math.max(0, Number((st[field] + delta).toFixed(4)));
+      return;
+    }
+    if (field === "damageReduction" || field === "enemyHpReduction") {
+      st[field] = Math.max(0, Number((st[field] + delta).toFixed(4)));
+      return;
+    }
+    st[field] = Math.max(0, Number((st[field] + delta).toFixed(4)));
+  }
+
+  getRunSnapshot(): RunSnapshot {
+    const c = this.ctx;
+    const skills: OwnedSkillSummary[] = [];
+    for (const id of SKILL_IDS) {
+      const owned = c.ownedSkills.get(id);
+      if (!owned) continue;
+      const spec = SKILL_SPECS[id];
+      const resolved = this.skillSystem?.getResolvedStats(id);
+      const chosenAttrNames: string[] = [];
+      const dualPickLabels: string[] = [];
+
+      for (const lv of spec.milestoneLevels) {
+        const attrId = owned.chosenAttrs[lv];
+        if (!attrId) continue;
+        const found = spec.levels[lv]?.milestoneAttrs?.find((a) => a.id === attrId);
+        if (found) chosenAttrNames.push(`Lv ${lv}: ${found.name}`);
+      }
+
+      for (let lv = 2; lv <= owned.level; lv++) {
+        const dualIdx = owned.dualPicks[lv];
+        if (dualIdx === undefined) continue;
+        const opt = spec.levels[lv]?.dualOptions?.[dualIdx];
+        if (opt) dualPickLabels.push(`Lv ${lv}: ${opt.name}`);
+      }
+
+      skills.push({
+        id,
+        name: spec.name,
+        level: owned.level,
+        maxLevel: spec.maxLevel,
+        damageMultiplier: resolved?.damageMultiplier ?? spec.baseDamageMul,
+        quantity: resolved?.quantity ?? spec.baseQuantity,
+        cooldownSec: resolved ? resolved.cooldownMs / 1000 : spec.baseCooldownSec,
+        chosenAttrNames,
+        dualPickLabels
+      });
+    }
+
+    return {
+      selectedShip: c.selectedShip,
+      runClockMs: c.runClockMs,
+      runKills: c.runKills,
+      bossCount: c.bossCount,
+      playerLevel: c.playerLevel,
+      levelUpQueue: c.levelUpQueue,
+      playerHp: c.playerHp,
+      playerMaxHp: c.playerMaxHp,
+      stats: { ...c.stats.stats },
+      effectiveExpEfficiency: c.stats.getEffectiveExpEfficiency(c.playerLevel),
+      effectiveAtk: c.stats.getEffectiveAtk(),
+      addedAtk: c.stats.getAddedAtk(),
+      atkBoostActive: c.stats.isAtkBoostActive(),
+      atkBoostRemainingSec: Math.max(0, (c.atkBoostUntil - c.simTime) / 1000),
+      invincibleRemainingSec: Math.max(0, (c.powerupInvincibleUntil - c.simTime) / 1000),
+      sharedCdrRaw: c.stats.sharedCdrRaw,
+      effectiveSharedCdrRaw: c.stats.getEffectiveSharedCdrRaw(),
+      devGodMode: c.devGodMode,
+      skills
+    };
+  }
+
   setInputAction(action: InputAction, active: boolean): void {
     this.playerSystem?.setInputAction(action, active);
   }
@@ -226,6 +416,8 @@ export class GameScene extends Phaser.Scene {
     this.clearEntities();
     this.spaceBg.reset();
     c.stats.reset();
+    c.devGodMode = false;
+    c.runKills = 0;
     this.playerSystem.initRun();
 
     c.bossCount = 0;
@@ -243,7 +435,7 @@ export class GameScene extends Phaser.Scene {
 
     this.ui.achievements.notify("run_start");
     this.hud.syncDomHUD(true);
-    this.ui.showScreen("playing");
+    this.ui.showScreen("playing", true);
 
     const track = this.soundMgr.startRunMusic(GAME_CONFIG.MUSIC.RUN_TRACK_COUNT, false);
     if (track.title) {
@@ -259,7 +451,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.pause();
     this.tweens.pauseAll();
     this.soundMgr.pauseMusic();
-    this.ui.showScreen("paused");
+    this.ui.showPause(this.getRunSnapshot(), this.devMode);
   }
 
   resumeGame(): void {
@@ -270,7 +462,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.resume();
     this.tweens.resumeAll();
     this.soundMgr.resumeMusic();
-    this.ui.showScreen("playing");
+    this.ui.showScreen("playing", true);
   }
 
   returnToMainMenu(): void {
@@ -288,10 +480,12 @@ export class GameScene extends Phaser.Scene {
 
     c.playerHp = c.playerMaxHp;
     c.runClockMs = 0;
+    c.runKills = 0;
+    c.devGodMode = false;
     c.isBossWave = false;
     c.bossWaveIndex = 0;
     this.hud.syncDomHUD(true);
-    this.ui.showScreen("start");
+    this.ui.showScreen("start", false);
   }
 
   private setGameState(state: GameState): void {
@@ -313,7 +507,7 @@ export class GameScene extends Phaser.Scene {
     this.setGameState("playing");
     this.physics.world.resume();
     this.tweens.resumeAll();
-    this.ui.showScreen("playing");
+    this.ui.showScreen("playing", true);
   }
 
   private clearEntities(): void {
@@ -329,6 +523,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.reset();
     this.effects.reset();
     this.expOrbSystem.reset();
+    this.powerUpSystem.reset();
     this.levelUpSystem.reset();
     this.cardSystem.reset();
     this.skillSystem.reset();
@@ -348,6 +543,7 @@ export class GameScene extends Phaser.Scene {
     this.ctx.simTime += clampedDelta;
     if (!this.ctx.isBossWave) {
       this.ctx.runClockMs += clampedDelta;
+      this.ui.achievements.syncRunClock(this.ctx.runClockMs);
     }
     this.playerSystem.update(dtFactor);
     this.skillSystem.update(clampedDelta, this.ctx.autoFire || this.playerSystem.isFireHeld());
@@ -368,6 +564,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.bossSystem.update(bossDtFactor, this.playerSystem.sprite.x, this.playerSystem.sprite.y);
     this.expOrbSystem.update(this.playerSystem.sprite.x, this.playerSystem.sprite.y, clampedDelta);
+    this.powerUpSystem.update(this.playerSystem.sprite.x, this.playerSystem.sprite.y, clampedDelta);
     this.effects.updateFloatingTexts(clampedDelta);
     this.cleanupOffscreen();
     this.hud.updateCanvasOverlays();
@@ -399,8 +596,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private triggerGameOver(): void {
+    const snapshot = this.getRunSnapshot();
     this.setGameState("gameover");
     this.clearInputs();
+    this.powerUpSystem.reset();
     this.skillSystem.reset();
     this.playerSystem.hide();
     this.hud.reset();
@@ -409,23 +608,26 @@ export class GameScene extends Phaser.Scene {
 
     this.ui.achievements.flushSave();
     this.hud.syncDomHUD(true);
-    this.ui.showScreen("gameover");
+    this.ui.showGameOver(snapshot);
   }
 
   private triggerVictory(): void {
+    const snapshot = this.getRunSnapshot();
     this.setGameState("gameover");
     this.clearInputs();
     this.resetHitStop();
     this.physics.world.resume();
+    this.powerUpSystem.reset();
     this.skillSystem.reset();
     this.playerSystem.hide();
     this.hud.reset();
     this.soundMgr.stopMusic();
     this.ui.hideNowPlaying();
 
+    this.ui.achievements.notify("victory");
     this.ui.achievements.flushSave();
     this.hud.syncDomHUD(true);
-    this.ui.showVictory(this.ctx.runClockMs, this.ctx.bossCount);
+    this.ui.showVictory(snapshot);
   }
 
   private cleanupOffscreen(): void {

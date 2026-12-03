@@ -1,79 +1,192 @@
-// Vẽ phi thuyền phong cách Nova Drift: giáp phân mảng tối, viền neon cyan sắc nét và lõi năng lượng trắng.
-// Lửa đẩy được vẽ tách riêng bằng sprite động trong PlayerSystem (J1c).
+import { DEFAULT_SHIP_ID, SHIPS } from "../data/ships";
+import type { ShipId } from "../types";
+
+// Vẽ 6 mẫu phi thuyền phong cách Nova Drift: giáp phân mảng tối, viền neon sắc nét và lõi trắng rực.
+// Dùng chung cho Phaser texture (textures.ts) và Hangar preview trên menu chính.
 export function drawShipShape(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
-  h: number
+  h: number,
+  shipId: ShipId = DEFAULT_SHIP_ID
 ): void {
+  const spec = SHIPS[shipId];
   const cx = x + w / 2;
   const top = y;
   const bottom = y + h;
 
   ctx.save();
+  ctx.lineJoin = "round";
 
-  // 1. Hai cánh ngoài tách khe khỏi thân chính (giáp tối + viền neon)
-  const drawWing = (side: -1 | 1) => {
-    ctx.beginPath();
-    ctx.moveTo(cx + side * 12, top + 20);
-    ctx.lineTo(cx + side * (w * 0.5), bottom - 7);
-    ctx.lineTo(cx + side * (w * 0.42), bottom - 1);
-    ctx.lineTo(cx + side * 14, bottom - 13);
-    ctx.closePath();
-    ctx.fillStyle = "#08142b";
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#22d3ee";
-    ctx.shadowColor = "#22d3ee";
-    ctx.shadowBlur = 7;
-    ctx.stroke();
-
-    // Đường năng lượng bên trong cánh
-    ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.moveTo(cx + side * 15, top + 30);
-    ctx.lineTo(cx + side * (w * 0.41), bottom - 7);
-    ctx.strokeStyle = "rgba(165, 243, 252, 0.75)";
-    ctx.lineWidth = 1.4;
+  const strokeNeon = (color: string, width: number, blur = 7): void => {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = blur;
     ctx.stroke();
   };
-  drawWing(-1);
-  drawWing(1);
 
-  // 2. Thân chính mũi nhọn
+  if (shipId === "vanguard") {
+    // Tiêm kích cánh xuôi cân đối
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 12, top + 20);
+      ctx.lineTo(cx + side * (w * 0.5), bottom - 7);
+      ctx.lineTo(cx + side * (w * 0.42), bottom - 1);
+      ctx.lineTo(cx + side * 14, bottom - 13);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.2, 7);
+
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 15, top + 30);
+      ctx.lineTo(cx + side * (w * 0.41), bottom - 7);
+      ctx.strokeStyle = spec.glowColor;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  } else if (shipId === "carrier") {
+    // Mẫu hạm khoang UAV hai cánh vuông góc vững chãi
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 11, top + 16);
+      ctx.lineTo(cx + side * (w * 0.46), top + 28);
+      ctx.lineTo(cx + side * (w * 0.5), bottom - 8);
+      ctx.lineTo(cx + side * (w * 0.34), bottom - 3);
+      ctx.lineTo(cx + side * 14, bottom - 14);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.2, 7);
+
+      // Khoang drone sáng trên mỗi cánh
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = spec.glowColor;
+      ctx.beginPath();
+      ctx.arc(cx + side * (w * 0.31), top + 40, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (shipId === "inferno") {
+    // Pháo hạm giáp nặng cánh ngược hầm hố
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 14, top + 10);
+      ctx.lineTo(cx + side * (w * 0.48), top + 24);
+      ctx.lineTo(cx + side * (w * 0.45), bottom - 4);
+      ctx.lineTo(cx + side * 16, bottom - 16);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.4, 8);
+
+      // Ống phóng plasma trên cánh
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = spec.glowColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 21, top + 18);
+      ctx.lineTo(cx + side * 21, bottom - 15);
+      ctx.stroke();
+    }
+  } else if (shipId === "prism") {
+    // Lăng kính 4 cánh tinh thể đối xứng góc nhọn
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 10, top + 22);
+      ctx.lineTo(cx + side * (w * 0.5), top + 34);
+      ctx.lineTo(cx + side * (w * 0.34), bottom - 3);
+      ctx.lineTo(cx + side * 12, bottom - 15);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.2, 8);
+
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 14, top + 28);
+      ctx.lineTo(cx + side * (w * 0.41), top + 36);
+      ctx.lineTo(cx + side * (w * 0.28), bottom - 11);
+      ctx.strokeStyle = spec.glowColor;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  } else if (shipId === "volt") {
+    // Lôi điện hai càng phóng điện vươn về phía trước
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 18, top + 6);
+      ctx.lineTo(cx + side * (w * 0.46), top + 34);
+      ctx.lineTo(cx + side * (w * 0.4), bottom - 4);
+      ctx.lineTo(cx + side * 13, bottom - 14);
+      ctx.lineTo(cx + side * 12, top + 24);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.2, 8);
+
+      ctx.shadowBlur = 4;
+      ctx.shadowColor = spec.glowColor;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx + side * 18, top + 7, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Xạ thủ (railgun): cánh hẹp tốc độ cao + mũi nòng dài
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 9, top + 26);
+      ctx.lineTo(cx + side * (w * 0.44), bottom - 9);
+      ctx.lineTo(cx + side * (w * 0.36), bottom - 2);
+      ctx.lineTo(cx + side * 11, bottom - 13);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.1, 7);
+
+      // Thanh ngắm phụ hai bên
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = spec.glowColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 10, top + 12);
+      ctx.lineTo(cx + side * 10, top + 34);
+      ctx.stroke();
+    }
+  }
+
+  // Thân chính mũi nhọn (biến tấu nhẹ cho mẫu Hạm / Xạ Thủ)
+  const noseHalf = shipId === "railgun" ? 9 : shipId === "inferno" ? 14 : 12;
+  const tailHalf = shipId === "carrier" ? 13 : 10;
   ctx.beginPath();
   ctx.moveTo(cx, top);
-  ctx.lineTo(cx + 12, top + 28);
-  ctx.lineTo(cx + 10, bottom - 7);
+  ctx.lineTo(cx + noseHalf, top + 28);
+  ctx.lineTo(cx + tailHalf, bottom - 7);
   ctx.lineTo(cx + 4, bottom - 11);
   ctx.lineTo(cx - 4, bottom - 11);
-  ctx.lineTo(cx - 10, bottom - 7);
-  ctx.lineTo(cx - 12, top + 28);
+  ctx.lineTo(cx - tailHalf, bottom - 7);
+  ctx.lineTo(cx - noseHalf, top + 28);
   ctx.closePath();
 
   const hullGrad = ctx.createLinearGradient(0, top, 0, bottom);
-  hullGrad.addColorStop(0, "#164e63");
-  hullGrad.addColorStop(0.5, "#0b2240");
-  hullGrad.addColorStop(1, "#050b18");
+  hullGrad.addColorStop(0, spec.hullLight);
+  hullGrad.addColorStop(0.55, spec.hullDark);
+  hullGrad.addColorStop(1, "#020617");
   ctx.fillStyle = hullGrad;
   ctx.fill();
+  strokeNeon(spec.glowColor, 2.4, 8);
 
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = "#67e8f9";
-  ctx.shadowColor = "#22d3ee";
-  ctx.shadowBlur = 8;
-  ctx.stroke();
-
-  // 3. Khe hở giáp trước mũi và lõi lò phản ứng trắng rực (bắt Bloom tốt)
+  // Khe năng lượng mũi + lõi lò phản ứng trắng rực
   ctx.shadowBlur = 0;
   ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
   ctx.beginPath();
   ctx.moveTo(cx, top + 4);
-  ctx.lineTo(cx + 3.5, top + 16);
+  ctx.lineTo(cx + 3.4, top + 16);
   ctx.lineTo(cx, top + 22);
-  ctx.lineTo(cx - 3.5, top + 16);
+  ctx.lineTo(cx - 3.4, top + 16);
   ctx.closePath();
   ctx.fill();
 
@@ -84,9 +197,8 @@ export function drawShipShape(
   ctx.ellipse(cx, top + 33, 4.2, 8.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Viền xanh bao quanh buồng lái trắng
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = "#22d3ee";
+  ctx.strokeStyle = spec.accentColor;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 

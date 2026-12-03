@@ -46,6 +46,7 @@ interface OrbSlot {
   fadeStartAlpha: number;
   hitRadius: number;
   damageMul: number;
+  color: number;
   magnetic: boolean;
   flare: boolean;
   flareRadius: number;
@@ -58,6 +59,7 @@ interface OrbSlot {
 // rồi mờ dần 0,1s khi tắt; hỗ trợ Từ Trường (quay về tàu), Pháo Sáng (tỏa 85° phía trước và nổ ×2) và Hạt Tích Điện (tick 0,3s + giật điện địch gần nhất).
 export class EnergyOrbSkill implements SkillBehavior {
   private readonly pool: OrbSlot[] = [];
+  private readonly trailGraphics: Phaser.GameObjects.Graphics;
   private readonly zapGraphics: Phaser.GameObjects.Graphics;
   private readonly zapBolts: ZapBoltSlot[] = [];
   private readonly tmpTarget: TargetRef = {
@@ -69,6 +71,7 @@ export class EnergyOrbSkill implements SkillBehavior {
   };
   private readonly shipPose: ShipPose = { x: 0, y: 0, muzzleX: 0, muzzleY: 0, tiltRad: 0 };
   private hasDrawnZap = false;
+  private hasDrawnTrails = false;
   private burstIndex = 0;
   private burstTotal = 0;
   private burstTimerMs = 0;
@@ -76,6 +79,7 @@ export class EnergyOrbSkill implements SkillBehavior {
 
   constructor(private readonly rt: SkillRuntime) {
     const cfg = GAME_CONFIG.SKILLS.ENERGY_ORB;
+    this.trailGraphics = rt.scene.add.graphics().setDepth(4).setBlendMode(Phaser.BlendModes.ADD);
     this.zapGraphics = rt.scene.add.graphics().setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
     for (let i = 0; i < cfg.CHARGED_ZAP_BOLT_POOL_SIZE; i++) {
       const ptsX: number[] = [];
@@ -116,6 +120,7 @@ export class EnergyOrbSkill implements SkillBehavior {
         fadeStartAlpha: 1,
         hitRadius: cfg.HIT_RADIUS,
         damageMul: 1,
+        color: cfg.BASE_COLOR,
         magnetic: false,
         flare: false,
         flareRadius: cfg.FLARE_RADIUS_PX,
@@ -150,6 +155,10 @@ export class EnergyOrbSkill implements SkillBehavior {
     if (this.hasDrawnZap) {
       this.zapGraphics.clear();
       this.hasDrawnZap = false;
+    }
+    if (this.hasDrawnTrails) {
+      this.trailGraphics.clear();
+      this.hasDrawnTrails = false;
     }
     for (const slot of this.pool) {
       slot.active = false;
@@ -209,7 +218,7 @@ export class EnergyOrbSkill implements SkillBehavior {
       flareRadius,
       isCharged
     );
-    this.rt.ctx.soundMgr.playShoot();
+    this.rt.ctx.soundMgr.playSkillEnergyOrb();
   }
 
   update(dtMs: number, stats?: ResolvedSkillStats): void {
@@ -231,9 +240,14 @@ export class EnergyOrbSkill implements SkillBehavior {
     const dtSec = dtMs / 1000;
     const pose = this.rt.player.getShipPose(this.shipPose);
     const now = this.rt.ctx.simTime;
+    let drawnTrails = false;
+    if (this.hasDrawnTrails) this.trailGraphics.clear();
 
     for (const slot of this.pool) {
       if (!slot.active) continue;
+
+      let dirX = slot.vx;
+      let dirY = slot.vy;
 
       if (slot.phase === "outward") {
         slot.elapsedMs += dtMs;
@@ -243,6 +257,7 @@ export class EnergyOrbSkill implements SkillBehavior {
         if (slot.elapsedMs >= slot.durationMs) {
           if (slot.magnetic) {
             slot.phase = "returning";
+            slot.color = cfg.MAGNETIC_RETURN_COLOR;
             slot.hitTargets.clear();
             slot.obj.setScale(slot.baseScale * 1.15);
           } else if (slot.flare) {
@@ -251,6 +266,7 @@ export class EnergyOrbSkill implements SkillBehavior {
             const rad = slot.flareRadius;
             const dmg = slot.damageMul * cfg.FLARE_DAMAGE_MUL;
             this.releaseSlot(slot);
+            this.rt.ctx.soundMgr.playSkillBlast("flare");
             this.rt.effects.spawnSkillBlast(ox, oy, rad, cfg.FLARE_COLOR, cfg.FLARE_RING_MS, 46);
             applyAoeDamage(this.rt, ox, oy, rad, dmg);
             continue;
@@ -301,17 +317,31 @@ export class EnergyOrbSkill implements SkillBehavior {
           continue;
         }
         const step = slot.returnSpeed * dtSec;
-        slot.x += (dx / dist) * step;
-        slot.y += (dy / dist) * step;
+        dirX = dx / dist;
+        dirY = dy / dist;
+        slot.x += dirX * step;
+        slot.y += dirY * step;
         slot.obj.setScale(slot.baseScale * (1.15 + 0.08 * Math.sin(now * 0.02)));
         slot.obj.setAlpha(0.95);
       }
 
       slot.obj.setPosition(slot.x, slot.y);
       slot.obj.rotation += 3.5 * dtSec;
+
+      const dLen = Math.hypot(dirX, dirY);
+      if (dLen > 0.001) {
+        const tailLen = (slot.phase === "returning" ? 26 : 18) * slot.baseScale;
+        const nx = dirX / dLen;
+        const ny = dirY / dLen;
+        this.trailGraphics.lineStyle(5 * slot.baseScale, slot.color, slot.obj.alpha * 0.34);
+        this.trailGraphics.lineBetween(slot.x, slot.y, slot.x - nx * tailLen, slot.y - ny * tailLen);
+        drawnTrails = true;
+      }
+
       this.applyOrbOverlapDamage(slot, now, cfg.CHARGED_TICK_MS);
     }
 
+    this.hasDrawnTrails = drawnTrails;
     this.drawZapBolts(cfg.CHARGED_ZAP_BOLT_COLOR);
   }
 
@@ -335,6 +365,8 @@ export class EnergyOrbSkill implements SkillBehavior {
     slot.zapPulseMs = 110;
     slot.obj.setScale(slot.baseScale * 1.28);
     this.spawnZapBolt(slot.x, slot.y, tgt.x, tgt.y, cfg.CHARGED_ZAP_BOLT_DURATION_MS);
+    this.rt.effects.spawnSkillBlast(tgt.x, tgt.y, 18, cfg.CHARGED_ZAP_BOLT_COLOR, 100, 0);
+    this.rt.ctx.soundMgr.playSkillElectric("miniZap");
     dealDamageToTarget(this.rt, tgt, slot.damageMul, tgt.x, tgt.y);
   }
 
@@ -500,6 +532,14 @@ export class EnergyOrbSkill implements SkillBehavior {
     slot.flare = flare;
     slot.flareRadius = flareRadius;
     slot.charged = charged;
+    const cfg = GAME_CONFIG.SKILLS.ENERGY_ORB;
+    slot.color = charged
+      ? cfg.CHARGED_ORB_COLOR
+      : flare
+        ? cfg.FLARE_ORB_COLOR
+        : magnetic
+          ? cfg.MAGNETIC_COLOR
+          : cfg.BASE_COLOR;
     slot.hitTargets.clear();
     slot.lastTickByTarget.clear();
 

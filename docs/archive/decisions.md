@@ -28,3 +28,13 @@ Chỉ ghi khi một **quyết định hoặc thiết kế đã bị thay** và c
 - Cũ: Hạt Năng Lượng (xanh/tím, 0,2s, Hạt Tích Điện +0,5s, tốc độ 11, bắn cùng lúc, Pháo Sáng 360°); Đạn Chùm (Đạn Năng Lượng Lv9) số lượng ×5; Sốc Điện dài 260 px; Trợ Thủ bắn cùng lúc, Hợp Thể +15 phát/trợ thủ, Bầy Đàn toàn màn hình và phải quay về tàu; HP quái tăng 1,10^phút và +1%/cấp.
 - Mới: Hạt Năng Lượng giữ tên gốc, màu vàng, 0,75s (mờ dần 0,1s khi tắt), tốc độ 8,8 (−20%), xuyên địch 1 lần, bắn chuỗi 0,1s/phát (hết chuỗi mới hồi chiêu), Hạt Tích Điện +2,5s, Pháo Sáng tỏa 85° phía trước; Đạn Chùm ×3; Sốc Điện dài 520 px (giữ sét răng cưa, sát thương dọc tia thẳng khi chưa nâng cấp giật lan); Trợ Thủ đạn to/sáng hơn, bắn/lao theo chuỗi 0,1s (hết chuỗi mới hồi chiêu), Hợp Thể +5 phát/trợ thủ, Bầy Đàn tầm 520 px và không cần quay về tàu mới đánh tiếp; HP quái tăng 1,30^phút và +4%/cấp.
 - Lý do: chủ dự án tinh chỉnh sau khi test GĐ5.
+
+## 2026-12-03: Cân bằng Đạn Bắn Tỉa, Bom Lửa, Sốc Điện và tần suất spawn
+- Cũ: Đạn Bắn Tỉa bắn dồn lặp lên các mục tiêu nếu thiếu số lượng địch; tần suất spawn túi 500/1500/2000 ms; Bom Lửa gốc 210%; Sốc Điện xuất hiện tức thì; Công Suất Lớn dài ×2, sát thương ×1,3, hồi chiêu −15%; Siêu Dẫn sát thương ×1,75, hồi chiêu +30%.
+- Mới: Đạn Bắn Tỉa chỉ bắn tối đa 1 đòn mỗi kẻ địch (không bắn dồn); tần suất spawn 0–5: 300 ms, 6–10: 1000 ms, 11–18: 1700 ms; Bom Lửa gốc 250%; Sốc Điện (gồm cả Điện Cảm) phóng tia ra trong 0,2s (riêng Siêu Dẫn giữ nguyên hình ảnh); Công Suất Lớn đổi thành 50% tỉ lệ ×2 sát thương từng dòng + hồi chiêu −15%; Siêu Dẫn tăng sát thương ×3, hồi chiêu +40%.
+- Lý do: chủ dự án cân bằng lại trước GĐ6 sau khi hoàn tất Juice-2.
+
+## 2026-12-03: Thành tựu roguelite, thưởng tàu Lv 2 (×1,1 ST) và +300% EXP ở Lv 1
+- Cũ: Mỗi tàu khởi đầu kỹ năng tương ứng ở Lv 1; Lv 1 hiệu suất EXP 0%; 8 thành tựu gồm 4 mục cũ gắn điểm số/khiên/độ khó (`score_500`, `untouchable`, `shield_master`, `hard_300`).
+- Mới: Chọn tàu vào trận ở **Lv 2** kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó; khi ở **cấp 1** nhận thêm **+300% hiệu suất EXP**; xóa 4 thành tựu cũ không đạt được, mở rộng thành **12 thành tựu** gắn thẳng với vòng lặp roguelite.
+- Lý do: chủ dự án bổ sung sau khi thử nghiệm Hangar và bản cập nhật GĐ6.

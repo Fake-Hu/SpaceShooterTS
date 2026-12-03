@@ -6,11 +6,14 @@ export const STORAGE_KEYS = {
   LAST_PLAYER_NAME: "space_shooter_cntt_last_name",
   SOUND_MUTED: "space_shooter_cntt_muted",
   SOUND_VOLUME: "space_shooter_cntt_volume",
+  MUSIC_VOLUME: "space_shooter_cntt_music_volume",
+  SFX_VOLUME: "space_shooter_cntt_sfx_volume",
   SHIP: "space_shooter_cntt_ship",
   ACHIEVEMENTS: "space_shooter_cntt_achievements_v1",
   ACH_STATS: "space_shooter_cntt_stats_v1",
   SHAKE: "space_shooter_cntt_shake",
-  BLOOM: "space_shooter_cntt_bloom"
+  BLOOM: "space_shooter_cntt_bloom",
+  DEV_MODE: "space_shooter_cntt_dev_mode"
 } as const;
 
 export function getString(key: string): string | null {

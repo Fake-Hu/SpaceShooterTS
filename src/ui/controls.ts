@@ -1,5 +1,10 @@
 import type { SoundManager } from "../audio/sound";
+import { GAME_CONFIG } from "../config";
+import { SHIPS, SHIP_IDS } from "../data/ships";
+import { SKILL_IDS, SKILL_SPECS } from "../data/skills";
 import type { GameScene } from "../game/GameScene";
+import { drawShipShape } from "../game/shipShape";
+import type { RawStatField, ShipId, SkillId } from "../types";
 import { getOptionalElement, requireElement } from "./dom";
 import type { GameUI } from "./GameUI";
 
@@ -10,30 +15,177 @@ export interface MenuControlsHandle {
   togglePause: () => void;
 }
 
+const RAW_STAT_BUTTONS: ReadonlyArray<{ label: string; field: RawStatField; delta: number }> = [
+  { label: "Max HP +50", field: "maxHp", delta: 50 },
+  { label: "Atk gốc +50", field: "baseAtk", delta: 50 },
+  { label: "% Atk +25%", field: "atkBonus", delta: 0.25 },
+  { label: "% ST chung +25%", field: "damageBonus", delta: 0.25 },
+  { label: "Chí mạng +10%", field: "critChance", delta: 0.1 },
+  { label: "ST chí mạng +50%", field: "critDamage", delta: 0.5 },
+  { label: "Giảm HP địch +10%", field: "enemyHpReduction", delta: 0.1 },
+  { label: "Hiệu suất EXP +25%", field: "expEfficiency", delta: 0.25 },
+  { label: "Giảm ST nhận +10%", field: "damageReduction", delta: 0.1 },
+  { label: "Tỉ lệ né +10%", field: "dodgeChance", delta: 0.1 },
+  { label: "Điểm X chung +0.2", field: "sharedCdrRaw", delta: 0.2 }
+];
+
 export function setupMenuControls(
   sound: SoundManager,
   ui: GameUI,
   gameScene: GameScene
 ): MenuControlsHandle {
   const pauseMenuBtn = requireElement<HTMLButtonElement>("pauseMenuBtn");
+  const startSettingsBtn = getOptionalElement<HTMLButtonElement>("startSettingsBtn");
   const openSettingsBtn = requireElement<HTMLButtonElement>("openSettingsBtn");
+  const openDevToolsBtn = getOptionalElement<HTMLButtonElement>("openDevToolsBtn");
   const mainMenuFromPauseBtn = requireElement<HTMLButtonElement>("mainMenuFromPauseBtn");
   const mainMenuFromGameOverBtn = requireElement<HTMLButtonElement>("mainMenuFromGameOverBtn");
   const mainMenuFromVictoryBtn = getOptionalElement<HTMLButtonElement>("mainMenuFromVictoryBtn");
+
   const volumeSlider = getOptionalElement<HTMLInputElement>("volumeSlider");
   const volumeValueText = getOptionalElement<HTMLElement>("volumeValueText");
+  const musicVolumeSlider = getOptionalElement<HTMLInputElement>("musicVolumeSlider");
+  const musicVolumeValueText = getOptionalElement<HTMLElement>("musicVolumeValueText");
+  const sfxVolumeSlider = getOptionalElement<HTMLInputElement>("sfxVolumeSlider");
+  const sfxVolumeValueText = getOptionalElement<HTMLElement>("sfxVolumeValueText");
   const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
   const settingsAutoFireBtn = getOptionalElement<HTMLButtonElement>("settingsAutoFireBtn");
   const settingsBloomBtn = getOptionalElement<HTMLButtonElement>("settingsBloomBtn");
+  const settingsDevModeBtn = getOptionalElement<HTMLButtonElement>("settingsDevModeBtn");
   const settingsBackBtn = requireElement<HTMLButtonElement>("settingsBackBtn");
 
-  function syncSettingsUI(): void {
-    const volPercent = sound.muted ? 0 : Math.round(sound.masterVolume * 100);
-    if (volumeSlider) {
-      volumeSlider.value = String(volPercent);
-      volumeSlider.disabled = sound.muted;
+  // Hangar chọn tàu ở Menu chính
+  const shipHangarEl = document.querySelector<HTMLElement>(".ship-hangar");
+  const shipRoleTag = getOptionalElement<HTMLElement>("shipRoleTag");
+  const shipDots = getOptionalElement<HTMLElement>("shipDots");
+  const shipPrevBtn = getOptionalElement<HTMLButtonElement>("shipPrevBtn");
+  const shipNextBtn = getOptionalElement<HTMLButtonElement>("shipNextBtn");
+  const shipPreviewCanvas = getOptionalElement<HTMLCanvasElement>("shipPreviewCanvas");
+  const shipNameText = getOptionalElement<HTMLElement>("shipNameText");
+  const shipSkillTag = getOptionalElement<HTMLElement>("shipSkillTag");
+  const shipDescText = getOptionalElement<HTMLElement>("shipDescText");
+
+  // Dev Tools
+  const devGodModeBtn = getOptionalElement<HTMLButtonElement>("devGodModeBtn");
+  const devLevelUpBtn = getOptionalElement<HTMLButtonElement>("devLevelUpBtn");
+  const devSpawnBossBtn = getOptionalElement<HTMLButtonElement>("devSpawnBossBtn");
+  const devStatusLine = getOptionalElement<HTMLElement>("devStatusLine");
+  const devJumpMinuteInput = getOptionalElement<HTMLInputElement>("devJumpMinuteInput");
+  const devJumpMinuteBtn = getOptionalElement<HTMLButtonElement>("devJumpMinuteBtn");
+  const devMinutePresets = document.querySelectorAll<HTMLButtonElement>(".dev-minute-preset");
+  const devSkillSelect = getOptionalElement<HTMLSelectElement>("devSkillSelect");
+  const devSkillLevelInput = getOptionalElement<HTMLInputElement>("devSkillLevelInput");
+  const devSkillOptionsBox = getOptionalElement<HTMLElement>("devSkillOptionsBox");
+  const devApplySkillBtn = getOptionalElement<HTMLButtonElement>("devApplySkillBtn");
+  const devRawStatsGrid = getOptionalElement<HTMLElement>("devRawStatsGrid");
+  const devBackToPauseBtn = getOptionalElement<HTMLButtonElement>("devBackToPauseBtn");
+  const devResumeGameBtn = getOptionalElement<HTMLButtonElement>("devResumeGameBtn");
+
+  let settingsReturnTo: "start" | "paused" = "start";
+  const shipDotButtons: Partial<Record<ShipId, HTMLButtonElement>> = {};
+  const devAttrSelects = new Map<number, HTMLSelectElement>();
+  const devDualSelects = new Map<number, HTMLSelectElement>();
+
+  function renderShipPreview(shipId: ShipId): void {
+    if (!shipPreviewCanvas) return;
+    const logicalSize = 96;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const targetPx = Math.round(logicalSize * dpr);
+    if (shipPreviewCanvas.width !== targetPx || shipPreviewCanvas.height !== targetPx) {
+      shipPreviewCanvas.width = targetPx;
+      shipPreviewCanvas.height = targetPx;
     }
-    if (volumeValueText) volumeValueText.textContent = `${volPercent}%`;
+    const ctx = shipPreviewCanvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, logicalSize, logicalSize);
+
+    const w = GAME_CONFIG.PLAYER.BASE_WIDTH;
+    const h = GAME_CONFIG.PLAYER.BASE_HEIGHT;
+    const x = (logicalSize - w) / 2;
+    const y = (logicalSize - h) / 2;
+    drawShipShape(ctx, x, y, w, h, shipId);
+  }
+
+  function renderShipHangar(shipId: ShipId): void {
+    const spec = SHIPS[shipId];
+    const skill = SKILL_SPECS[spec.skillId];
+    shipHangarEl?.style.setProperty("--ship-accent", spec.accentColor);
+    if (shipRoleTag) shipRoleTag.textContent = spec.role.toUpperCase();
+    if (shipNameText) shipNameText.textContent = spec.name;
+    const dmgFactorStr = String(GAME_CONFIG.PLAYER.SHIP_SKILL_DAMAGE_FACTOR).replace(".", ",");
+    if (shipSkillTag) {
+      shipSkillTag.textContent = `${skill.name} • Lv ${GAME_CONFIG.PLAYER.SHIP_START_SKILL_LEVEL} • ×${dmgFactorStr} ST`;
+    }
+    if (shipDescText) shipDescText.textContent = spec.desc;
+
+    for (const id of SHIP_IDS) {
+      const dot = shipDotButtons[id];
+      if (!dot) continue;
+      const active = id === shipId;
+      dot.classList.toggle("is-active", active);
+      dot.setAttribute("aria-selected", active ? "true" : "false");
+    }
+    renderShipPreview(shipId);
+  }
+
+  function selectShip(shipId: ShipId): void {
+    const applied = gameScene.setSelectedShip(shipId);
+    renderShipHangar(applied);
+  }
+
+  function stepShip(offset: number): void {
+    const current = gameScene.getSelectedShip();
+    const idx = SHIP_IDS.indexOf(current);
+    const nextIdx = (idx + offset + SHIP_IDS.length) % SHIP_IDS.length;
+    selectShip(SHIP_IDS[nextIdx]);
+  }
+
+  if (shipDots) {
+    shipDots.replaceChildren();
+    for (const id of SHIP_IDS) {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "ship-dot";
+      dot.setAttribute("role", "tab");
+      dot.title = SHIPS[id].name;
+      dot.setAttribute("aria-label", `Chọn tàu ${SHIPS[id].name}`);
+      ui.bindDynamicButtonSound(dot);
+      dot.addEventListener("click", () => {
+        selectShip(id);
+        dot.blur();
+      });
+      shipDotButtons[id] = dot;
+      shipDots.appendChild(dot);
+    }
+  }
+  shipPrevBtn?.addEventListener("click", () => {
+    stepShip(-1);
+    shipPrevBtn.blur();
+  });
+  shipNextBtn?.addEventListener("click", () => {
+    stepShip(1);
+    shipNextBtn.blur();
+  });
+  renderShipHangar(gameScene.getSelectedShip());
+
+  function syncSlider(
+    slider: HTMLInputElement | null,
+    valueEl: HTMLElement | null,
+    vol01: number
+  ): void {
+    const percent = sound.muted ? 0 : Math.round(vol01 * 100);
+    if (slider) {
+      slider.value = String(percent);
+      slider.disabled = sound.muted;
+    }
+    if (valueEl) valueEl.textContent = `${percent}%`;
+  }
+
+  function syncSettingsUI(): void {
+    syncSlider(volumeSlider, volumeValueText, sound.masterVolume);
+    syncSlider(musicVolumeSlider, musicVolumeValueText, sound.musicVolume);
+    syncSlider(sfxVolumeSlider, sfxVolumeValueText, sound.sfxVolume);
     if (settingsMuteBtn) {
       settingsMuteBtn.textContent = sound.muted ? "BẬT" : "TẮT";
       settingsMuteBtn.classList.toggle("active", sound.muted);
@@ -48,7 +200,197 @@ export function setupMenuControls(
       settingsBloomBtn.textContent = bloom ? "BẬT" : "TẮT";
       settingsBloomBtn.classList.toggle("active", bloom);
     }
+    if (settingsDevModeBtn) {
+      const devMode = gameScene.isDevMode();
+      settingsDevModeBtn.textContent = devMode ? "BẬT" : "TẮT";
+      settingsDevModeBtn.classList.toggle("active", devMode);
+    }
   }
+
+  function setDevStatus(message: string): void {
+    if (devStatusLine) {
+      devStatusLine.textContent = message;
+    }
+  }
+
+  function syncDevStatusSummary(): void {
+    const snap = gameScene.getRunSnapshot();
+    if (devGodModeBtn) {
+      devGodModeBtn.textContent = snap.devGodMode ? "Bất tử: BẬT" : "Bất tử: TẮT";
+      devGodModeBtn.classList.toggle("active", snap.devGodMode);
+    }
+    setDevStatus(
+      `Lv ${snap.playerLevel} (chờ +${snap.levelUpQueue}) • HP ${snap.playerHp}/${snap.playerMaxHp} • Atk ${Math.round(snap.effectiveAtk)} • X ${snap.effectiveSharedCdrRaw.toFixed(2)}`
+    );
+  }
+
+  function renderDevSkillOptions(): void {
+    if (!devSkillSelect || !devSkillLevelInput || !devSkillOptionsBox) return;
+    const skillId = (devSkillSelect.value || SKILL_IDS[0]) as SkillId;
+    const spec = SKILL_SPECS[skillId];
+    const maxLv = spec.maxLevel;
+    devSkillLevelInput.max = String(maxLv);
+    const parsedLv = Number.parseInt(devSkillLevelInput.value || "1", 10);
+    const targetLv = Math.min(maxLv, Math.max(1, Number.isFinite(parsedLv) ? parsedLv : 1));
+    if (String(targetLv) !== devSkillLevelInput.value) {
+      devSkillLevelInput.value = String(targetLv);
+    }
+
+    devAttrSelects.clear();
+    devDualSelects.clear();
+    const rows: HTMLElement[] = [];
+
+    for (let lv = 2; lv <= targetLv; lv++) {
+      const def = spec.levels[lv];
+      if (!def) continue;
+
+      if (def.milestoneAttrs && def.milestoneAttrs.length > 0) {
+        const row = document.createElement("label");
+        row.className = "dev-opt-row";
+        const span = document.createElement("span");
+        span.textContent = `Thuộc tính Lv ${lv}:`;
+        const select = document.createElement("select");
+        select.className = "dev-select";
+        for (const attr of def.milestoneAttrs) {
+          const opt = document.createElement("option");
+          opt.value = attr.id;
+          opt.textContent = attr.name;
+          select.appendChild(opt);
+        }
+        row.append(span, select);
+        rows.push(row);
+        devAttrSelects.set(lv, select);
+      }
+
+      if (def.dualOptions && def.dualOptions.length > 0) {
+        const row = document.createElement("label");
+        row.className = "dev-opt-row";
+        const span = document.createElement("span");
+        span.textContent = `Chọn 1/2 Lv ${lv}:`;
+        const select = document.createElement("select");
+        select.className = "dev-select";
+        for (let idx = 0; idx < def.dualOptions.length; idx++) {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = def.dualOptions[idx].name;
+          select.appendChild(opt);
+        }
+        row.append(span, select);
+        rows.push(row);
+        devDualSelects.set(lv, select);
+      }
+    }
+
+    devSkillOptionsBox.replaceChildren(...rows);
+  }
+
+  function setupDevTools(): void {
+    if (devSkillSelect) {
+      devSkillSelect.replaceChildren();
+      for (const id of SKILL_IDS) {
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = `${SKILL_SPECS[id].name} (Max ${SKILL_SPECS[id].maxLevel})`;
+        devSkillSelect.appendChild(opt);
+      }
+      devSkillSelect.addEventListener("change", renderDevSkillOptions);
+    }
+    devSkillLevelInput?.addEventListener("input", renderDevSkillOptions);
+    renderDevSkillOptions();
+
+    if (devRawStatsGrid) {
+      devRawStatsGrid.replaceChildren();
+      for (const item of RAW_STAT_BUTTONS) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-hud";
+        btn.textContent = item.label;
+        ui.bindDynamicButtonSound(btn);
+        btn.addEventListener("click", () => {
+          gameScene.devAddRawStat(item.field, item.delta);
+          syncDevStatusSummary();
+          setDevStatus(`Đã cộng: ${item.label}`);
+          btn.blur();
+        });
+        devRawStatsGrid.appendChild(btn);
+      }
+    }
+
+    devGodModeBtn?.addEventListener("click", () => {
+      gameScene.toggleDevGodMode();
+      syncDevStatusSummary();
+      devGodModeBtn.blur();
+    });
+
+    devLevelUpBtn?.addEventListener("click", () => {
+      const q = gameScene.devLevelUp();
+      syncDevStatusSummary();
+      setDevStatus(`Đã +1 cấp (hàng đợi chọn thẻ: ${q}). Tiếp tục chơi để chọn.`);
+      devLevelUpBtn.blur();
+    });
+
+    devSpawnBossBtn?.addEventListener("click", () => {
+      const spawned = gameScene.devSpawnBoss();
+      syncDevStatusSummary();
+      setDevStatus(spawned ? "Đã gọi Boss Wave! Tiếp tục chơi để chiến đấu." : "Đang ở Boss Wave hoặc không thể gọi.");
+      devSpawnBossBtn.blur();
+    });
+
+    const jumpToMinute = (minutes: number): void => {
+      const clamped = Math.max(0, Math.min(60, Math.floor(minutes)));
+      if (devJumpMinuteInput) devJumpMinuteInput.value = String(clamped);
+      gameScene.devJumpToMinute(clamped);
+      syncDevStatusSummary();
+      setDevStatus(`Đã nhảy đồng hồ trận tới phút ${clamped}.`);
+    };
+
+    devJumpMinuteBtn?.addEventListener("click", () => {
+      const val = Number(devJumpMinuteInput?.value ?? "0");
+      jumpToMinute(Number.isFinite(val) ? val : 0);
+      devJumpMinuteBtn.blur();
+    });
+
+    for (const presetBtn of devMinutePresets) {
+      presetBtn.addEventListener("click", () => {
+        const min = Number(presetBtn.dataset.min ?? "0");
+        jumpToMinute(min);
+        presetBtn.blur();
+      });
+    }
+
+    devApplySkillBtn?.addEventListener("click", () => {
+      if (!devSkillSelect || !devSkillLevelInput) return;
+      const skillId = devSkillSelect.value as SkillId;
+      const spec = SKILL_SPECS[skillId];
+      const lv = Math.min(spec.maxLevel, Math.max(1, Number.parseInt(devSkillLevelInput.value || "1", 10) || 1));
+      const chosenAttrs: Record<number, string> = {};
+      const dualPicks: Record<number, number> = {};
+      for (const [mLv, select] of devAttrSelects) {
+        if (select.value) chosenAttrs[mLv] = select.value;
+      }
+      for (const [dLv, select] of devDualSelects) {
+        const idx = Number.parseInt(select.value, 10);
+        if (Number.isFinite(idx)) dualPicks[dLv] = idx;
+      }
+      gameScene.devGrantSkill(skillId, lv, chosenAttrs, dualPicks);
+      syncDevStatusSummary();
+      setDevStatus(`Đã áp dụng ${spec.name} Lv ${lv}.`);
+      devApplySkillBtn.blur();
+    });
+
+    devBackToPauseBtn?.addEventListener("click", () => {
+      ui.renderPauseInspection(gameScene.getRunSnapshot(), gameScene.isDevMode());
+      ui.showScreen("paused", true);
+      devBackToPauseBtn.blur();
+    });
+
+    devResumeGameBtn?.addEventListener("click", () => {
+      gameScene.resumeGame();
+      devResumeGameBtn.blur();
+    });
+  }
+
+  setupDevTools();
 
   function toggleAutoFire(): void {
     gameScene.toggleAutoFire();
@@ -83,25 +425,66 @@ export function setupMenuControls(
     }
     pauseMenuBtn.blur();
   });
-  openSettingsBtn.addEventListener("click", () => {
+
+  startSettingsBtn?.addEventListener("click", () => {
+    settingsReturnTo = "start";
     syncSettingsUI();
-    ui.showScreen("settings");
+    ui.showScreen("settings", false);
+    startSettingsBtn.blur();
+  });
+
+  openSettingsBtn.addEventListener("click", () => {
+    settingsReturnTo = "paused";
+    syncSettingsUI();
+    ui.showScreen("settings", true);
     openSettingsBtn.blur();
   });
+
   settingsBackBtn.addEventListener("click", () => {
-    ui.showScreen("paused");
+    if (settingsReturnTo === "paused") {
+      ui.renderPauseInspection(gameScene.getRunSnapshot(), gameScene.isDevMode());
+      ui.showScreen("paused", true);
+    } else {
+      ui.showScreen("start", false);
+    }
     settingsBackBtn.blur();
   });
-  volumeSlider?.addEventListener("input", () => {
-    if (sound.muted) {
-      volumeSlider.value = "0";
-      if (volumeValueText) volumeValueText.textContent = "0%";
-      return;
-    }
-    const val = Number(volumeSlider.value) / 100;
-    sound.setMasterVolume(val);
-    if (volumeValueText) volumeValueText.textContent = `${Math.round(val * 100)}%`;
+
+  openDevToolsBtn?.addEventListener("click", () => {
+    if (!gameScene.isDevMode()) return;
+    syncDevStatusSummary();
+    renderDevSkillOptions();
+    ui.showScreen("devTools", true);
+    openDevToolsBtn.blur();
   });
+
+  function bindVolumeSlider(
+    slider: HTMLInputElement | null,
+    valueEl: HTMLElement | null,
+    apply: (val01: number) => void,
+    previewOnChange = false
+  ): void {
+    if (!slider) return;
+    slider.addEventListener("input", () => {
+      if (sound.muted) {
+        slider.value = "0";
+        if (valueEl) valueEl.textContent = "0%";
+        return;
+      }
+      const val = Number(slider.value) / 100;
+      apply(val);
+      if (valueEl) valueEl.textContent = `${Math.round(val * 100)}%`;
+    });
+    if (previewOnChange) {
+      slider.addEventListener("change", () => {
+        if (!sound.muted) sound.playUIClick();
+      });
+    }
+  }
+
+  bindVolumeSlider(volumeSlider, volumeValueText, (v) => sound.setMasterVolume(v));
+  bindVolumeSlider(musicVolumeSlider, musicVolumeValueText, (v) => sound.setMusicVolume(v));
+  bindVolumeSlider(sfxVolumeSlider, sfxVolumeValueText, (v) => sound.setSfxVolume(v), true);
   settingsMuteBtn?.addEventListener("click", () => {
     toggleSound();
     settingsMuteBtn.blur();
@@ -114,6 +497,11 @@ export function setupMenuControls(
     gameScene.toggleBloom();
     syncSettingsUI();
     settingsBloomBtn.blur();
+  });
+  settingsDevModeBtn?.addEventListener("click", () => {
+    gameScene.toggleDevMode();
+    syncSettingsUI();
+    settingsDevModeBtn.blur();
   });
   mainMenuFromPauseBtn.addEventListener("click", () => gameScene.returnToMainMenu());
   mainMenuFromGameOverBtn.addEventListener("click", () => gameScene.returnToMainMenu());

@@ -20,7 +20,7 @@
 
   <div class="game-wrapper">
     <div class="arcade-stage">
-      <!-- Bảng thông số bên trái (chỉ hiện trên màn hình PC rộng) -->
+      <!-- Bảng điều khiển bên trái (chỉ hiện trên màn hình PC rộng) -->
       <aside class="arcade-panel arcade-panel-left" aria-label="Bảng điều khiển PC">
         <div class="panel-header">
           <span class="panel-dot"></span>
@@ -36,7 +36,7 @@
         </ul>
       </aside>
 
-      <!-- Khung vẽ chính của trò chơi (480x680 giữ nguyên tỉ lệ trên cả PC & Mobile) -->
+      <!-- Khung chính của trò chơi (tỉ lệ 720×1280) -->
       <main class="canvas-container">
         <div class="bezel-corners" aria-hidden="true">
           <span class="corner tl"></span>
@@ -48,7 +48,7 @@
 
         <div id="gameMount" class="game-mount"></div>
 
-        <!-- Thanh thông tin phía trên bên trong màn hình game -->
+        <!-- Thanh HUD: ngoài trận chỉ giữ nút Toàn màn hình; trong trận mới hiện Thời gian, HP, EXP, Buff -->
         <header class="hud">
           <div class="hud-row">
             <div class="hud-actions">
@@ -75,12 +75,12 @@
               <div id="expBarFill" class="exp-bar-fill"></div>
             </div>
           </div>
+          <div id="buffHud" class="buff-hud" hidden></div>
         </header>
 
         <!-- Màn hình giới thiệu đầu game -->
         <div id="introScreen" class="overlay intro-overlay active">
           <div class="intro-card sci-panel">
-            <div class="intro-badge">🚀 SPACE SHOOTER 2D</div>
             <h2 class="intro-group">CHIẾN CƠ VŨ TRỤ</h2>
             <p class="intro-course">Nhóm 2 &bull; Nhập môn CNTT</p>
             <div class="intro-divider"></div>
@@ -91,9 +91,8 @@
         <!-- Màn hình hỏi Reset tiến độ sau Splash -->
         <div id="resetPromptScreen" class="overlay">
           <div class="reset-prompt-card sci-panel">
-            <div class="intro-badge">💾 DỮ LIỆU ĐÃ LƯU</div>
             <h2>TIẾN ĐỘ LẦN CHƠI TRƯỚC</h2>
-            <p class="subtitle">Bạn có muốn reset thành tựu từ các phiên chơi trước không?</p>
+            <p class="subtitle">Bạn có muốn xóa thành tựu từ các phiên chơi trước không?</p>
             <p id="resetPromptSummary" class="reset-summary"></p>
             <div class="menu-stack">
               <button id="keepProgressBtn" class="btn-primary" type="button">GIỮ NGUYÊN</button>
@@ -102,35 +101,62 @@
           </div>
         </div>
 
-        <!-- Màn hình Bắt đầu -->
-        <div id="startScreen" class="overlay">
-          <div class="title-badge">SECTOR-09 // ARCADE EDITION</div>
-          <h1 class="game-title">CHIẾN CƠ VŨ TRỤ</h1>
-          <p class="subtitle">Roguelite &bull; Boss &bull; Dynamic Music</p>
+        <!-- Màn hình Bắt đầu (Menu chính + Hangar chọn tàu) -->
+        <div id="startScreen" class="overlay start-overlay">
+          <header class="start-hero">
+            <h1 class="game-title">CHIẾN CƠ VŨ TRỤ</h1>
+            <p class="subtitle start-subtitle">Roguelite Sinh Tồn &bull; 6 Chiến Cơ &bull; Boss Wave</p>
+          </header>
 
-          <div class="menu-actions">
-            <button id="achOpenBtn" class="btn-secondary btn-compact" type="button">🏆 Thành tựu</button>
-            <button id="guideOpenBtn" class="btn-secondary btn-compact" type="button">❔ Hướng dẫn</button>
-            <button id="resetProgressBtn" class="btn-secondary btn-compact btn-danger-outline" type="button">🗑️ Reset thành tựu</button>
-          </div>
+          <section class="ship-hangar sci-panel" aria-label="Chọn chiến cơ">
+            <div class="hangar-top">
+              <span id="shipRoleTag" class="hangar-role">TIÊM KÍCH CÂN BẰNG</span>
+              <div id="shipDots" class="ship-dots" role="tablist" aria-label="Danh sách chiến cơ"></div>
+            </div>
+
+            <div class="hangar-main">
+              <button id="shipPrevBtn" class="btn-nav" type="button" aria-label="Tàu trước">&lsaquo;</button>
+              <div class="hangar-preview-wrap">
+                <div id="shipPreviewGlow" class="hangar-preview-glow" aria-hidden="true"></div>
+                <canvas id="shipPreviewCanvas" width="96" height="96"></canvas>
+              </div>
+              <div class="hangar-info">
+                <h2 id="shipNameText" class="hangar-name">Xung Kích</h2>
+                <div id="shipSkillTag" class="hangar-skill-tag">Đạn Năng Lượng &bull; Lv 2 &bull; &times;1,1 ST</div>
+                <p id="shipDescText" class="hangar-desc">Vào trận với Đạn Năng Lượng Lv 2 và &times;1,1 sát thương, hỏa lực thẳng ổn định.</p>
+              </div>
+              <button id="shipNextBtn" class="btn-nav" type="button" aria-label="Tàu tiếp theo">&rsaquo;</button>
+            </div>
+          </section>
 
           <button id="startBtn" class="btn-primary btn-start-main" type="button">KHỞI HÀNH NGAY</button>
+
+          <div class="menu-actions">
+            <button id="achOpenBtn" class="btn-secondary btn-compact" type="button">Thành tựu</button>
+            <button id="guideOpenBtn" class="btn-secondary btn-compact" type="button">Hướng dẫn</button>
+            <button id="startSettingsBtn" class="btn-secondary btn-compact" type="button">Cài đặt</button>
+            <button id="resetProgressBtn" class="btn-secondary btn-compact btn-danger-outline" type="button">Reset thành tựu</button>
+          </div>
         </div>
 
         <!-- Màn hình Hướng dẫn -->
         <div id="guideScreen" class="overlay">
-          <h2 class="ach-title">❔ HƯỚNG DẪN CHIẾN ĐẤU</h2>
+          <h2 class="ach-title">HƯỚNG DẪN CHIẾN ĐẤU</h2>
           <div class="controls-guide sci-box">
             <p><strong>Di chuyển:</strong> Kéo tay trên màn hình / Chuột / W A S D / Mũi tên</p>
             <p><strong>Bắn &amp; Tiếng:</strong> Tự bắn (<code>F</code>), Âm thanh (<code>M</code>), Tạm dừng (<code>P</code>)</p>
+            <p><strong>Chiến cơ:</strong> Chọn 1 trong 6 chiến cơ tại Menu chính để vào trận với <strong>Lv 2</strong> kỹ năng đặc trưng và <strong>&times;1,1</strong> sát thương kỹ năng đó.</p>
+            <p><strong>Cấp 1 tăng tốc:</strong> Khi ở <code>Lv 1</code>, nhận thêm <code>+300% hiệu suất EXP</code> để nhanh chóng mở nâng cấp đầu tiên.</p>
+            <p><strong>Vật phẩm hiếm:</strong> Hồi <code>+30 HP</code>, Tăng công (<code>+40% Atk</code> &amp; <code>−15% hồi chiêu</code> trong <code>10s</code>), và <code>Bất tử 10s</code>.</p>
+            <p><strong>Cơ chế sát thương:</strong> % ST từ <em>Nâng cấp</em> và <em>Thuộc tính</em> tách thành 2 biến riêng nhân nhau; hệ số <code>×N</code> giữ nguyên.</p>
           </div>
           <button id="guideCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
         </div>
 
         <!-- Màn hình Thành tựu -->
         <div id="achievementsScreen" class="overlay">
-          <h2 class="ach-title">🏆 THÀNH TỰU</h2>
-          <p id="achCountText" class="subtitle">0/8 đã mở khóa</p>
+          <h2 class="ach-title">THÀNH TỰU</h2>
+          <p id="achCountText" class="subtitle">0/12 đã mở khóa</p>
           <ul id="achList" class="ach-list"></ul>
           <button id="achCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
         </div>
@@ -141,31 +167,59 @@
         <!-- Thông báo bài nhạc đang phát -->
         <div id="musicToast" class="music-toast" role="status" aria-live="polite"></div>
 
-        <!-- Menu trong màn chơi (Tạm dừng) -->
-        <div id="pauseScreen" class="overlay">
+        <!-- Menu Tạm dừng (GĐ6: Đủ chỉ số + Bấm Atk xem cộng thêm + Danh sách nâng cấp + Nút Dev) -->
+        <div id="pauseScreen" class="overlay pause-overlay">
           <h2>TẠM DỪNG</h2>
-          <div class="menu-stack">
+
+          <div class="pause-tabs" role="tablist" aria-label="Thông tin trận đấu">
+            <button id="pauseTabStatsBtn" class="pause-tab is-active" type="button" role="tab" aria-selected="true">Chỉ số</button>
+            <button id="pauseTabSkillsBtn" class="pause-tab" type="button" role="tab" aria-selected="false">Kỹ năng &amp; Nâng cấp</button>
+          </div>
+
+          <div id="pauseStatsPanel" class="pause-panel sci-box"></div>
+          <div id="pauseSkillsPanel" class="pause-panel sci-box" hidden></div>
+
+          <div class="pause-actions">
             <button id="resumeBtn" class="btn-primary" type="button">TIẾP TỤC</button>
             <button id="openSettingsBtn" class="btn-secondary" type="button">CÀI ĐẶT</button>
-            <button id="mainMenuFromPauseBtn" class="btn-secondary" type="button">MÀN HÌNH CHÍNH</button>
+            <button id="openDevToolsBtn" class="btn-secondary btn-dev-outline" type="button" hidden>CÔNG CỤ DEV</button>
+            <button id="mainMenuFromPauseBtn" class="btn-secondary btn-danger-outline" type="button">MÀN HÌNH CHÍNH</button>
           </div>
         </div>
 
-        <!-- Cài đặt trong màn chơi -->
+        <!-- Cài đặt hệ thống (mở được từ Menu chính lẫn Tạm dừng) -->
         <div id="settingsScreen" class="overlay">
           <h2>CÀI ĐẶT HỆ THỐNG</h2>
           <div class="settings-panel sci-box">
-            <div class="setting-row setting-row-col">
-              <div class="setting-label-row">
-                <span>Âm lượng</span>
-                <strong id="volumeValueText">100%</strong>
+            <div class="settings-group">
+              <div class="settings-group-title">ÂM THANH</div>
+              <div class="setting-row setting-row-col">
+                <div class="setting-label-row">
+                  <span>Âm lượng tổng</span>
+                  <strong id="volumeValueText">100%</strong>
+                </div>
+                <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" value="100" />
               </div>
-              <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" value="100" />
+              <div class="setting-row setting-row-col">
+                <div class="setting-label-row">
+                  <span>Nhạc nền</span>
+                  <strong id="musicVolumeValueText">100%</strong>
+                </div>
+                <input id="musicVolumeSlider" class="volume-slider" type="range" min="0" max="100" value="100" />
+              </div>
+              <div class="setting-row setting-row-col">
+                <div class="setting-label-row">
+                  <span>Hiệu ứng (SFX)</span>
+                  <strong id="sfxVolumeValueText">100%</strong>
+                </div>
+                <input id="sfxVolumeSlider" class="volume-slider" type="range" min="0" max="100" value="100" />
+              </div>
+              <div class="setting-row">
+                <span>Tắt âm</span>
+                <button id="settingsMuteBtn" class="btn-hud" type="button">TẮT</button>
+              </div>
             </div>
-            <div class="setting-row">
-              <span>Tắt âm</span>
-              <button id="settingsMuteBtn" class="btn-hud" type="button">TẮT</button>
-            </div>
+            <div class="settings-divider"></div>
             <div class="setting-row">
               <span>Tự động bắn</span>
               <button id="settingsAutoFireBtn" class="btn-hud active" type="button">BẬT</button>
@@ -174,8 +228,68 @@
               <span>Bloom neon</span>
               <button id="settingsBloomBtn" class="btn-hud active" type="button">BẬT</button>
             </div>
+            <div class="setting-row">
+              <span>Chế độ Dev</span>
+              <button id="settingsDevModeBtn" class="btn-hud" type="button">TẮT</button>
+            </div>
           </div>
           <button id="settingsBackBtn" class="btn-primary" type="button">QUAY LẠI</button>
+        </div>
+
+        <!-- Công cụ Dev Mode (GĐ6, §11) -->
+        <div id="devToolsScreen" class="overlay devtools-overlay">
+          <h2>CÔNG CỤ DEV</h2>
+          <div class="devtools-scroll sci-box">
+            <div class="dev-section">
+              <div class="settings-group-title">TRẠNG THÁI &amp; BOSS</div>
+              <div class="dev-quick-grid">
+                <button id="devGodModeBtn" class="btn-hud" type="button">Bất tử: TẮT</button>
+                <button id="devLevelUpBtn" class="btn-hud" type="button">+1 Cấp ngay</button>
+                <button id="devSpawnBossBtn" class="btn-hud" type="button">Gọi Boss</button>
+              </div>
+              <div id="devStatusLine" class="dev-status-line"></div>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <div class="dev-section">
+              <div class="settings-group-title">NHẢY ĐỒNG HỒ TRẬN (PHÚT)</div>
+              <div class="dev-inline-row">
+                <input id="devJumpMinuteInput" class="dev-input" type="number" min="0" max="60" step="1" value="4" />
+                <button id="devJumpMinuteBtn" class="btn-hud active" type="button">Nhảy tới phút</button>
+              </div>
+              <div class="dev-preset-row">
+                <button class="btn-hud dev-minute-preset" data-min="2" type="button">2p</button>
+                <button class="btn-hud dev-minute-preset" data-min="4" type="button">4p</button>
+                <button class="btn-hud dev-minute-preset" data-min="7" type="button">7p</button>
+                <button class="btn-hud dev-minute-preset" data-min="10" type="button">10p</button>
+              </div>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <div class="dev-section">
+              <div class="settings-group-title">THÊM KỸ NĂNG Ở CẤP CHỈ ĐỊNH</div>
+              <div class="dev-inline-row">
+                <select id="devSkillSelect" class="dev-select" aria-label="Chọn kỹ năng"></select>
+                <input id="devSkillLevelInput" class="dev-input dev-input-sm" type="number" min="1" max="9" value="1" aria-label="Cấp kỹ năng" />
+              </div>
+              <div id="devSkillOptionsBox" class="dev-skill-options"></div>
+              <button id="devApplySkillBtn" class="btn-hud active dev-full-btn" type="button">Áp dụng kỹ năng</button>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <div class="dev-section">
+              <div class="settings-group-title">CỘNG CHỈ SỐ THÔ</div>
+              <div id="devRawStatsGrid" class="dev-raw-grid"></div>
+            </div>
+          </div>
+
+          <div class="gameover-actions">
+            <button id="devBackToPauseBtn" class="btn-secondary" type="button">QUAY LẠI</button>
+            <button id="devResumeGameBtn" class="btn-primary" type="button">TIẾP TỤC CHƠI</button>
+          </div>
         </div>
 
         <!-- Màn hình Chọn thẻ kỹ năng khi Lên cấp -->
@@ -183,12 +297,17 @@
           <h2 id="levelUpTitle" class="levelup-title">LÊN CẤP!</h2>
           <p id="levelUpSubtitle" class="subtitle levelup-subtitle">Chọn 1 nâng cấp</p>
           <div id="levelUpCards" class="levelup-cards"></div>
+          <div id="attrSelectPanel" class="attr-select-panel" hidden>
+            <div id="attrTabs" class="attr-tabs" role="tablist" aria-label="Danh sách thuộc tính"></div>
+            <div id="attrDetailBox" class="attr-detail-box sci-box" role="tabpanel"></div>
+            <button id="attrConfirmBtn" class="btn-primary attr-confirm-btn" type="button">XÁC NHẬN</button>
+          </div>
         </div>
 
         <!-- Màn hình Kết thúc (Game Over) -->
-        <div id="gameOverScreen" class="overlay">
+        <div id="gameOverScreen" class="overlay end-overlay">
           <h2 class="gameover-title">TRÒ CHƠI KẾT THÚC</h2>
-
+          <div id="gameOverSummaryBox" class="run-summary-card sci-box"></div>
           <div class="gameover-actions">
             <button id="restartBtn" class="btn-primary" type="button">CHƠI LẠI</button>
             <button id="mainMenuFromGameOverBtn" class="btn-secondary" type="button">MÀN HÌNH CHÍNH</button>
@@ -196,11 +315,9 @@
         </div>
 
         <!-- Màn hình Chiến thắng (Victory) -->
-        <div id="victoryScreen" class="overlay">
-          <div class="title-badge victory-badge">CHIẾN DỊCH HOÀN TẤT</div>
+        <div id="victoryScreen" class="overlay end-overlay">
           <h2 class="victory-title">CHIẾN THẮNG!</h2>
-          <p id="victorySummary" class="subtitle victory-summary"></p>
-
+          <div id="victorySummaryBox" class="run-summary-card sci-box"></div>
           <div class="victory-actions">
             <button id="victoryRestartBtn" class="btn-primary" type="button">CHƠI LẠI</button>
             <button id="mainMenuFromVictoryBtn" class="btn-secondary" type="button">MÀN HÌNH CHÍNH</button>
@@ -208,10 +325,10 @@
         </div>
       </main>
 
-      <!-- Bảng thông số bên phải (chỉ hiện trên màn hình PC rộng) -->
+      <!-- Bảng trạng thái bên phải (chỉ hiện trên màn hình PC rộng) -->
       <aside class="arcade-panel arcade-panel-right" aria-label="Trạng thái chiến đấu PC">
         <div class="panel-header">
-          <span class="panel-dot pulse"></span>
+          <span class="panel-dot"></span>
           <span>TRẠNG THÁI CHIẾN ĐẤU</span>
         </div>
 

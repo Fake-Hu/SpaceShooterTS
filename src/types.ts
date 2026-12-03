@@ -1,6 +1,3 @@
-// Chỉ còn dùng cho AchievementRunState (thành tựu "hard_300"). Selector độ khó đã bỏ ở GĐ0.
-type DifficultyId = "easy" | "normal" | "hard";
-
 export interface MusicTrack {
   id: string;
   title: string;
@@ -50,14 +47,28 @@ export interface PlayerStats {
 
 export type GameState = "start" | "playing" | "paused" | "gameover";
 export type ScreenState =
+  | "intro"
   | "resetPrompt"
   | "start"
+  | "guide"
+  | "achievements"
   | "playing"
   | "paused"
   | "levelUp"
   | "settings"
+  | "devTools"
   | "gameover"
   | "victory";
+
+export type ShipId =
+  | "vanguard"
+  | "carrier"
+  | "inferno"
+  | "prism"
+  | "volt"
+  | "railgun";
+
+export type PowerUpKind = "heal" | "atkBoost" | "invincible";
 
 // GĐ4 (ROGUELITE_PLAN §8, §9): Hạt EXP, cấp độ và khung thẻ kỹ năng.
 export type ExpOrbSize = "small" | "medium" | "large";
@@ -69,6 +80,19 @@ export type SkillId =
   | "energyOrb"
   | "electricShock"
   | "sniperShot";
+
+export interface ShipSpec {
+  id: ShipId;
+  name: string;
+  role: string;
+  desc: string;
+  skillId: SkillId;
+  accentColor: string;
+  glowColor: string;
+  hullLight: string;
+  hullDark: string;
+  accentHex: number;
+}
 
 export type PendingCardMode = "cards" | "attributes" | "dual";
 
@@ -96,10 +120,18 @@ export interface SkillEffect {
   durationAddSec?: number;
 }
 
+type SkillAttrTone = "mechanic" | "buff" | "debuff";
+
+export interface SkillAttrDetailLine {
+  text: string;
+  tone: SkillAttrTone;
+}
+
 export interface SkillAttrOption {
   id: string;
   name: string;
   desc: string;
+  lines?: readonly SkillAttrDetailLine[];
   effect?: SkillEffect;
 }
 
@@ -184,15 +216,18 @@ export interface AchievementStats {
   kills: number;
   bosses: number;
   powerups: number;
-  blocks: number;
   games: number;
+  dodges: number;
+  milestones: number;
+  victories: number;
 }
 
 export interface AchievementRunState {
-  score: number;
-  wave: number;
+  level: number;
+  runClockMs: number;
   hit: boolean;
-  difficulty: DifficultyId;
+  bossKilled: boolean;
+  victory: boolean;
 }
 
 export interface Achievement {
@@ -201,4 +236,40 @@ export interface Achievement {
   title: string;
   desc: string;
   test: (stats: AchievementStats, run: AchievementRunState) => boolean;
+}
+
+export type RawStatField = keyof PlayerStats | "sharedCdrRaw";
+
+export interface OwnedSkillSummary {
+  id: SkillId;
+  name: string;
+  level: number;
+  maxLevel: number;
+  damageMultiplier: number;
+  quantity: number;
+  cooldownSec: number;
+  chosenAttrNames: string[];
+  dualPickLabels: string[];
+}
+
+export interface RunSnapshot {
+  selectedShip: ShipId;
+  runClockMs: number;
+  runKills: number;
+  bossCount: number;
+  playerLevel: number;
+  levelUpQueue: number;
+  playerHp: number;
+  playerMaxHp: number;
+  stats: PlayerStats;
+  effectiveExpEfficiency: number;
+  effectiveAtk: number;
+  addedAtk: number;
+  atkBoostActive: boolean;
+  atkBoostRemainingSec: number;
+  invincibleRemainingSec: number;
+  sharedCdrRaw: number;
+  effectiveSharedCdrRaw: number;
+  devGodMode: boolean;
+  skills: OwnedSkillSummary[];
 }

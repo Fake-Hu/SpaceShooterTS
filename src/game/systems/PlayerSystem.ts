@@ -1,8 +1,14 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
+import { SHIPS } from "../../data/ships";
 import type { InputState } from "../../types";
 import { calculateEnemyHitDamage } from "../formulas";
-import { FX_MUZZLE_TEXTURE_KEY, FX_THRUSTER_TEXTURE_KEY, PLAYER_TEXTURE_KEY } from "../textures";
+import {
+  FX_MUZZLE_TEXTURE_KEY,
+  FX_THRUSTER_TEXTURE_KEY,
+  PLAYER_TEXTURE_KEY,
+  playerTextureKey
+} from "../textures";
 import type { GameContext, InputAction } from "./GameContext";
 
 export interface ShipPose {
@@ -37,6 +43,7 @@ export class PlayerSystem {
   readonly sprite: Phaser.Physics.Arcade.Sprite;
   private readonly thruster: Phaser.GameObjects.Image;
   private readonly muzzle: Phaser.GameObjects.Image;
+  private readonly shieldRing: Phaser.GameObjects.Graphics;
 
   private muzzleUntil = 0;
   private hitFlashUntil = 0;
@@ -84,6 +91,17 @@ export class PlayerSystem {
       .setBlendMode("ADD")
       .setDepth(6)
       .setVisible(false);
+
+    const shieldRadius = Math.max(GAME_CONFIG.PLAYER.WIDTH, GAME_CONFIG.PLAYER.HEIGHT) * 0.62;
+    this.shieldRing = scene.add
+      .graphics()
+      .setDepth(7)
+      .setBlendMode("ADD")
+      .setVisible(false);
+    this.shieldRing.lineStyle(2.4, 0x38bdf8, 0.85);
+    this.shieldRing.strokeCircle(0, 0, shieldRadius);
+    this.shieldRing.lineStyle(1.4, 0xe879f9, 0.55);
+    this.shieldRing.strokeCircle(0, 0, shieldRadius - 5);
 
     scene.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.ctx.gameState !== "playing") return;
@@ -143,12 +161,14 @@ export class PlayerSystem {
     this.sprite.setRotation(0);
     this.thruster.setVisible(false);
     this.muzzle.setVisible(false);
+    this.shieldRing.setVisible(false);
   }
 
   hide(): void {
     this.sprite.setVisible(false);
     this.thruster.setVisible(false);
     this.muzzle.setVisible(false);
+    this.shieldRing.setVisible(false);
   }
 
   // Nhặt hạt EXP: tàu phình nhẹ rồi thu về (PLAYER.MICRO_PULSE_*), cùng cách với hit punch của quái.
@@ -182,6 +202,7 @@ export class PlayerSystem {
 
   initRun(): void {
     const c = this.ctx;
+    const ship = SHIPS[c.selectedShip];
     c.playerMaxHp = GAME_CONFIG.PLAYER.MAX_HP;
     c.playerHp = c.playerMaxHp;
     this.muzzleUntil = 0;
@@ -190,9 +211,14 @@ export class PlayerSystem {
     this.dragDeltaX = 0;
     this.dragDeltaY = 0;
     c.invincibleUntil = 0;
+    c.powerupInvincibleUntil = 0;
+    c.atkBoostUntil = 0;
 
     const W = this.scene.scale.width;
     const H = this.scene.scale.height;
+    this.sprite.setTexture(playerTextureKey(c.selectedShip));
+    this.thruster.setTint(ship.accentHex);
+    this.muzzle.setTint(ship.accentHex);
     this.sprite.setPosition(W / 2, H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40);
     this.pulseStartMs = -1;
     this.sprite.setScale(1);
@@ -201,6 +227,7 @@ export class PlayerSystem {
       this.isHitFlashing = false;
       this.sprite.clearTint();
     }
+    this.shieldRing.setVisible(false);
     this.sprite.setVisible(true);
     (this.sprite.body as Phaser.Physics.Arcade.Body).enable = true;
   }
@@ -319,17 +346,33 @@ export class PlayerSystem {
       this.muzzle.setVisible(false);
     }
 
+    const shieldActive = c.devGodMode || c.simTime < c.powerupInvincibleUntil;
+    if (shieldActive) {
+      const shieldPulse = 1 + 0.045 * Math.sin(c.simTime * 0.008);
+      const shieldAlpha = 0.65 + 0.25 * Math.sin(c.simTime * 0.011);
+      this.shieldRing
+        .setPosition(this.sprite.x, this.sprite.y)
+        .setScale(shieldPulse)
+        .setAlpha(shieldAlpha)
+        .setVisible(true);
+    } else if (this.shieldRing.visible) {
+      this.shieldRing.setVisible(false);
+    }
+
     this.dragDeltaX = 0;
     this.dragDeltaY = 0;
   }
 
   handleHit(source: PlayerHitSource, callbacks: PlayerHitCallbacks): PlayerHitResult {
     const c = this.ctx;
-    if (c.simTime < c.invincibleUntil) return "ignored";
+    if (c.devGodMode || c.simTime < c.powerupInvincibleUntil || c.simTime < c.invincibleUntil) {
+      return "ignored";
+    }
 
     if (c.stats.rollDodge(Math.random())) {
       // Né thành công: bất tử ngắn (nhấp nháy), đồng thời tránh tung né lại mỗi frame khi quái còn chồng lên tàu.
       c.invincibleUntil = c.simTime + GAME_CONFIG.PLAYER.DODGE_INVINCIBLE_MS;
+      c.ui.achievements.notify("dodge");
       callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, "NÉ", "#38bdf8");
       return "dodged";
     }

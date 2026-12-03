@@ -1,11 +1,15 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
 import { ENEMY_SHAPES, ENEMY_SPECS } from "../data/enemies";
-import type { EnemyShape, ExpOrbSize } from "../types";
+import { DEFAULT_SHIP_ID, SHIP_IDS } from "../data/ships";
+import type { EnemyShape, EnemyTier, ExpOrbSize, PowerUpKind, ShipId } from "../types";
 import { drawEnemyShape } from "./enemyShape";
 import { drawShipShape } from "./shipShape";
 
-export const PLAYER_TEXTURE_KEY = "ship_player";
+export function playerTextureKey(shipId: ShipId = DEFAULT_SHIP_ID): string {
+  return `ship_player_${shipId}`;
+}
+export const PLAYER_TEXTURE_KEY = playerTextureKey(DEFAULT_SHIP_ID);
 export const BULLET_TEXTURE_KEY = "bullet_player";
 export const BULLET_WOLFRAM_TEXTURE_KEY = "bullet_wolfram";
 export const BULLET_SMG_TEXTURE_KEY = "bullet_smg";
@@ -41,18 +45,24 @@ export const SKILL_ENERGY_ORB_MAGNETIC_KEY = "skill_energy_orb_magnetic";
 export const SKILL_ENERGY_ORB_FLARE_KEY = "skill_energy_orb_flare";
 export const SKILL_ENERGY_ORB_CHARGED_KEY = "skill_energy_orb_charged";
 
-export function enemyTextureKey(shape: EnemyShape, hit = false): string {
-  return hit ? `enemy_${shape}_hit` : `enemy_${shape}`;
+export function enemyTextureKey(shape: EnemyShape, tier: EnemyTier = "normal", hit = false): string {
+  const tierSuffix = tier === "elite" ? "_elite" : tier === "super" ? "_super" : "";
+  return hit ? `enemy_${shape}${tierSuffix}_hit` : `enemy_${shape}${tierSuffix}`;
 }
 
 // Bản cảnh báo telegraph (đổi màu + glow viền), nhấp nháy xen kẽ với bản thường.
-export function enemyWarnTextureKey(shape: EnemyShape): string {
-  return `enemy_${shape}_warn`;
+export function enemyWarnTextureKey(shape: EnemyShape, tier: EnemyTier = "normal"): string {
+  const tierSuffix = tier === "elite" ? "_elite" : tier === "super" ? "_super" : "";
+  return `enemy_${shape}${tierSuffix}_warn`;
 }
 
 // Hạt EXP 3 cỡ (GĐ4, §8.1): small = cyan, medium = thoi vàng neon, large = đa giác tím/đỏ.
 export function expOrbTextureKey(size: ExpOrbSize): string {
   return `exp_orb_${size}`;
+}
+
+export function powerUpTextureKey(kind: PowerUpKind): string {
+  return `powerup_${kind}`;
 }
 
 const ENEMY_FILL = "rgba(2, 6, 23, 0.85)";
@@ -74,20 +84,22 @@ function createCanvasTexture(
 }
 
 export function generateGameTextures(scene: Phaser.Scene): void {
-  // 1. Phi thuyền người chơi (giáp phân mảng Nova Drift + lõi trắng, lửa đẩy vẽ tách bằng sprite động)
+  // 1. 6 mẫu phi thuyền người chơi (giáp phân mảng Nova Drift + lõi trắng)
   const player = GAME_CONFIG.PLAYER;
   const playerPad = player.TEXTURE_PAD;
-  createCanvasTexture(
-    scene,
-    PLAYER_TEXTURE_KEY,
-    player.WIDTH + playerPad * 2,
-    player.HEIGHT + playerPad * 2,
-    (ctx) => {
-      ctx.translate(playerPad, playerPad);
-      ctx.scale(player.SCALE, player.SCALE);
-      drawShipShape(ctx, 0, 0, player.BASE_WIDTH, player.BASE_HEIGHT);
-    }
-  );
+  for (const shipId of SHIP_IDS) {
+    createCanvasTexture(
+      scene,
+      playerTextureKey(shipId),
+      player.WIDTH + playerPad * 2,
+      player.HEIGHT + playerPad * 2,
+      (ctx) => {
+        ctx.translate(playerPad, playerPad);
+        ctx.scale(player.SCALE, player.SCALE);
+        drawShipShape(ctx, 0, 0, player.BASE_WIDTH, player.BASE_HEIGHT, shipId);
+      }
+    );
+  }
 
   // 2. Đạn người chơi (hào quang ADD rực sáng, cánh năng lượng, sợi lõi trắng nóng + đuôi plasma)
   const b = GAME_CONFIG.BULLET;
@@ -200,43 +212,79 @@ export function generateGameTextures(scene: Phaser.Scene): void {
   drawBoltVariant(BULLET_SCATTER_TEXTURE_KEY, "#facc15", "250, 204, 21");
   drawBoltVariant(BULLET_RAPID_TEXTURE_KEY, "#f43f5e", "244, 63, 94");
 
-  // 3. Quái (4 hình neon; mỗi hình có bản bình thường, bản nháy trắng khi trúng đạn và bản cảnh báo telegraph)
+  // 3. Quái (4 hình neon x 3 bậc: normal, elite [tím #c084fc], super [đỏ #ef4444])
   const enemyPad = GAME_CONFIG.ENEMY.TEXTURE_PAD;
+  const enemyTiers: EnemyTier[] = ["normal", "elite", "super"];
+  const tierColorMap: Record<"elite" | "super", string> = {
+    elite: "#c084fc", // Tím neon nhận diện Tinh Anh
+    super: "#ef4444"  // Đỏ neon nhận diện Siêu Cấp
+  };
+
   for (const shape of ENEMY_SHAPES) {
     const { WIDTH, HEIGHT } = GAME_CONFIG.ENEMY.SIZE[shape];
     const texW = WIDTH + enemyPad * 2;
     const texH = HEIGHT + enemyPad * 2;
     const labelOffsetY = GAME_CONFIG.ENEMY.HP_LABEL_OFFSET_Y[shape];
-    createCanvasTexture(scene, enemyTextureKey(shape), texW, texH, (ctx) => {
-      drawEnemyShape(ctx, shape, WIDTH, HEIGHT, enemyPad, ENEMY_SPECS[shape].color, ENEMY_FILL, labelOffsetY);
-    });
-    createCanvasTexture(scene, enemyTextureKey(shape, true), texW, texH, (ctx) => {
-      drawEnemyShape(
-        ctx,
-        shape,
-        WIDTH,
-        HEIGHT,
-        enemyPad,
-        ENEMY_SPECS[shape].color,
-        ENEMY_FILL,
-        labelOffsetY,
-        GAME_CONFIG.ENEMY.HIT_FLASH_STRENGTH
-      );
-    });
-    createCanvasTexture(scene, enemyWarnTextureKey(shape), texW, texH, (ctx) => {
-      drawEnemyShape(
-        ctx,
-        shape,
-        WIDTH,
-        HEIGHT,
-        enemyPad,
-        GAME_CONFIG.ENEMY.BEHAVIOR.TELEGRAPH_COLOR,
-        ENEMY_FILL,
-        labelOffsetY,
-        0,
-        GAME_CONFIG.ENEMY.BEHAVIOR.TELEGRAPH_GLOW_BLUR
-      );
-    });
+
+    for (const tier of enemyTiers) {
+      const baseColor = ENEMY_SPECS[shape].color;
+      const outlineColor =
+        tier === "normal"
+          ? undefined
+          : tier === "elite"
+            ? tierColorMap.elite
+            : tierColorMap.super;
+      const strokeBonus = tier === "super" ? 1.4 : tier === "elite" ? 0.8 : 0;
+
+      createCanvasTexture(scene, enemyTextureKey(shape, tier), texW, texH, (ctx) => {
+        drawEnemyShape(
+          ctx,
+          shape,
+          WIDTH,
+          HEIGHT,
+          enemyPad,
+          baseColor,
+          ENEMY_FILL,
+          labelOffsetY,
+          0,
+          undefined,
+          strokeBonus,
+          outlineColor
+        );
+      });
+      createCanvasTexture(scene, enemyTextureKey(shape, tier, true), texW, texH, (ctx) => {
+        drawEnemyShape(
+          ctx,
+          shape,
+          WIDTH,
+          HEIGHT,
+          enemyPad,
+          baseColor,
+          ENEMY_FILL,
+          labelOffsetY,
+          GAME_CONFIG.ENEMY.HIT_FLASH_STRENGTH,
+          undefined,
+          strokeBonus,
+          outlineColor
+        );
+      });
+      createCanvasTexture(scene, enemyWarnTextureKey(shape, tier), texW, texH, (ctx) => {
+        drawEnemyShape(
+          ctx,
+          shape,
+          WIDTH,
+          HEIGHT,
+          enemyPad,
+          GAME_CONFIG.ENEMY.BEHAVIOR.TELEGRAPH_COLOR,
+          ENEMY_FILL,
+          labelOffsetY,
+          0,
+          GAME_CONFIG.ENEMY.BEHAVIOR.TELEGRAPH_GLOW_BLUR,
+          strokeBonus,
+          outlineColor
+        );
+      });
+    }
   }
 
   // 5. Đạn địch (hào quang neon + vòng sáng + lõi trắng rực kiểu Nova Drift)
@@ -621,41 +669,42 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.fill();
   });
 
-  // 12. Hạt EXP phong cách Nova Drift (lõi trắng nóng + viền neon rực)
-  // Small: chấm sáng cyan (#22d3ee)
+  // 12. Hạt EXP dịu nhẹ (lõi và hào quang làm nhạt hơn ở Juice-2 để không chói bloom)
+  // Small: chấm sáng cyan dịu (#22d3ee)
   createCanvasTexture(scene, expOrbTextureKey("small"), 24, 24, (ctx) => {
     const c = 12;
     const halo = ctx.createRadialGradient(c, c, 1, c, c, c);
-    halo.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-    halo.addColorStop(0.32, "rgba(34, 211, 238, 0.85)");
-    halo.addColorStop(0.65, "rgba(34, 211, 238, 0.25)");
+    halo.addColorStop(0, "rgba(255, 255, 255, 0.58)");
+    halo.addColorStop(0.32, "rgba(34, 211, 238, 0.42)");
+    halo.addColorStop(0.65, "rgba(34, 211, 238, 0.12)");
     halo.addColorStop(1, "rgba(34, 211, 238, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, 24, 24);
 
     ctx.save();
-    ctx.strokeStyle = "#22d3ee";
-    ctx.shadowColor = "#22d3ee";
-    ctx.shadowBlur = 5;
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.72)";
+    ctx.shadowColor = "rgba(34, 211, 238, 0.55)";
+    ctx.shadowBlur = 2;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(c, c, 5, 0, Math.PI * 2);
+    ctx.arc(c, c, 4.8, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = "#ffffff";
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
     ctx.beginPath();
-    ctx.arc(c, c, 2.7, 0, Math.PI * 2);
+    ctx.arc(c, c, 2.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   });
 
-  // Medium: thoi vàng neon (#facc15)
+  // Medium: thoi vàng dịu (#facc15)
   createCanvasTexture(scene, expOrbTextureKey("medium"), 34, 34, (ctx) => {
     const c = 17;
     const r = 9.5;
     const halo = ctx.createRadialGradient(c, c, 1, c, c, c);
-    halo.addColorStop(0, "rgba(255, 255, 255, 0.8)");
-    halo.addColorStop(0.4, "rgba(250, 204, 21, 0.55)");
+    halo.addColorStop(0, "rgba(255, 255, 255, 0.52)");
+    halo.addColorStop(0.4, "rgba(250, 204, 21, 0.32)");
     halo.addColorStop(1, "rgba(250, 204, 21, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, 34, 34);
@@ -671,29 +720,29 @@ export function generateGameTextures(scene: Phaser.Scene): void {
 
     ctx.save();
     traceDiamond(r);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.68)";
     ctx.fill();
-    ctx.strokeStyle = "#facc15";
-    ctx.shadowColor = "#facc15";
-    ctx.shadowBlur = 6;
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.75)";
+    ctx.shadowColor = "rgba(250, 204, 21, 0.55)";
+    ctx.shadowBlur = 3;
+    ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    traceDiamond(r * 0.48);
-    ctx.fillStyle = "#ffffff";
+    traceDiamond(r * 0.44);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
     ctx.fill();
     ctx.restore();
   });
 
-  // Large: đa giác lục giác tím/đỏ (#c084fc / #fb7185)
+  // Large: đa giác lục giác tím/đỏ dịu (#c084fc / #fb7185)
   createCanvasTexture(scene, expOrbTextureKey("large"), 44, 44, (ctx) => {
     const c = 22;
     const r = 13;
     const halo = ctx.createRadialGradient(c, c, 2, c, c, c);
-    halo.addColorStop(0, "rgba(255, 255, 255, 0.75)");
-    halo.addColorStop(0.4, "rgba(192, 132, 252, 0.55)");
-    halo.addColorStop(0.7, "rgba(251, 113, 133, 0.25)");
+    halo.addColorStop(0, "rgba(255, 255, 255, 0.5)");
+    halo.addColorStop(0.4, "rgba(192, 132, 252, 0.32)");
+    halo.addColorStop(0.7, "rgba(251, 113, 133, 0.14)");
     halo.addColorStop(1, "rgba(251, 113, 133, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, 44, 44);
@@ -713,23 +762,23 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.save();
     traceHex(r);
     const fillGrad = ctx.createLinearGradient(c - r, c - r, c + r, c + r);
-    fillGrad.addColorStop(0, "rgba(192, 132, 252, 0.7)");
-    fillGrad.addColorStop(1, "rgba(251, 113, 133, 0.7)");
+    fillGrad.addColorStop(0, "rgba(192, 132, 252, 0.4)");
+    fillGrad.addColorStop(1, "rgba(251, 113, 133, 0.4)");
     ctx.fillStyle = fillGrad;
     ctx.fill();
 
     const edgeGrad = ctx.createLinearGradient(c - r, c - r, c + r, c + r);
-    edgeGrad.addColorStop(0, "#c084fc");
-    edgeGrad.addColorStop(1, "#fb7185");
+    edgeGrad.addColorStop(0, "rgba(192, 132, 252, 0.78)");
+    edgeGrad.addColorStop(1, "rgba(251, 113, 133, 0.78)");
     ctx.strokeStyle = edgeGrad;
-    ctx.shadowColor = "#c084fc";
-    ctx.shadowBlur = 7;
-    ctx.lineWidth = 2.4;
+    ctx.shadowColor = "rgba(192, 132, 252, 0.55)";
+    ctx.shadowBlur = 3;
+    ctx.lineWidth = 2.1;
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    traceHex(r * 0.45);
-    ctx.fillStyle = "#ffffff";
+    traceHex(r * 0.42);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.74)";
     ctx.fill();
     ctx.restore();
   });
@@ -925,4 +974,117 @@ export function generateGameTextures(scene: Phaser.Scene): void {
   drawEnergyOrbVariant(SKILL_ENERGY_ORB_MAGNETIC_KEY, "#e879f9", "192, 132, 252");
   drawEnergyOrbVariant(SKILL_ENERGY_ORB_FLARE_KEY, "#fb7185", "249, 115, 22");
   drawEnergyOrbVariant(SKILL_ENERGY_ORB_CHARGED_KEY, "#67e8f9", "56, 189, 248");
+
+  // 14. 3 vật phẩm Power-up mới (GĐ6, §8.3): Hồi máu, Tăng tấn công, Bất tử
+  const puPx = GAME_CONFIG.POWERUPS.TEXTURE_PX;
+  const puC = puPx / 2;
+  const traceHex = (ctx: CanvasRenderingContext2D, radius: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 3) * i - Math.PI / 2;
+      const px = puC + Math.cos(ang) * radius;
+      const py = puC + Math.sin(ang) * radius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
+  // Hồi máu (xanh ngọc + chữ thập trắng)
+  createCanvasTexture(scene, powerUpTextureKey("heal"), puPx, puPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(puC, puC, 2, puC, puC, puC);
+    glow.addColorStop(0, "rgba(74, 222, 128, 0.5)");
+    glow.addColorStop(0.65, "rgba(34, 197, 94, 0.2)");
+    glow.addColorStop(1, "rgba(34, 197, 94, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, puPx, puPx);
+
+    traceHex(ctx, puC * 0.62);
+    ctx.fillStyle = "rgba(5, 46, 22, 0.9)";
+    ctx.fill();
+    ctx.strokeStyle = "#4ade80";
+    ctx.shadowColor = "#4ade80";
+    ctx.shadowBlur = 7;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.shadowBlur = 4;
+    ctx.shadowColor = "#ffffff";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(puC - 2.4, puC - 8, 4.8, 16);
+    ctx.fillRect(puC - 8, puC - 2.4, 16, 4.8);
+    ctx.restore();
+  });
+
+  // Tăng tấn công (cam vàng + mũi tên đôi hướng lên)
+  createCanvasTexture(scene, powerUpTextureKey("atkBoost"), puPx, puPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(puC, puC, 2, puC, puC, puC);
+    glow.addColorStop(0, "rgba(251, 146, 60, 0.55)");
+    glow.addColorStop(0.65, "rgba(249, 115, 22, 0.2)");
+    glow.addColorStop(1, "rgba(249, 115, 22, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, puPx, puPx);
+
+    traceHex(ctx, puC * 0.62);
+    ctx.fillStyle = "rgba(45, 16, 4, 0.9)";
+    ctx.fill();
+    ctx.strokeStyle = "#fb923c";
+    ctx.shadowColor = "#f97316";
+    ctx.shadowBlur = 7;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.shadowBlur = 4;
+    ctx.shadowColor = "#fde047";
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(puC - 6.5, puC + 1);
+    ctx.lineTo(puC, puC - 6.5);
+    ctx.lineTo(puC + 6.5, puC + 1);
+    ctx.moveTo(puC - 5.5, puC + 7);
+    ctx.lineTo(puC, puC + 0.5);
+    ctx.lineTo(puC + 5.5, puC + 7);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Bất tử (xanh dương/tím + khiên sáng trắng)
+  createCanvasTexture(scene, powerUpTextureKey("invincible"), puPx, puPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(puC, puC, 2, puC, puC, puC);
+    glow.addColorStop(0, "rgba(56, 189, 248, 0.55)");
+    glow.addColorStop(0.65, "rgba(192, 132, 252, 0.22)");
+    glow.addColorStop(1, "rgba(192, 132, 252, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, puPx, puPx);
+
+    traceHex(ctx, puC * 0.62);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 4;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(puC, puC - 8);
+    ctx.lineTo(puC + 6.8, puC - 4.5);
+    ctx.lineTo(puC + 5.5, puC + 3);
+    ctx.lineTo(puC, puC + 8.5);
+    ctx.lineTo(puC - 5.5, puC + 3);
+    ctx.lineTo(puC - 6.8, puC - 4.5);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  });
 }

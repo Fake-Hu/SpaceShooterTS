@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SKILL_SPECS, type SkillSpec } from "../data/skills";
+import { GAME_CONFIG } from "../config";
+import { ACHIEVEMENTS } from "../data/achievements";
+import { SHIPS, SHIP_IDS } from "../data/ships";
+import { SKILL_IDS, SKILL_SPECS, type SkillSpec } from "../data/skills";
 import type { OwnedSkillState } from "../types";
 import {
   applyExpGain,
@@ -187,7 +190,7 @@ describe("calculateEnemyHp (§6.2)", () => {
     expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(2080);
   });
 
-  it("gives about 45,700 HP to the first boss at minute 4 (temporary value)", () => {
+  it("gives about 36,558 HP to the first boss at minute 4 (temporary value)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -195,7 +198,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 15,
       bossesPassed: 0
     });
-    expect(hp).toBe(45698);
+    expect(hp).toBe(36558);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -280,20 +283,20 @@ describe("calculateEnemySpeedMultiplier with the current tuning (§6.1)", () => 
 });
 
 describe("calculateSpawnInterval", () => {
-  // Khớp GAME_CONFIG.SPAWN.BAG_SPAWN_TIERS hiện tại: 0-5 quái 500ms, 6-10 quái 1500ms, 11-17 quái 2000ms.
+  // Khớp GAME_CONFIG.SPAWN.BAG_SPAWN_TIERS hiện tại: 0-5 quái 300ms, 6-10 quái 1000ms, 11-17 quái 1700ms.
   const tiers = [
-    { MAX_ALIVE: 5, MS: 500 },
-    { MAX_ALIVE: 10, MS: 1500 },
-    { MAX_ALIVE: 18, MS: 2000 }
+    { MAX_ALIVE: 5, MS: 300 },
+    { MAX_ALIVE: 10, MS: 1000 },
+    { MAX_ALIVE: 18, MS: 1700 }
   ];
 
   it("picks the interval of the first tier that fits", () => {
-    expect(calculateSpawnInterval(0, tiers)).toBe(500);
-    expect(calculateSpawnInterval(5, tiers)).toBe(500);
-    expect(calculateSpawnInterval(6, tiers)).toBe(1500);
-    expect(calculateSpawnInterval(10, tiers)).toBe(1500);
-    expect(calculateSpawnInterval(11, tiers)).toBe(2000);
-    expect(calculateSpawnInterval(17, tiers)).toBe(2000);
+    expect(calculateSpawnInterval(0, tiers)).toBe(300);
+    expect(calculateSpawnInterval(5, tiers)).toBe(300);
+    expect(calculateSpawnInterval(6, tiers)).toBe(1000);
+    expect(calculateSpawnInterval(10, tiers)).toBe(1000);
+    expect(calculateSpawnInterval(11, tiers)).toBe(1700);
+    expect(calculateSpawnInterval(17, tiers)).toBe(1700);
   });
 
   it("stops spawning at the cap of the last tier", () => {
@@ -447,9 +450,10 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(stats.attrs.size).toBe(0);
   });
 
-  it("applies the chosen attribute, treating cooldownSlow as a separate multiplier (no soft lock)", () => {
+  it("applies the chosen attribute, keeping attribute damageBonus separate from upgrade damageBonus", () => {
     const stats = resolveSkillStats(spec, owned(5, { 5: "heavy" }));
-    expect(stats.damageMultiplier).toBeCloseTo(2.8, 6);
+    // upgradeDamageBonus = +1.0 (Lv3) -> x2.0; attrDamageBonus = +0.8 (heavy) -> x1.8 => 3.6.
+    expect(stats.damageMultiplier).toBeCloseTo(3.6, 6);
     expect(stats.sizeMul).toBeCloseTo(2.5, 6);
     expect(stats.speedMul).toBeCloseTo(2.2, 6);
     // 0,425s x (1 + 0,5) = 637,5ms.
@@ -542,10 +546,10 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
       SKILL_SPECS.energyBolt,
       owned(9, { 5: "wolfram", 9: "scatter" }, { 6: 0, 7: 1 })
     );
-    // qty: (1 + 1 + 1) * 3 = 9; dmg: 1.0 * (1 + 0.2 + 0.8 + 1.0 + 0.5) = 3.5
+    // qty: (1 + 1 + 1) * 3 = 9; upgradeDmg: 1 + 0.2 + 1.0 = 2.2; attrDmg: 1 + 0.8 + 0.5 = 2.3 => 5.06
     // baseCooldown: 0.5 - 0.075 - 0.075 + 2.5 = 2.85s; cooldownSlow = 0.5 => 2.85 * 1.5 = 4.275s
     expect(boltLv9.quantity).toBe(9);
-    expect(boltLv9.damageMultiplier).toBeCloseTo(3.5, 6);
+    expect(boltLv9.damageMultiplier).toBeCloseTo(5.06, 6);
     expect(boltLv9.sizeMul).toBeCloseTo(2.5, 6);
     expect(boltLv9.speedMul).toBeCloseTo(2.2, 6);
     expect(boltLv9.cooldownMs).toBeCloseTo(4275, 3);
@@ -565,7 +569,8 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
       owned(9, { 5: "homing", 9: "detonator" }, { 6: 1, 7: 1 })
     );
     expect(boltHomingDetonator.quantity).toBe(3);
-    expect(boltHomingDetonator.damageMultiplier).toBeCloseTo(1 + 0.2 + 1 + 1 + 0.8, 6);
+    // upgradeDmg: 1 + 0.2 + 1 + 1 = 3.2; attrDmg: 1 + 0.8 = 1.8 => 5.76
+    expect(boltHomingDetonator.damageMultiplier).toBeCloseTo(3.2 * 1.8, 6);
     expect(boltHomingDetonator.attrs.has("homing")).toBe(true);
     expect(boltHomingDetonator.attrs.has("detonator")).toBe(true);
     expect(boltHomingDetonator.cooldownMs).toBeCloseTo(1850, 3);
@@ -582,6 +587,22 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(wingmanFusion.cooldownMs).toBeCloseTo(3280, 3);
     expect(wingmanFusion.attrs.has("fusion")).toBe(true);
 
+    const fireBombGas = resolveSkillStats(SKILL_SPECS.fireBomb, owned(7, { 7: "corrosiveGas" }));
+    // upgradeDmg: 1 + 0.5 + 0.5 = 2.0; attrDmg: 1 - 0.3 = 0.7 => 2.5 * 2.0 * 0.7 = 3.5
+    expect(fireBombGas.damageMultiplier).toBeCloseTo(3.5, 6);
+
+    const shockSuper = resolveSkillStats(SKILL_SPECS.electricShock, owned(7, { 7: "superconductor" }));
+    // dmg: 1.5 * 2.0 * 3 = 9.0; X = 0.2 -> 0.82; slow = 0.4 -> 2.0 * 0.82 * 1.4 = 2.296s
+    expect(shockSuper.damageMultiplier).toBeCloseTo(9, 6);
+    expect(shockSuper.sizeMul).toBeCloseTo(2, 6);
+    expect(shockSuper.cooldownMs).toBeCloseTo(2296, 3);
+
+    const shockHigh = resolveSkillStats(SKILL_SPECS.electricShock, owned(7, { 7: "highVoltage" }));
+    // Công Suất Lớn: X = 0.2 + 0.15 = 0.35 -> cdrFromRaw(0.35); sát thương x2 theo tỉ lệ 50% từng dòng khi bắn
+    expect(shockHigh.rangeMul).toBeCloseTo(1, 6);
+    expect(shockHigh.damageMultiplier).toBeCloseTo(1.5 * 2.0, 6);
+    expect(shockHigh.cooldownMs).toBeCloseTo(2 * (1 - cdrFromRaw(0.35)) * 1000, 3);
+
     const sniperExcavate = resolveSkillStats(SKILL_SPECS.sniperShot, owned(7, { 7: "excavate" }));
     // dmg: 4.5 * (1 + 5*0.2) * 5 = 45; baseCd: 2 + 2 = 4s; X = 0.2 -> 0.82 => 3280ms
     expect(sniperExcavate.quantity).toBe(6);
@@ -592,6 +613,8 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(orbCharged.durationAddSec).toBeCloseTo(2.5, 6);
     expect(orbCharged.sizeMul).toBeCloseTo(1.3, 6);
     expect(orbCharged.speedMul).toBeCloseTo(0.5, 6);
+    // dmg: 2.25 * 2.0 * 0.75 = 3.375
+    expect(orbCharged.damageMultiplier).toBeCloseTo(3.375, 6);
   });
 });
 
@@ -617,5 +640,59 @@ describe("pickRunTracks", () => {
       expect(picked[0].id).not.toBe("t1");
       expect(new Set(picked.map((t) => t.id)).size).toBe(3);
     }
+  });
+});
+
+describe("GĐ6 power-up buff & 6 ships mapping", () => {
+  it("applies ATK_BOOST_CDR_RAW (0.15) into shared X without negating cooldownSlow", () => {
+    const owned: OwnedSkillState = { level: 5, chosenAttrs: { 5: "wolfram" }, dualPicks: {} };
+    // EnergyBolt Lv5 Volfram: baseCd = 0.5 - 0.075 = 0.425s; slow = 0.5; X = 0.15 -> cdrFromRaw(0.15) = 0.1 + 0.05*0.8 = 0.14
+    const resolved = resolveSkillStats(
+      SKILL_SPECS.energyBolt,
+      owned,
+      GAME_CONFIG.POWERUPS.ATK_BOOST_CDR_RAW
+    );
+    expect(resolved.cooldownMs).toBeCloseTo(0.425 * (1 - 0.14) * 1.5 * 1000, 3);
+  });
+
+  it("maps each of the 6 ships 1-to-1 to the 6 skills", () => {
+    expect(SHIP_IDS).toHaveLength(6);
+    const mappedSkills = new Set(SHIP_IDS.map((id) => SHIPS[id].skillId));
+    expect(mappedSkills.size).toBe(SKILL_IDS.length);
+    for (const skillId of SKILL_IDS) {
+      expect(mappedSkills.has(skillId)).toBe(true);
+    }
+  });
+
+  it("applies the ship Lv 2 start and x1.1 skill damage factor cleanly", () => {
+    const startLv = GAME_CONFIG.PLAYER.SHIP_START_SKILL_LEVEL;
+    const factor = GAME_CONFIG.PLAYER.SHIP_SKILL_DAMAGE_FACTOR;
+    expect(startLv).toBe(2);
+    expect(factor).toBeCloseTo(1.1, 6);
+
+    // Đạn Năng Lượng Lv2: +1 số lượng -> 1.0 * 1.1 = 1.1; Lv3: +20% damageBonus -> 1.2 * 1.1 = 1.32.
+    const boltShipLv2 = resolveSkillStats(SKILL_SPECS.energyBolt, {
+      level: startLv,
+      chosenAttrs: {},
+      dualPicks: {}
+    }, 0, factor);
+    expect(boltShipLv2.damageMultiplier).toBeCloseTo(1.1, 6);
+    expect(boltShipLv2.quantity).toBe(2);
+
+    const boltShipLv3 = resolveSkillStats(SKILL_SPECS.energyBolt, {
+      level: 3,
+      chosenAttrs: {},
+      dualPicks: {}
+    }, 0, factor);
+    expect(boltShipLv3.damageMultiplier).toBeCloseTo(1.32, 6);
+  });
+
+  it("defines 12 unique achievable roguelite achievements", () => {
+    expect(ACHIEVEMENTS).toHaveLength(12);
+    const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
+    expect(ids.size).toBe(12);
+    expect(ids.has("score_500")).toBe(false);
+    expect(ids.has("shield_master")).toBe(false);
+    expect(ids.has("victory_first")).toBe(true);
   });
 });

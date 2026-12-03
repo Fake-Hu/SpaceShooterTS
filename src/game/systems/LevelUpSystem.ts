@@ -51,12 +51,16 @@ export class LevelUpSystem {
     const c = this.ctx;
     const cap = GAME_CONFIG.LEVEL_CAP_TEMP;
     if (c.playerLevel >= cap) return;
-    const amount = Math.max(1, Math.round(baseAmount * (1 + c.stats.stats.expEfficiency)));
+    const eff = c.stats.getEffectiveExpEfficiency(c.playerLevel);
+    const amount = Math.max(1, Math.round(baseAmount * (1 + eff)));
     const result = applyExpGain(c.playerLevel, c.playerExp, amount, cap);
     c.playerLevel = result.level;
     c.playerExp = result.exp;
     c.expToNext = expToNextLevel(result.level);
     c.levelUpQueue += result.levelsGained;
+    if (result.levelsGained > 0) {
+      c.ui.achievements.setRunLevel(result.level);
+    }
   }
 
   // Gọi mỗi khung hình đang chơi: có lượt lên cấp chờ thì dừng game và mở màn chọn thẻ.
@@ -102,30 +106,46 @@ export class LevelUpSystem {
     }
   }
 
-  // Màn nối tiếp: chọn 1 trong 3 thuộc tính (thẻ mốc, nổi bật) hoặc chọn 1 trong 2 (không nhận cả hai).
+  // Màn nối tiếp: chọn 1 trong 3 thuộc tính (tab + chi tiết + Xác nhận) hoặc chọn 1 trong 2 (thẻ, không nhận cả hai).
   private showOptions(
     skillId: SkillId,
     level: number,
     options: readonly SkillAttrOption[],
     isAttribute: boolean
   ): void {
+    const subtitle = `${SKILL_SPECS[skillId].name} • Lv ${level}`;
+    if (isAttribute) {
+      this.ctx.ui.showAttributeOptions(
+        "CHỌN THUỘC TÍNH",
+        subtitle,
+        options.map((option) => ({
+          name: option.name,
+          desc: option.desc,
+          lines: option.lines
+        })),
+        (index) => {
+          this.cards.applyAttributeChoice(skillId, level, options[index].id);
+          this.ctx.ui.achievements.notify("milestone");
+          this.callbacks.onSkillChanged?.();
+          this.finishPick();
+        }
+      );
+      return;
+    }
+
     const views: LevelUpCardView[] = options.map((option) => ({
       title: option.name,
-      badge: isAttribute ? "THUỘC TÍNH" : "CHỌN 1/2",
+      badge: "CHỌN 1/2",
       desc: option.desc,
-      isMilestone: isAttribute,
-      isUpgrade: !isAttribute
+      isMilestone: false,
+      isUpgrade: true
     }));
     this.ctx.ui.showLevelUpCards(
-      isAttribute ? "CHỌN THUỘC TÍNH" : "CHỌN 1 TRONG 2",
-      `${SKILL_SPECS[skillId].name} • Lv ${level}`,
+      "CHỌN 1 TRONG 2",
+      subtitle,
       views,
       (index) => {
-        if (isAttribute) {
-          this.cards.applyAttributeChoice(skillId, level, options[index].id);
-        } else {
-          this.cards.applyDualChoice(skillId, level, index);
-        }
+        this.cards.applyDualChoice(skillId, level, index);
         this.callbacks.onSkillChanged?.();
         this.finishPick();
       }

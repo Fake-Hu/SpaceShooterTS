@@ -1,3 +1,5 @@
+import { GAME_CONFIG } from "../../config";
+import { SHIPS } from "../../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../../data/skills";
 import type { SkillId } from "../../types";
 import { resolveSkillStats, type ResolvedSkillStats } from "../formulas";
@@ -32,15 +34,24 @@ export class SkillSystem {
     this.refresh();
   }
 
-  // Tính lại chỉ số mọi kỹ năng đang có (gọi sau khi chọn thẻ và khi bắt đầu/kết thúc ván).
+  // Tính lại chỉ số mọi kỹ năng đang có (gọi sau khi chọn thẻ, khi buff/Dev thay đổi và khi bắt đầu/kết thúc ván).
   refresh(): void {
+    const sharedCdrRaw = this.ctx.stats.getEffectiveSharedCdrRaw();
+    const shipSkillId = SHIPS[this.ctx.selectedShip].skillId;
     this.stats.clear();
     for (const id of SKILL_IDS) {
       const owned = this.ctx.ownedSkills.get(id);
-      const resolved = owned ? resolveSkillStats(SKILL_SPECS[id], owned) : undefined;
+      const shipFactor = id === shipSkillId ? GAME_CONFIG.PLAYER.SHIP_SKILL_DAMAGE_FACTOR : 1;
+      const resolved = owned
+        ? resolveSkillStats(SKILL_SPECS[id], owned, sharedCdrRaw, shipFactor)
+        : undefined;
       if (resolved) this.stats.set(id, resolved);
       this.behaviors[id].onStatsChanged?.(resolved);
     }
+  }
+
+  getResolvedStats(id: SkillId): ResolvedSkillStats | undefined {
+    return this.stats.get(id);
   }
 
   // Gọi sau `CardSystem.reset()` để đọc đúng kỹ năng của ván mới (kể cả DEV_GRANT_SKILLS).

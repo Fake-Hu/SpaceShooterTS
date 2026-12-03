@@ -6,11 +6,42 @@ import type {
   AchievementStats
 } from "../types";
 
-export type AchievementEvent = "run_start" | "kill" | "boss_kill" | "powerup" | "shield_block" | "hit";
+export type AchievementEvent =
+  | "run_start"
+  | "kill"
+  | "boss_kill"
+  | "powerup"
+  | "dodge"
+  | "milestone"
+  | "hit"
+  | "victory";
+
+function createEmptyStats(): AchievementStats {
+  return {
+    kills: 0,
+    bosses: 0,
+    powerups: 0,
+    games: 0,
+    dodges: 0,
+    milestones: 0,
+    victories: 0
+  };
+}
+
+function createEmptyRunState(): AchievementRunState {
+  return {
+    level: 1,
+    runClockMs: 0,
+    hit: false,
+    bossKilled: false,
+    victory: false
+  };
+}
 
 export class AchievementManager {
   private onUnlock: (achievement: Achievement) => void;
   private saveTimer: number | null = null;
+  private lastClockSec = -1;
   unlocked: Record<string, boolean>;
   stats: AchievementStats;
   run: AchievementRunState;
@@ -18,11 +49,17 @@ export class AchievementManager {
   constructor(onUnlock: (achievement: Achievement) => void) {
     this.onUnlock = onUnlock;
     this.unlocked = this.load<Record<string, boolean>>(STORAGE_KEYS.ACHIEVEMENTS, {});
-    this.stats = Object.assign(
-      { kills: 0, bosses: 0, powerups: 0, blocks: 0, games: 0 },
-      this.load<Partial<AchievementStats>>(STORAGE_KEYS.ACH_STATS, {})
-    );
-    this.run = { score: 0, wave: 1, hit: false, difficulty: "normal" };
+    const saved = this.load<Partial<AchievementStats>>(STORAGE_KEYS.ACH_STATS, {});
+    this.stats = {
+      kills: saved.kills ?? 0,
+      bosses: saved.bosses ?? 0,
+      powerups: saved.powerups ?? 0,
+      games: saved.games ?? 0,
+      dodges: saved.dodges ?? 0,
+      milestones: saved.milestones ?? 0,
+      victories: saved.victories ?? 0
+    };
+    this.run = createEmptyRunState();
     window.addEventListener("pagehide", () => this.flushSave());
   }
 
@@ -48,8 +85,9 @@ export class AchievementManager {
     remove(STORAGE_KEYS.ACHIEVEMENTS);
     remove(STORAGE_KEYS.ACH_STATS);
     this.unlocked = {};
-    this.stats = { kills: 0, bosses: 0, powerups: 0, blocks: 0, games: 0 };
-    this.run = { score: 0, wave: 1, hit: false, difficulty: "normal" };
+    this.stats = createEmptyStats();
+    this.run = createEmptyRunState();
+    this.lastClockSec = -1;
   }
 
   private scheduleSave(): void {
@@ -69,19 +107,40 @@ export class AchievementManager {
   notify(event: AchievementEvent): void {
     if (event === "run_start") {
       this.stats.games += 1;
-      this.run = { score: 0, wave: 1, hit: false, difficulty: "normal" };
+      this.run = createEmptyRunState();
+      this.lastClockSec = -1;
     } else if (event === "kill") {
       this.stats.kills += 1;
     } else if (event === "boss_kill") {
       this.stats.bosses += 1;
+      this.run.bossKilled = true;
     } else if (event === "powerup") {
       this.stats.powerups += 1;
-    } else if (event === "shield_block") {
-      this.stats.blocks += 1;
+    } else if (event === "dodge") {
+      this.stats.dodges += 1;
+    } else if (event === "milestone") {
+      this.stats.milestones += 1;
     } else if (event === "hit") {
       this.run.hit = true;
+    } else if (event === "victory") {
+      this.stats.victories += 1;
+      this.run.victory = true;
     }
     this.evaluate(true);
+  }
+
+  setRunLevel(level: number): void {
+    if (level <= this.run.level) return;
+    this.run.level = level;
+    this.evaluate(false);
+  }
+
+  syncRunClock(runClockMs: number): void {
+    const sec = Math.floor(runClockMs / 1000);
+    if (sec === this.lastClockSec) return;
+    this.lastClockSec = sec;
+    this.run.runClockMs = runClockMs;
+    this.evaluate(false);
   }
 
   private evaluate(persist: boolean): void {

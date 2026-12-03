@@ -48,6 +48,7 @@ export class ExpOrbSystem {
         .image(0, 0, expOrbTextureKey("small"))
         .setDepth(3)
         .setBlendMode("ADD")
+        .setAlpha(GAME_CONFIG.EXP_ORBS.ORB_ALPHA)
         .setVisible(false);
       this.slots.push({
         image,
@@ -160,7 +161,12 @@ export class ExpOrbSystem {
     slot.vy = Math.sin(angle) * speed;
     slot.ageMs = 0;
     slot.merged = 0;
-    slot.image.setTexture(expOrbTextureKey(size)).setPosition(x, y).setScale(1).setVisible(true);
+    slot.image
+      .setTexture(expOrbTextureKey(size))
+      .setPosition(x, y)
+      .setScale(1)
+      .setAlpha(cfg.ORB_ALPHA)
+      .setVisible(true);
     this.activeCount++;
   }
 
@@ -215,7 +221,11 @@ export class ExpOrbSystem {
     const scale = (cfg.TRAIL_LEN * (0.35 + 0.65 * ratio)) / speed;
     const x = slot.image.x;
     const y = slot.image.y;
-    this.trail.lineStyle(3, cfg.TRAIL_COLORS[slot.size], 0.2 + 0.35 * ratio);
+    this.trail.lineStyle(
+      cfg.TRAIL_WIDTH_PX,
+      cfg.TRAIL_COLORS[slot.size],
+      cfg.TRAIL_ALPHA_BASE + cfg.TRAIL_ALPHA_SPEED * ratio
+    );
     this.trail.lineBetween(x, y, x - slot.vx * scale, y - slot.vy * scale);
   }
 }

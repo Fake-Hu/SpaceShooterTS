@@ -1,6 +1,7 @@
-import type Phaser from "phaser";
 import type { SoundManager } from "../../audio/sound";
 import { GAME_CONFIG } from "../../config";
+import { STORAGE_KEYS, getString } from "../../core/storage";
+import { DEFAULT_SHIP_ID, SHIPS, isValidShipId } from "../../data/ships";
 import type {
   EnemyPhase,
   EnemyShape,
@@ -8,6 +9,7 @@ import type {
   GameState,
   OwnedSkillState,
   PendingCardMode,
+  ShipId,
   SkillId
 } from "../../types";
 import type { GameUI } from "../../ui/GameUI";
@@ -74,10 +76,12 @@ export interface GameContext {
   // Chỉ số thô của người chơi trong ván (reset ở GameScene.startNewGame).
   stats: StatsSystem;
 
+  selectedShip: ShipId;
   gameState: GameState;
   simTime: number;
   // Đồng hồ trận (ms): chạy khi đang chơi và KHÔNG ở trong Boss Wave (§7).
   runClockMs: number;
+  runKills: number;
   isBossWave: boolean;
   bossWaveIndex: number;
 
@@ -93,6 +97,10 @@ export interface GameContext {
 
   autoFire: boolean;
   invincibleUntil: number;
+  // GĐ6 (§8.3, §11): thời hạn buff Power-up theo simTime & cờ bất tử Dev Mode.
+  atkBoostUntil: number;
+  powerupInvincibleUntil: number;
+  devGodMode: boolean;
 
   bossSprite: Phaser.Physics.Arcade.Sprite | null;
   bossData: BossData | null;
@@ -100,20 +108,35 @@ export interface GameContext {
   bossWarningUntil: number;
 }
 
-function createInitialOwnedSkills(): Map<SkillId, OwnedSkillState> {
+function loadSavedShip(): ShipId {
+  const saved = getString(STORAGE_KEYS.SHIP);
+  return isValidShipId(saved) ? saved : DEFAULT_SHIP_ID;
+}
+
+function createInitialOwnedSkills(shipId: ShipId): Map<SkillId, OwnedSkillState> {
   return new Map<SkillId, OwnedSkillState>([
-    ["energyBolt", { level: 1, chosenAttrs: {}, dualPicks: {} }]
+    [
+      SHIPS[shipId].skillId,
+      {
+        level: GAME_CONFIG.PLAYER.SHIP_START_SKILL_LEVEL,
+        chosenAttrs: {},
+        dualPicks: {}
+      }
+    ]
   ]);
 }
 
 export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): GameContext {
+  const selectedShip = loadSavedShip();
   return {
     soundMgr,
     ui,
     stats: new StatsSystem(),
+    selectedShip,
     gameState: "start",
     simTime: 0,
     runClockMs: 0,
+    runKills: 0,
     isBossWave: false,
     bossWaveIndex: 0,
     playerMaxHp: GAME_CONFIG.PLAYER.MAX_HP,
@@ -121,11 +144,14 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     playerLevel: 1,
     playerExp: 0,
     expToNext: expToNextLevel(1),
-    ownedSkills: createInitialOwnedSkills(),
+    ownedSkills: createInitialOwnedSkills(selectedShip),
     levelUpQueue: 0,
     pendingCardMode: "cards",
     autoFire: true,
     invincibleUntil: 0,
+    atkBoostUntil: 0,
+    powerupInvincibleUntil: 0,
+    devGodMode: false,
     bossSprite: null,
     bossData: null,
     bossCount: 0,

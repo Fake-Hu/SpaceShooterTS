@@ -1,7 +1,7 @@
 import { GAME_CONFIG } from "../config";
 import { STORAGE_KEYS, getString, setString } from "../core/storage";
 import { pickRunTracks } from "../game/formulas";
-import type { MusicTrack } from "../types";
+import type { EnemyTier, MusicTrack, PowerUpKind } from "../types";
 
 declare global {
   interface Window {
@@ -9,15 +9,31 @@ declare global {
   }
 }
 
+type EnergyBoltSoundVariant =
+  | "normal"
+  | "wolfram"
+  | "smg"
+  | "homing"
+  | "detonator"
+  | "scatter"
+  | "rapid";
+type SniperSoundVariant = "normal" | "stardust" | "carpet" | "excavate";
+type ElectricSoundVariant = "normal" | "induction" | "highVoltage" | "superconductor" | "miniZap";
+type BlastSoundVariant = "detonator" | "bomb" | "thermo" | "fireworks" | "flare";
+type WingmanSoundVariant = "normal" | "fusion" | "swarm";
+
 export class SoundManager {
   private ctx: AudioContext | null = null;
   muted: boolean;
   masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
 
-  private musicVolume: number;
-  private crossfadeMs: number;
-  private syncThresholdSec: number;
-  private tracks: MusicTrack[];
+  private readonly baseMusicVolume: number;
+  private readonly crossfadeMs: number;
+  private readonly syncThresholdSec: number;
+  private readonly tracks: MusicTrack[];
+  private readonly sfxLastPlayedAt = new Map<string, number>();
 
   private currentTrack: MusicTrack | null = null;
   private lastTrackId: string | null = null;
@@ -36,13 +52,22 @@ export class SoundManager {
 
   constructor() {
     this.muted = this.loadMutedState();
-    this.masterVolume = this.loadVolumeState();
+    this.masterVolume = this.loadVolumeKey(STORAGE_KEYS.SOUND_VOLUME);
+    this.musicVolume = this.loadVolumeKey(STORAGE_KEYS.MUSIC_VOLUME);
+    this.sfxVolume = this.loadVolumeKey(STORAGE_KEYS.SFX_VOLUME);
 
     const musicCfg = GAME_CONFIG.MUSIC;
-    this.musicVolume = musicCfg.VOLUME;
+    this.baseMusicVolume = musicCfg.VOLUME;
     this.crossfadeMs = musicCfg.CROSSFADE_MS;
     this.syncThresholdSec = musicCfg.SYNC_THRESHOLD_SEC;
     this.tracks = musicCfg.TRACKS;
+  }
+
+  private loadVolumeKey(key: string): number {
+    const raw = getString(key);
+    if (raw === null) return 1;
+    const val = parseFloat(raw);
+    return Number.isFinite(val) ? Math.max(0, Math.min(1, val)) : 1;
   }
 
   private createMusicTrack(src: string): HTMLAudioElement {
@@ -116,7 +141,7 @@ export class SoundManager {
 
   private applyMusicVolumes(): void {
     if (!this.normalAudio || !this.underscoreAudio) return;
-    const effectiveMusicVol = this.musicVolume * this.masterVolume;
+    const effectiveMusicVol = this.baseMusicVolume * this.masterVolume * this.musicVolume;
     const normalVol = Math.max(0, Math.min(1, effectiveMusicVol * this.musicBlend));
     const underVol = Math.max(0, Math.min(1, effectiveMusicVol * (1 - this.musicBlend)));
     this.normalAudio.volume = normalVol;
@@ -125,22 +150,24 @@ export class SoundManager {
     this.underscoreAudio.muted = this.muted;
   }
 
-  loadVolumeState(): number {
-    const raw = getString(STORAGE_KEYS.SOUND_VOLUME);
-    if (raw === null) return 1;
-    const val = parseFloat(raw);
-    return Number.isFinite(val) ? Math.max(0, Math.min(1, val)) : 1;
-  }
-
-  saveVolumeState(): void {
-    setString(STORAGE_KEYS.SOUND_VOLUME, String(this.masterVolume));
-  }
-
   setMasterVolume(vol01: number): number {
     this.masterVolume = Math.max(0, Math.min(1, vol01));
-    this.saveVolumeState();
+    setString(STORAGE_KEYS.SOUND_VOLUME, String(this.masterVolume));
     this.applyMusicVolumes();
     return this.masterVolume;
+  }
+
+  setMusicVolume(vol01: number): number {
+    this.musicVolume = Math.max(0, Math.min(1, vol01));
+    setString(STORAGE_KEYS.MUSIC_VOLUME, String(this.musicVolume));
+    this.applyMusicVolumes();
+    return this.musicVolume;
+  }
+
+  setSfxVolume(vol01: number): number {
+    this.sfxVolume = Math.max(0, Math.min(1, vol01));
+    setString(STORAGE_KEYS.SFX_VOLUME, String(this.sfxVolume));
+    return this.sfxVolume;
   }
 
   private syncTracks(forceTargetToActive = true): void {
@@ -321,6 +348,22 @@ export class SoundManager {
     return this.muted;
   }
 
+  private getEffectiveSfxScale(): number {
+    return this.muted ? 0 : this.masterVolume * this.sfxVolume;
+  }
+
+  private canPlaySfx(tag: string, minIntervalMs: number): boolean {
+    const now = performance.now();
+    const last = this.sfxLastPlayedAt.get(tag) ?? -Infinity;
+    if (now - last < minIntervalMs) return false;
+    this.sfxLastPlayedAt.set(tag, now);
+    return true;
+  }
+
+  private jitter(spread = 0.08): number {
+    return 1 + (Math.random() * 2 - 1) * spread;
+  }
+
   playTone(
     type: OscillatorType,
     startFreq: number,
@@ -329,7 +372,10 @@ export class SoundManager {
     volume = 0.08,
     delaySec = 0
   ): void {
-    if (this.muted) return;
+    const sfxScale = this.getEffectiveSfxScale();
+    if (sfxScale <= 0.001) return;
+    const effectiveVol = volume * sfxScale;
+    if (effectiveVol <= 0.001) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -343,7 +389,7 @@ export class SoundManager {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + durationSec);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(Math.max(0.0001, volume * this.masterVolume), now + 0.01);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0001, effectiveVol), now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
       osc.connect(gain);
@@ -368,12 +414,161 @@ export class SoundManager {
     this.playTone("triangle", 540, 340, 0.06, 0.045);
   }
 
-  playShoot(): void {
-    this.playTone("square", 660, 220, 0.065, 0.05);
+  // ===== Âm thanh 6 kỹ năng (Juice-2: tái sử dụng synth gọn, biến thiên cao độ nhẹ, chặn chồng tiếng) =====
+  playSkillEnergyBolt(variant: EnergyBoltSoundVariant): void {
+    if (!this.canPlaySfx("skill_bolt", 25)) return;
+    const p = this.jitter(0.06);
+    if (variant === "wolfram") {
+      this.playTone("sawtooth", 500 * p, 140 * p, 0.08, 0.048);
+      this.playTone("sine", 920 * p, 260 * p, 0.05, 0.03);
+      return;
+    }
+    if (variant === "detonator") {
+      this.playTone("square", 460 * p, 150 * p, 0.075, 0.05);
+      return;
+    }
+    if (variant === "smg" || variant === "rapid") {
+      this.playTone("square", 760 * p, 280 * p, 0.048, 0.038);
+      return;
+    }
+    if (variant === "scatter") {
+      this.playTone("square", 590 * p, 200 * p, 0.07, 0.046);
+      return;
+    }
+    this.playTone("square", 660 * p, 220 * p, 0.062, 0.046);
   }
 
-  playHit(): void {
-    this.playTone("triangle", 320, 140, 0.05, 0.06);
+  playSkillSniper(variant: SniperSoundVariant): void {
+    const p = this.jitter(0.05);
+    if (variant === "excavate") {
+      this.playTone("sawtooth", 240 * p, 65 * p, 0.24, 0.085);
+      this.playTone("sine", 1120 * p, 220 * p, 0.16, 0.065);
+      this.playNoiseBurst(0.24, 1100, 120, 0.1);
+      return;
+    }
+    if (variant === "carpet") {
+      if (!this.canPlaySfx("skill_sniper_carpet", 35)) return;
+      this.playTone("triangle", 960 * p, 260 * p, 0.07, 0.045);
+      this.playNoiseBurst(0.11, 1300, 180, 0.06);
+      return;
+    }
+    if (!this.canPlaySfx("skill_sniper", 35)) return;
+    if (variant === "stardust") {
+      this.playTone("sine", 1280 * p, 420 * p, 0.08, 0.048);
+      this.playTone("triangle", 820 * p, 300 * p, 0.06, 0.036);
+      return;
+    }
+    this.playTone("sine", 1160 * p, 320 * p, 0.09, 0.055);
+    this.playTone("triangle", 540 * p, 180 * p, 0.07, 0.04);
+  }
+
+  playSkillElectric(variant: ElectricSoundVariant): void {
+    const p = this.jitter(0.09);
+    if (variant === "miniZap") {
+      if (!this.canPlaySfx("skill_minizap", 55)) return;
+      this.playTone("sawtooth", 1380 * p, 520 * p, 0.042, 0.028);
+      return;
+    }
+    if (variant === "superconductor") {
+      if (!this.canPlaySfx("skill_elec_super", 40)) return;
+      this.playNoiseBurst(0.12, 1900, 460, 0.065, "bandpass");
+      this.playTone("sawtooth", 520 * p, 155 * p, 0.11, 0.05);
+      return;
+    }
+    if (!this.canPlaySfx("skill_elec", 35)) return;
+    this.playNoiseBurst(0.085, 2200, 650, 0.05, "bandpass");
+    this.playTone("sawtooth", 860 * p, 280 * p, 0.068, 0.038);
+  }
+
+  playSkillFireBombLaunch(isThermo = false): void {
+    if (!this.canPlaySfx("skill_bomb_launch", 35)) return;
+    const p = this.jitter(0.06);
+    if (isThermo) {
+      this.playTone("triangle", 250 * p, 90 * p, 0.14, 0.07);
+      return;
+    }
+    this.playTone("triangle", 340 * p, 125 * p, 0.085, 0.05);
+  }
+
+  playSkillBlast(variant: BlastSoundVariant): void {
+    const p = this.jitter(0.08);
+    if (variant === "thermo") {
+      if (!this.canPlaySfx("skill_blast_thermo", 45)) return;
+      this.playNoiseBurst(0.32, 950, 95, 0.12);
+      this.playTone("sawtooth", 145 * p, 45 * p, 0.28, 0.075);
+      return;
+    }
+    if (variant === "detonator" || variant === "fireworks") {
+      if (!this.canPlaySfx("skill_blast_pop", 35)) return;
+      this.playNoiseBurst(0.11, 1450, 190, 0.06);
+      this.playTone("triangle", 250 * p, 85 * p, 0.09, 0.042);
+      return;
+    }
+    if (!this.canPlaySfx("skill_blast_bomb", 40)) return;
+    this.playNoiseBurst(0.16, 1150, 130, 0.08);
+    this.playTone("sawtooth", 180 * p, 58 * p, 0.14, 0.048);
+  }
+
+  playSkillWingman(variant: WingmanSoundVariant): void {
+    const p = this.jitter(0.08);
+    if (variant === "swarm") {
+      if (!this.canPlaySfx("skill_wingman_swarm", 45)) return;
+      this.playTone("sine", 420 * p, 780 * p, 0.07, 0.038);
+      return;
+    }
+    if (!this.canPlaySfx("skill_wingman", 35)) return;
+    if (variant === "fusion") {
+      this.playTone("triangle", 880 * p, 440 * p, 0.04, 0.034);
+      return;
+    }
+    this.playTone("triangle", 960 * p, 480 * p, 0.048, 0.036);
+  }
+
+  playSkillEnergyOrb(): void {
+    if (!this.canPlaySfx("skill_orb", 45)) return;
+    const p = this.jitter(0.07);
+    this.playTone("sine", 520 * p, 820 * p, 0.075, 0.042);
+  }
+
+  // ===== Âm trúng đòn & hạ địch theo cỡ sát thương / bậc quái (không âm chí mạng) =====
+  playHit(damageRatio = 1): void {
+    if (!this.canPlaySfx("hit", 30)) return;
+    const p = this.jitter(0.08);
+    if (damageRatio > 10) {
+      this.playTone("triangle", 240 * p, 75 * p, 0.085, 0.072);
+      this.playTone("sine", 120 * p, 55 * p, 0.07, 0.05);
+      return;
+    }
+    if (damageRatio > 4) {
+      this.playTone("triangle", 280 * p, 95 * p, 0.065, 0.065);
+      return;
+    }
+    if (damageRatio > 1.5) {
+      this.playTone("triangle", 330 * p, 130 * p, 0.052, 0.058);
+      return;
+    }
+    this.playTone("triangle", 380 * p, 165 * p, 0.042, 0.048);
+  }
+
+  playEnemyDeath(tier: EnemyTier): void {
+    if (tier === "boss") {
+      this.playExplosion(true);
+      return;
+    }
+    if (!this.canPlaySfx("enemy_death", 32)) return;
+    const p = this.jitter(0.1);
+    if (tier === "super") {
+      this.playNoiseBurst(0.28, 1000, 95, 0.125);
+      this.playTone("sawtooth", 150 * p, 42 * p, 0.28, 0.08);
+      return;
+    }
+    if (tier === "elite") {
+      this.playNoiseBurst(0.22, 1100, 105, 0.11);
+      this.playTone("sawtooth", 165 * p, 44 * p, 0.22, 0.07);
+      return;
+    }
+    this.playNoiseBurst(0.18, 1200 * p, 110, 0.095);
+    this.playTone("sawtooth", 180 * p, 42 * p, 0.18, 0.06);
   }
 
   // GĐ4 (§8.1): âm "tink" giòn khi nhặt hạt EXP, cao độ tăng theo chuỗi nhặt liên tiếp (đã giới hạn).
@@ -382,6 +577,22 @@ export class SoundManager {
     const clamped = Math.max(0, Math.min(maxChain, Math.floor(chainCount)));
     const baseFreq = 780 * Math.pow(2, clamped / maxChain);
     this.playTone("sine", baseFreq, baseFreq * 1.35, 0.065, 0.055);
+  }
+
+  // GĐ6 (§8.3): âm thanh khi nhặt 3 loại Power-up mới.
+  playPowerUp(kind: PowerUpKind): void {
+    if (kind === "heal") {
+      this.playTone("sine", 523, 784, 0.09, 0.08, 0);
+      this.playTone("sine", 659, 1046, 0.12, 0.08, 0.07);
+      return;
+    }
+    if (kind === "atkBoost") {
+      this.playTone("triangle", 440, 660, 0.08, 0.08, 0);
+      this.playTone("triangle", 660, 990, 0.12, 0.08, 0.06);
+      return;
+    }
+    this.playTone("sine", 587, 880, 0.09, 0.08, 0);
+    this.playTone("triangle", 880, 1318, 0.15, 0.08, 0.07);
   }
 
   private explosionBufferSmall: AudioBuffer | null = null;
@@ -397,7 +608,7 @@ export class SoundManager {
     const cached = isBig ? this.explosionBufferBig : this.explosionBufferSmall;
     if (cached) return cached;
 
-    const duration = isBig ? 0.48 : 0.18;
+    const duration = isBig ? 0.48 : 0.28;
     const sampleRate = ctx.sampleRate;
     const frameCount = Math.floor(sampleRate * duration);
     const buffer = ctx.createBuffer(1, frameCount, sampleRate);
@@ -410,37 +621,52 @@ export class SoundManager {
     return buffer;
   }
 
-  playExplosion(isBig = false): void {
-    if (this.muted) return;
+  private playNoiseBurst(
+    durationSec: number,
+    startCutoffHz: number,
+    endCutoffHz: number,
+    volume: number,
+    filterType: BiquadFilterType = "lowpass"
+  ): void {
+    const sfxScale = this.getEffectiveSfxScale();
+    if (sfxScale <= 0.001) return;
+    const effectiveVol = volume * sfxScale;
+    if (effectiveVol <= 0.001) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    const duration = isBig ? 0.48 : 0.18;
-    const volume = (isBig ? 0.16 : 0.1) * this.masterVolume;
-    if (volume <= 0.001) return;
-
     try {
+      const isBig = durationSec > 0.28;
       const noise = ctx.createBufferSource();
       noise.buffer = this.getExplosionBuffer(ctx, isBig);
 
       const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(isBig ? 900 : 1200, ctx.currentTime);
-      filter.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + duration);
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(Math.max(40, startCutoffHz), ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(
+        Math.max(40, endCutoffHz),
+        ctx.currentTime + durationSec
+      );
 
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(volume, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      gain.gain.setValueAtTime(effectiveVol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec);
 
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
       noise.start();
-
-      this.playTone("sawtooth", isBig ? 140 : 180, 40, duration, volume * 0.65);
+      noise.stop(ctx.currentTime + durationSec + 0.02);
     } catch {
       // Bỏ qua nếu context chưa sẵn sàng
     }
+  }
+
+  playExplosion(isBig = false): void {
+    const duration = isBig ? 0.48 : 0.18;
+    const volume = isBig ? 0.16 : 0.1;
+    this.playNoiseBurst(duration, isBig ? 900 : 1200, 110, volume);
+    this.playTone("sawtooth", isBig ? 140 : 180, 40, duration, volume * 0.65);
   }
 
   playPlayerHit(): void {

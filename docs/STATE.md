@@ -20,5 +20,5 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
 
 ## Việc đang mở
 
-*(Chưa có việc dở; vừa cập nhật hệ thống nhạc thông minh, danh sách tàu có icon gọn nhẹ, menu góc `☰` trên màn hình chính và cân bằng chỉ số quái/Boss Wave).*
+*(Chưa có việc dở; vừa bật ngẫu nhiên nhạc mỗi khi mở game và sửa lỗi tab/nghe thử mục Nhạc Trong Trận).*
 

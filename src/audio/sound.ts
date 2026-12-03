@@ -37,6 +37,7 @@ export class SoundManager {
 
   private currentTrack: MusicTrack | null = null;
   private lastTrackId: string | null = null;
+  private sessionMenuTrack: MusicTrack | null = null;
   private runPlaylist: MusicTrack[] = [];
   private runPlaylistIndex = 0;
   private normalAudio: HTMLAudioElement | null = null;
@@ -176,14 +177,36 @@ export class SoundManager {
     return this.tracks;
   }
 
-  getMenuTrack(): MusicTrack {
-    const savedId = getString(STORAGE_KEYS.MENU_MUSIC_ID);
+  isMenuMusicPinned(): boolean {
+    return getString(STORAGE_KEYS.MENU_MUSIC_PINNED) === "1";
+  }
+
+  private pickRandomMenuTrack(avoidId: string | null = null): MusicTrack {
     const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
-    if (savedId) {
-      const found = menuTracks.find((t) => t.id === savedId);
-      if (found) return found;
+    if (menuTracks.length <= 1) return menuTracks[0];
+    const candidates = avoidId ? menuTracks.filter((t) => t.id !== avoidId) : menuTracks;
+    const pool = candidates.length > 0 ? candidates : menuTracks;
+    return pool[Math.floor(Math.random() * pool.length)] || menuTracks[0];
+  }
+
+  getMenuTrack(): MusicTrack {
+    const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
+    if (this.isMenuMusicPinned()) {
+      const savedId = getString(STORAGE_KEYS.MENU_MUSIC_ID);
+      if (savedId) {
+        const found = menuTracks.find((t) => t.id === savedId);
+        if (found) {
+          this.sessionMenuTrack = found;
+          return found;
+        }
+      }
     }
-    const randomTrack = menuTracks[Math.floor(Math.random() * menuTracks.length)] || menuTracks[0];
+    if (this.sessionMenuTrack) {
+      return this.sessionMenuTrack;
+    }
+    const lastId = getString(STORAGE_KEYS.MENU_MUSIC_ID);
+    const randomTrack = this.pickRandomMenuTrack(lastId);
+    this.sessionMenuTrack = randomTrack;
     setString(STORAGE_KEYS.MENU_MUSIC_ID, randomTrack.id);
     return randomTrack;
   }
@@ -192,11 +215,23 @@ export class SoundManager {
     const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
     const found = menuTracks.find((t) => t.id === trackId);
     if (!found) return null;
+    this.sessionMenuTrack = found;
     setString(STORAGE_KEYS.MENU_MUSIC_ID, found.id);
+    setString(STORAGE_KEYS.MENU_MUSIC_PINNED, "1");
     if (this.menuResumeState && this.menuResumeState.trackId !== found.id) {
       this.menuResumeState = null;
     }
     return found;
+  }
+
+  setRandomMenuTrackMode(): MusicTrack {
+    setString(STORAGE_KEYS.MENU_MUSIC_PINNED, "0");
+    this.menuResumeState = null;
+    const avoidId = this.currentTrack?.id ?? getString(STORAGE_KEYS.MENU_MUSIC_ID);
+    const randomTrack = this.pickRandomMenuTrack(avoidId);
+    this.sessionMenuTrack = randomTrack;
+    setString(STORAGE_KEYS.MENU_MUSIC_ID, randomTrack.id);
+    return this.startMenuMusic(randomTrack.id);
   }
 
   getCurrentTrackId(): string | null {
@@ -252,19 +287,20 @@ export class SoundManager {
     return track;
   }
 
-  previewGameTrack(trackId: string): MusicTrack | null {
+  previewGameTrack(trackId: string, isBossVariant = true): MusicTrack | null {
     const track = this.getTrackById(trackId);
     if (!track) return null;
 
     if (this.musicActive && this.currentTrack?.id === track.id && this.normalAudio) {
       this.musicPaused = false;
+      this.setBossMusic(isBossVariant);
       this.applyMusicVolumes();
       this.resumeActiveAudioIfNeeded();
       return this.currentTrack;
     }
 
     this.snapshotMenuResumePosition(track.id);
-    return this.startMusic(false, track.id);
+    return this.startMusic(isBossVariant, track.id);
   }
 
   getTrackByIdAny(trackId: string): MusicTrack | null {

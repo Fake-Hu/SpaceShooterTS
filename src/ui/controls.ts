@@ -769,25 +769,44 @@ export function setupMenuControls(
     musicTabGameBtn.blur();
   });
 
+  let previewBossVariant = true;
+
   function renderMusicLists(): void {
+    const isMenuPinned = sound.isMenuMusicPinned();
     const currentMenuTrackId = sound.getMenuTrack().id;
     const playingTrackId = sound.getCurrentTrackId();
 
     if (musicMenuList) {
       const menuTracks = sound.getMenuTracks();
       const nodes: HTMLElement[] = [];
+
+      const randomRow = document.createElement("div");
+      randomRow.className = !isMenuPinned ? "music-mode-bar is-current" : "music-mode-bar";
+      const randomLabel = document.createElement("span");
+      randomLabel.textContent = "Ngẫu nhiên mỗi khi mở game";
+      const randomBtn = document.createElement("button");
+      randomBtn.className = !isMenuPinned ? "btn-secondary btn-compact" : "btn-primary btn-compact";
+      randomBtn.type = "button";
+      randomBtn.textContent = !isMenuPinned ? "Đang bật" : "Bật ngẫu nhiên";
+      ui.bindDynamicButtonSound(randomBtn);
+      randomBtn.addEventListener("click", () => {
+        const track = sound.setRandomMenuTrackMode();
+        ui.showNowPlaying(track.title);
+        renderMusicLists();
+        randomBtn.blur();
+      });
+      randomRow.append(randomLabel, randomBtn);
+      nodes.push(randomRow);
+
       for (const t of menuTracks) {
-        const isMenuSelected = t.id === currentMenuTrackId;
+        const isMenuSelected = isMenuPinned && t.id === currentMenuTrackId;
         const isPlaying = t.id === playingTrackId;
         const row = document.createElement("div");
-        row.className = "music-track-row";
-        if (isMenuSelected) {
-          row.classList.add("is-current");
-        }
+        row.className = isMenuSelected || isPlaying ? "music-track-row is-current" : "music-track-row";
 
         const titleEl = document.createElement("span");
         const tags: string[] = [];
-        if (isMenuSelected) tags.push("Nhạc menu");
+        if (isMenuSelected) tags.push("Cố định");
         if (isPlaying) tags.push("Đang phát");
         titleEl.textContent = tags.length > 0 ? `${t.title} (${tags.join(" • ")})` : t.title;
 
@@ -829,6 +848,46 @@ export function setupMenuControls(
     if (musicGameList) {
       const gameTracks = sound.getInGameTracks();
       const nodes: HTMLElement[] = [];
+
+      const stemBar = document.createElement("div");
+      stemBar.className = "music-mode-bar";
+      const stemLabel = document.createElement("span");
+      stemLabel.textContent = "Phiên bản nghe thử";
+      const stemActions = document.createElement("div");
+      stemActions.className = "music-track-actions";
+
+      const normalStemBtn = document.createElement("button");
+      normalStemBtn.className = !previewBossVariant ? "btn-primary btn-compact" : "btn-secondary btn-compact";
+      normalStemBtn.type = "button";
+      normalStemBtn.textContent = "Thường";
+      ui.bindDynamicButtonSound(normalStemBtn);
+      normalStemBtn.addEventListener("click", () => {
+        previewBossVariant = false;
+        if (playingTrackId && sound.getTrackById(playingTrackId)) {
+          sound.setBossMusic(false);
+        }
+        renderMusicLists();
+        normalStemBtn.blur();
+      });
+
+      const bossStemBtn = document.createElement("button");
+      bossStemBtn.className = previewBossVariant ? "btn-primary btn-compact" : "btn-secondary btn-compact";
+      bossStemBtn.type = "button";
+      bossStemBtn.textContent = "Đấu Boss";
+      ui.bindDynamicButtonSound(bossStemBtn);
+      bossStemBtn.addEventListener("click", () => {
+        previewBossVariant = true;
+        if (playingTrackId && sound.getTrackById(playingTrackId)) {
+          sound.setBossMusic(true);
+        }
+        renderMusicLists();
+        bossStemBtn.blur();
+      });
+
+      stemActions.append(normalStemBtn, bossStemBtn);
+      stemBar.append(stemLabel, stemActions);
+      nodes.push(stemBar);
+
       for (const t of gameTracks) {
         const isPlaying = t.id === playingTrackId;
         const row = document.createElement("div");
@@ -846,7 +905,7 @@ export function setupMenuControls(
         previewBtn.textContent = isPlaying ? "Đang phát" : "Nghe thử";
         ui.bindDynamicButtonSound(previewBtn);
         previewBtn.addEventListener("click", () => {
-          const track = sound.previewGameTrack(t.id);
+          const track = sound.previewGameTrack(t.id, previewBossVariant);
           if (track) ui.showNowPlaying(track.title);
           renderMusicLists();
           previewBtn.blur();

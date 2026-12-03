@@ -9,7 +9,8 @@ import type {
   FormationKind,
   FormationOffset,
   OwnedSkillState,
-  SkillEffect
+  SkillEffect,
+  StageId
 } from "../types";
 
 // ===== GĐ1: công thức thuần theo ROGUELITE_PLAN. Tỉ lệ dùng phân số (0.1 = 10%). =====
@@ -181,6 +182,9 @@ export function resolveSkillStats(
     1,
     Math.round((spec.baseQuantity + totals.quantityAdd) * totals.quantityMul)
   );
+  if (spec.id === "artillerySupport" && attrs.has("napalmBomb")) {
+    totals.factors.push(1 + GAME_CONFIG.SKILLS.ARTILLERY_SUPPORT.NAPALM_DAMAGE_PER_QTY * quantity);
+  }
   const legionReductionSec =
     spec.id === "wingman" && attrs.has("legion")
       ? quantity * GAME_CONFIG.SKILLS.WINGMAN.LEGION_COOLDOWN_REDUCTION_PER_QTY_SEC
@@ -267,20 +271,23 @@ export function calculateEndlessMultiplier(bossesPassed: number, isBossWave: boo
 }
 
 // §6.2: HP quái & Boss (đã loại bỏ hoàn toàn hệ số Endless trong HP). Boss dùng BOSS_BASE_HP (6000) và không nhân bậc.
+// Tăng HP theo thời gian: (1,25 × Độ khó màn) ^ Số phút.
+// Tăng HP theo level: 4% × Độ khó màn / lv.
+// Tinh anh ×2,5; Siêu cấp ×5; Boss dùng Base HP riêng và không có hệ số bậc. Đã xóa BASE_HP_GLOBAL_MUL.
 export function calculateEnemyHp(input: EnemyHpInput): number {
   const cfg = GAME_CONFIG.ENEMY_HP;
   const minutes = Math.max(0, input.minutesPlayed);
   const runClockMs = minutes * cfg.MS_PER_MINUTE;
   const stageDifficulty = input.stageDifficulty ?? 1;
   const baseHp = input.tier === "boss" ? cfg.BOSS_BASE_HP : cfg.BASE_HP[input.shape];
-  const timeFactor = Math.pow(cfg.TIME_GROWTH_PER_MINUTE, minutes);
+  const timeFactor = Math.pow(cfg.TIME_GROWTH_PER_MINUTE * stageDifficulty, minutes);
   const levelFactor =
-    1 + cfg.LEVEL_STEP * clamp(input.playerLevel, 0, cfg.LEVEL_SCALE_CAP);
+    1 + (cfg.LEVEL_STEP * stageDifficulty) * clamp(input.playerLevel, 0, cfg.LEVEL_SCALE_CAP);
   const reductionFactor = 1 - clamp(input.hpReduction, 0, cfg.MAX_REDUCTION);
+  const tierMultiplier = input.tier === "boss" ? 1 : cfg.TIER_MUL[input.tier];
   const hp =
     baseHp *
-    cfg.GLOBAL_MUL *
-    cfg.TIER_MUL[input.tier] *
+    tierMultiplier *
     stageDifficulty *
     timeFactor *
     levelFactor *
@@ -500,19 +507,22 @@ export function pickRunTracks<T extends { id: string }>(
   return pool.slice(0, pickedCount);
 }
 
-// GĐ4 (§2 mục 7): TẠM THỜI giảm tỉ lệ phép bị động xuất hiện cho cả nâng cấp và chọn mới
-// cho đến khi chủ dự án thêm toàn bộ kỹ năng chủ động.
-export function shouldPickPassiveCard(
-  hasSkills: boolean,
-  hasPassives: boolean,
-  isOwnedPool: boolean,
-  rng: () => number = Math.random
+// GĐ4 (§2 mục 7): Mỗi lần nâng cấp chỉ xuất hiện tối đa 1 phép bị động (trừ khi thiếu bài mới thêm vào).
+export function canPickPassiveCard(
+  passivesChosen: number,
+  hasActiveSkillsAvailable: boolean,
+  maxPassivesPerRoll = GAME_CONFIG.CARDS.MAX_PASSIVES_PER_ROLL
 ): boolean {
-  if (!hasPassives) return false;
-  if (!hasSkills) return true;
-  const chance = isOwnedPool
-    ? GAME_CONFIG.CARDS.TEMP_PASSIVE_UPGRADE_CHANCE
-    : GAME_CONFIG.CARDS.TEMP_PASSIVE_NEW_CHANCE;
-  return rng() < chance;
+  if (!hasActiveSkillsAvailable) return true;
+  return passivesChosen < maxPassivesPerRoll;
+}
+
+export function isStageUnlocked(
+  stageId: StageId,
+  isStage1Cleared: boolean,
+  devMode = false
+): boolean {
+  if (devMode || stageId === "galaxy_sea") return true;
+  return isStage1Cleared;
 }
 

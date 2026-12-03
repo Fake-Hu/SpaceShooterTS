@@ -9,7 +9,7 @@ import type {
   SkillId,
   SkillLevelChoice
 } from "../../types";
-import { expToNextLevel, shouldPickPassiveCard } from "../formulas";
+import { canPickPassiveCard, expToNextLevel } from "../formulas";
 import type { GameContext } from "./GameContext";
 
 export type CardApplyResult =
@@ -155,19 +155,56 @@ export class CardSystem {
     const choices: SkillLevelChoice[] = [];
 
     while (choices.length < targetCount) {
-      const hasOwned = ownedSkillPool.length > 0 || ownedPassivePool.length > 0;
-      const hasNew = newSkillPool.length > 0 || newPassivePool.length > 0;
-      if (!hasOwned && !hasNew) break;
+      const passivesChosen = choices.filter((c) => c.isPassive).length;
+      const hasActiveSkills = ownedSkillPool.length > 0 || newSkillPool.length > 0;
+      const canPickPassive = canPickPassiveCard(passivesChosen, hasActiveSkills);
 
-      const pickOwned = hasOwned && hasNew ? rng() < ownedChance : hasOwned;
+      const availableOwnedCount =
+        ownedSkillPool.length + (canPickPassive ? ownedPassivePool.length : 0);
+      const availableNewCount =
+        newSkillPool.length + (canPickPassive ? newPassivePool.length : 0);
+
+      if (availableOwnedCount === 0 && availableNewCount === 0) break;
+
+      const pickOwned =
+        availableOwnedCount > 0 && availableNewCount > 0
+          ? rng() < ownedChance
+          : availableOwnedCount > 0;
+
       const skillPool = pickOwned ? ownedSkillPool : newSkillPool;
-      const passivePool = pickOwned ? ownedPassivePool : newPassivePool;
+      const passivePool = canPickPassive ? (pickOwned ? ownedPassivePool : newPassivePool) : [];
 
-      // TẠM THỜI: giảm tỉ lệ ra phép bị động cho cả nâng cấp và chọn mới cho đến khi thêm đủ toàn bộ kỹ năng.
-      if (shouldPickPassiveCard(skillPool.length > 0, passivePool.length > 0, pickOwned, rng)) {
+      if (skillPool.length === 0 && passivePool.length === 0) {
+        const altSkillPool = pickOwned ? newSkillPool : ownedSkillPool;
+        const altPassivePool = canPickPassive ? (pickOwned ? newPassivePool : ownedPassivePool) : [];
+        if (altSkillPool.length === 0 && altPassivePool.length === 0) break;
+        if (altPassivePool.length === 0 || (!canPickPassive && altSkillPool.length > 0)) {
+          choices.push(this.buildChoice(pickRandomFromPool(altSkillPool, rng)));
+        } else if (altSkillPool.length === 0) {
+          choices.push(this.buildPassiveChoice(pickRandomFromPool(altPassivePool, rng)));
+        } else {
+          const pickPassive =
+            rng() * (altSkillPool.length + altPassivePool.length) < altPassivePool.length;
+          if (pickPassive) {
+            choices.push(this.buildPassiveChoice(pickRandomFromPool(altPassivePool, rng)));
+          } else {
+            choices.push(this.buildChoice(pickRandomFromPool(altSkillPool, rng)));
+          }
+        }
+        continue;
+      }
+
+      if (passivePool.length === 0) {
+        choices.push(this.buildChoice(pickRandomFromPool(skillPool, rng)));
+      } else if (skillPool.length === 0) {
         choices.push(this.buildPassiveChoice(pickRandomFromPool(passivePool, rng)));
       } else {
-        choices.push(this.buildChoice(pickRandomFromPool(skillPool, rng)));
+        const pickPassive = rng() * (skillPool.length + passivePool.length) < passivePool.length;
+        if (pickPassive) {
+          choices.push(this.buildPassiveChoice(pickRandomFromPool(passivePool, rng)));
+        } else {
+          choices.push(this.buildChoice(pickRandomFromPool(skillPool, rng)));
+        }
       }
     }
 

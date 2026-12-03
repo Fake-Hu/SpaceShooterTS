@@ -24,7 +24,7 @@ import type {
 } from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
-import { calculateEndlessCycle } from "./formulas";
+import { calculateEndlessCycle, isStageUnlocked } from "./formulas";
 import { BossSystem } from "./systems/BossSystem";
 import { CardSystem } from "./systems/CardSystem";
 import { CollisionSystem } from "./systems/CollisionSystem";
@@ -226,12 +226,24 @@ export class GameScene extends Phaser.Scene {
     return this.ctx?.autoFire ?? true;
   }
 
+  setAutoFire(value: boolean): boolean {
+    if (this.ctx) this.ctx.autoFire = value;
+    return value;
+  }
+
   toggleAutoFire(): boolean {
     this.ctx.autoFire = !this.ctx.autoFire;
     return this.ctx.autoFire;
   }
 
   isBloomEnabled(): boolean {
+    return this.bloomEnabled;
+  }
+
+  setBloomEnabled(value: boolean): boolean {
+    this.bloomEnabled = value;
+    setString(STORAGE_KEYS.BLOOM, this.bloomEnabled ? "on" : "off");
+    this.bloomFilter?.setActive(this.bloomEnabled);
     return this.bloomEnabled;
   }
 
@@ -279,6 +291,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   isDevMode(): boolean {
+    return this.devMode;
+  }
+
+  setDevMode(value: boolean): boolean {
+    this.devMode = value;
+    setString(STORAGE_KEYS.DEV_MODE, this.devMode ? "on" : "off");
+    if (!this.devMode && this.ctx) {
+      this.ctx.devGodMode = false;
+    }
     return this.devMode;
   }
 
@@ -464,9 +485,15 @@ export class GameScene extends Phaser.Scene {
     this.playerSystem?.clearInputs();
   }
 
+  isStageUnlocked(stageId: StageId = this.getSelectedStage()): boolean {
+    return isStageUnlocked(stageId, getStageRecord("galaxy_sea").cleared, this.devMode);
+  }
+
   startNewGame(stageId?: StageId, mode?: GameMode): void {
     const c = this.ctx;
-    if (stageId) this.setSelectedStage(stageId);
+    const targetStage = stageId && stageId in STAGES ? stageId : this.getSelectedStage();
+    if (!this.isStageUnlocked(targetStage)) return;
+    this.setSelectedStage(targetStage);
     if (mode) this.setGameMode(mode);
     else this.setGameMode(c.gameMode);
 

@@ -88,19 +88,6 @@
           </div>
         </div>
 
-        <!-- Màn hình hỏi Reset tiến độ sau Splash -->
-        <div id="resetPromptScreen" class="overlay">
-          <div class="reset-prompt-card sci-panel">
-            <h2>TIẾN ĐỘ LẦN CHƠI TRƯỚC</h2>
-            <p class="subtitle">Bạn có muốn xóa thành tựu từ các phiên chơi trước không?</p>
-            <p id="resetPromptSummary" class="reset-summary"></p>
-            <div class="menu-stack">
-              <button id="keepProgressBtn" class="btn-primary" type="button">GIỮ NGUYÊN</button>
-              <button id="confirmResetBtn" class="btn-secondary btn-danger-outline" type="button">RESET TIẾN ĐỘ</button>
-            </div>
-          </div>
-        </div>
-
         <!-- Màn hình Bắt đầu (Menu chính + Hangar chọn tàu) -->
         <div id="startScreen" class="overlay start-overlay">
           <div class="start-corner-menu">
@@ -119,13 +106,18 @@
               <button id="startSettingsBtn" class="corner-menu-item" type="button" role="menuitem">Cài đặt</button>
               <button id="musicOpenBtn" class="corner-menu-item" type="button" role="menuitem">Nhạc</button>
               <button id="guideOpenBtn" class="corner-menu-item" type="button" role="menuitem">Hướng dẫn</button>
-              <button id="resetProgressBtn" class="corner-menu-item is-danger" type="button" role="menuitem">Reset thành tựu</button>
+              <button id="resetProgressBtn" class="corner-menu-item is-danger" type="button" role="menuitem">Reset tiến độ</button>
             </div>
           </div>
 
           <header class="start-hero">
             <h1 class="game-title">CHIẾN CƠ VŨ TRỤ</h1>
-            <p class="subtitle start-subtitle">Roguelite Sinh Tồn &bull; 6 Chiến Cơ &bull; Boss Wave</p>
+            <p class="subtitle start-subtitle">Roguelite Sinh Tồn &bull; 8 Chiến Cơ &bull; Boss Wave</p>
+            <button id="menuNowPlayingBar" class="menu-now-playing-bar" type="button" title="Kho nhạc &amp; tùy chỉnh">
+              <span class="menu-now-playing-icon" aria-hidden="true">&#9835;</span>
+              <span class="menu-now-playing-label">Đang phát:</span>
+              <strong id="menuNowPlayingTitle" class="menu-now-playing-title">CHỜ KHỞI HÀNH</strong>
+            </button>
           </header>
 
           <section class="ship-hangar sci-panel" aria-label="Chọn chiến cơ">
@@ -164,6 +156,13 @@
           <div class="pause-tabs" role="tablist" aria-label="Thể loại nhạc">
             <button id="musicTabMenuBtn" class="pause-tab is-active" type="button" role="tab" aria-selected="true">Nhạc Menu</button>
             <button id="musicTabGameBtn" class="pause-tab" type="button" role="tab" aria-selected="false">Nhạc Trong Trận</button>
+          </div>
+          <div class="music-playback-mode-bar sci-panel">
+            <span class="music-playback-label">Chế độ phát:</span>
+            <div class="music-mode-btn-group" role="group" aria-label="Chế độ phát nhạc">
+              <button id="musicModeRepeatBtn" class="btn-secondary btn-compact is-active" type="button">LẶP LẠI</button>
+              <button id="musicModeSeqBtn" class="btn-secondary btn-compact" type="button">THEO TRÌNH TỰ</button>
+            </div>
           </div>
           <div class="music-panel sci-box">
             <div id="musicMenuList" class="music-track-list"></div>
@@ -212,8 +211,10 @@
           <h2>CHỌN MÀN CHƠI</h2>
           <p class="subtitle">Chọn chiến trường và chế độ xuất kích</p>
 
+          <div id="stageSwitcher" class="stage-switcher" role="tablist" aria-label="Danh sách màn chơi"></div>
+
           <div id="stageList" class="stage-list">
-            <article class="stage-card sci-box is-selected">
+            <article id="stageCard" class="stage-card sci-box is-selected">
               <div class="stage-card-head">
                 <div class="stage-card-titles">
                   <span id="stageTagText" class="stage-tag">MÀN 01 &bull; ĐỘ KHÓ &times;1,0</span>
@@ -222,6 +223,7 @@
                 <span id="stageClearedBadge" class="stage-clear-badge">CHƯA QUA</span>
               </div>
               <p id="stageDescText" class="stage-desc">Boss xuất hiện mỗi 3 phút (03:00, 06:00, 09:00). Hạ Boss phút 9 để chiến thắng.</p>
+              <p id="stageLockNotice" class="stage-lock-notice" hidden></p>
 
               <div class="stage-record-box">
                 <div class="stage-record-title">KỶ LỤC CAO NHẤT</div>
@@ -231,7 +233,7 @@
               <div class="mode-selector" role="radiogroup" aria-label="Chế độ chơi">
                 <button id="modeNormalBtn" class="mode-btn is-active" type="button">
                   <strong>THƯỜNG</strong>
-                  <small>Giới hạn 09:00</small>
+                  <small id="modeNormalHint">Giới hạn 09:00</small>
                 </button>
                 <button id="modeEndlessBtn" class="mode-btn" type="button">
                   <strong>VÔ TẬN</strong>
@@ -253,7 +255,7 @@
           <div class="controls-guide sci-box">
             <p><strong>Di chuyển:</strong> Kéo tay trên màn hình / Chuột / W A S D / Mũi tên</p>
             <p><strong>Bắn &amp; Tiếng:</strong> Tự bắn (<code>F</code>), Âm thanh (<code>M</code>), Tạm dừng (<code>P</code>)</p>
-            <p><strong>Chiến cơ:</strong> Chọn 1 trong 6 chiến cơ tại Menu chính để vào trận với <strong>Lv 2</strong> kỹ năng đặc trưng và <strong>&times;1,1</strong> sát thương kỹ năng đó.</p>
+            <p><strong>Chiến cơ:</strong> Chọn 1 trong 8 chiến cơ tại Menu chính để vào trận với <strong>Lv 2</strong> kỹ năng đặc trưng và <strong>&times;1,1</strong> sát thương kỹ năng đó.</p>
             <p><strong>Cấp 1 tăng tốc:</strong> Khi ở <code>Lv 1</code>, nhận thêm <code>+300% hiệu suất EXP</code> để nhanh chóng mở nâng cấp đầu tiên.</p>
             <p><strong>Vật phẩm hiếm:</strong> Hồi <code>+30 HP</code>, Tăng công (<code>+40% Atk</code> &amp; <code>−15% hồi chiêu</code> trong <code>10s</code>), và <code>Bất tử 10s</code>.</p>
             <p><strong>Cơ chế sát thương:</strong> % ST từ <em>Nâng cấp</em> và <em>Thuộc tính</em> tách thành 2 biến riêng nhân nhau; hệ số <code>×N</code> giữ nguyên.</p>
@@ -369,8 +371,11 @@
               <div class="dev-preset-row">
                 <button class="btn-hud dev-minute-preset" data-min="2" type="button">2p</button>
                 <button class="btn-hud dev-minute-preset" data-min="3" type="button">3p</button>
+                <button class="btn-hud dev-minute-preset" data-min="4" type="button">4p</button>
                 <button class="btn-hud dev-minute-preset" data-min="6" type="button">6p</button>
+                <button class="btn-hud dev-minute-preset" data-min="8" type="button">8p</button>
                 <button class="btn-hud dev-minute-preset" data-min="9" type="button">9p</button>
+                <button class="btn-hud dev-minute-preset" data-min="12" type="button">12p</button>
               </div>
             </div>
 
@@ -402,13 +407,15 @@
 
         <!-- Màn hình Chọn thẻ kỹ năng khi Lên cấp -->
         <div id="levelUpScreen" class="overlay levelup-overlay">
-          <h2 id="levelUpTitle" class="levelup-title">LÊN CẤP!</h2>
-          <p id="levelUpSubtitle" class="subtitle levelup-subtitle">Chọn 1 nâng cấp</p>
-          <div id="levelUpCards" class="levelup-cards"></div>
-          <div id="attrSelectPanel" class="attr-select-panel" hidden>
-            <div id="attrTabs" class="attr-tabs" role="tablist" aria-label="Danh sách thuộc tính"></div>
-            <div id="attrDetailBox" class="attr-detail-box sci-box" role="tabpanel"></div>
-            <button id="attrConfirmBtn" class="btn-primary attr-confirm-btn" type="button">XÁC NHẬN</button>
+          <div class="levelup-inner">
+            <h2 id="levelUpTitle" class="levelup-title">LÊN CẤP!</h2>
+            <p id="levelUpSubtitle" class="subtitle levelup-subtitle">Chọn 1 nâng cấp</p>
+            <div id="levelUpCards" class="levelup-cards"></div>
+            <div id="attrSelectPanel" class="attr-select-panel" hidden>
+              <div id="attrTabs" class="attr-tabs" role="tablist" aria-label="Danh sách thuộc tính"></div>
+              <div id="attrDetailBox" class="attr-detail-box sci-box" role="tabpanel"></div>
+              <button id="attrConfirmBtn" class="btn-primary attr-confirm-btn" type="button">XÁC NHẬN</button>
+            </div>
           </div>
         </div>
 

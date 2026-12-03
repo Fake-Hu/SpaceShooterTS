@@ -21,6 +21,8 @@ type SniperSoundVariant = "normal" | "stardust" | "carpet" | "excavate";
 type ElectricSoundVariant = "normal" | "induction" | "highVoltage" | "superconductor" | "miniZap";
 type BlastSoundVariant = "detonator" | "bomb" | "thermo" | "fireworks" | "flare";
 type WingmanSoundVariant = "normal" | "fusion" | "swarm";
+type ArtillerySoundVariant = "lock" | "impact" | "napalm" | "rapid";
+type FlashShockSoundVariant = "normal" | "horizon" | "obliterate" | "heavenFall";
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -53,12 +55,15 @@ export class SoundManager {
   private lastMusicTick = 0;
   private lastSyncCheck = 0;
   private rafId: number | null = null;
+  private playbackMode: "repeat" | "sequential" = "repeat";
+  private onTrackChangeCallback: ((track: MusicTrack) => void) | null = null;
 
   constructor() {
     this.muted = this.loadMutedState();
     this.masterVolume = this.loadVolumeKey(STORAGE_KEYS.SOUND_VOLUME);
     this.musicVolume = this.loadVolumeKey(STORAGE_KEYS.MUSIC_VOLUME);
     this.sfxVolume = this.loadVolumeKey(STORAGE_KEYS.SFX_VOLUME);
+    this.playbackMode = this.loadPlaybackMode();
 
     const musicCfg = GAME_CONFIG.MUSIC;
     this.baseMusicVolume = musicCfg.VOLUME;
@@ -76,6 +81,62 @@ export class SoundManager {
     }
   }
 
+  private loadPlaybackMode(): "repeat" | "sequential" {
+    const raw = getString(STORAGE_KEYS.MUSIC_PLAYBACK_MODE);
+    return raw === "sequential" ? "sequential" : "repeat";
+  }
+
+  getPlaybackMode(): "repeat" | "sequential" {
+    return this.playbackMode;
+  }
+
+  setPlaybackMode(mode: "repeat" | "sequential"): void {
+    this.playbackMode = mode;
+    setString(STORAGE_KEYS.MUSIC_PLAYBACK_MODE, mode);
+    const isLoop = mode === "repeat";
+    if (this.normalAudio) this.normalAudio.loop = isLoop;
+    if (this.underscoreAudio) this.underscoreAudio.loop = isLoop;
+  }
+
+  setOnTrackChange(callback: ((track: MusicTrack) => void) | null): void {
+    this.onTrackChangeCallback = callback;
+  }
+
+  private handleTrackEnded(): void {
+    const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
+    const isMenuTrack = menuTracks.some((t) => t.id === this.currentTrack?.id);
+
+    if (isMenuTrack) {
+      const currentIndex = menuTracks.findIndex((t) => t.id === this.currentTrack?.id);
+      const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % menuTracks.length : 0;
+      const nextTrack = menuTracks[nextIndex];
+      const started = this.startMenuMusic(nextTrack.id);
+      this.onTrackChangeCallback?.(started);
+      return;
+    }
+
+    if (this.runPlaylist.length > 0) {
+      const next = this.advanceRunTrack();
+      if (next) {
+        this.onTrackChangeCallback?.(next);
+        return;
+      }
+      this.runPlaylistIndex = 0;
+      const first = this.runPlaylist[0];
+      if (first) {
+        const started = this.startMusic(this.isBossMusic, first.id);
+        this.onTrackChangeCallback?.(started);
+      }
+      return;
+    }
+
+    const gameTracks = this.tracks;
+    const currIdx = gameTracks.findIndex((t) => t.id === this.currentTrack?.id);
+    const nextIdx = currIdx >= 0 ? (currIdx + 1) % gameTracks.length : 0;
+    const started = this.startMusic(this.isBossMusic, gameTracks[nextIdx].id);
+    this.onTrackChangeCallback?.(started);
+  }
+
   private loadVolumeKey(key: string): number {
     const raw = getString(key);
     if (raw === null) return 1;
@@ -85,7 +146,7 @@ export class SoundManager {
 
   private createMusicTrack(src: string): HTMLAudioElement {
     const audio = new Audio(src);
-    audio.loop = true;
+    audio.loop = this.playbackMode === "repeat";
     audio.preload = "auto";
     audio.volume = 0;
     audio.muted = this.muted;
@@ -106,6 +167,20 @@ export class SoundManager {
       }
       if (!this.isSingleStem && this.musicActive && !this.musicPaused) {
         this.syncTracks(true);
+      }
+    });
+    audio.addEventListener("ended", () => {
+      if (audio !== this.normalAudio) return;
+      if (!this.musicActive || this.musicPaused) return;
+      if (this.playbackMode === "sequential") {
+        this.handleTrackEnded();
+      } else {
+        try {
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+        } catch {
+          // Bỏ qua lỗi phát lại
+        }
       }
     });
     return audio;
@@ -731,6 +806,49 @@ export class SoundManager {
     if (!this.canPlaySfx("skill_orb", 45)) return;
     const p = this.jitter(0.07);
     this.playTone("sine", 520 * p, 820 * p, 0.075, 0.042);
+  }
+
+  playSkillArtillery(variant: ArtillerySoundVariant): void {
+    const p = this.jitter(0.06);
+    if (variant === "lock") {
+      if (!this.canPlaySfx("skill_artillery_lock", 65)) return;
+      this.playTone("sine", 1040 * p, 1460 * p, 0.06, 0.032);
+      return;
+    }
+    if (variant === "napalm") {
+      if (!this.canPlaySfx("skill_artillery_napalm", 55)) return;
+      this.playNoiseBurst(0.36, 900, 85, 0.13);
+      this.playTone("sawtooth", 135 * p, 42 * p, 0.3, 0.085);
+      return;
+    }
+    if (!this.canPlaySfx("skill_artillery_hit", 45)) return;
+    this.playNoiseBurst(0.2, 1150, 120, variant === "rapid" ? 0.085 : 0.095);
+    this.playTone("sawtooth", 190 * p, 56 * p, 0.16, 0.056);
+  }
+
+  playSkillFlashShock(variant: FlashShockSoundVariant): void {
+    const p = this.jitter(0.06);
+    if (variant === "heavenFall") {
+      if (!this.canPlaySfx("skill_flash_slash", 40)) return;
+      this.playNoiseBurst(0.11, 2600, 720, 0.065, "bandpass");
+      this.playTone("sawtooth", 960 * p, 180 * p, 0.095, 0.06);
+      return;
+    }
+    if (variant === "obliterate") {
+      if (!this.canPlaySfx("skill_flash_oblit", 50)) return;
+      this.playNoiseBurst(0.15, 2200, 480, 0.06, "bandpass");
+      this.playTone("triangle", 640 * p, 1180 * p, 0.12, 0.05);
+      return;
+    }
+    if (!this.canPlaySfx("skill_flash_sweep", 70)) return;
+    if (variant === "horizon") {
+      this.playNoiseBurst(0.24, 2400, 420, 0.08, "bandpass");
+      this.playTone("sine", 780 * p, 1480 * p, 0.2, 0.062);
+      this.playTone("triangle", 320 * p, 120 * p, 0.18, 0.05);
+      return;
+    }
+    this.playNoiseBurst(0.2, 2000, 380, 0.065, "bandpass");
+    this.playTone("sine", 620 * p, 1240 * p, 0.17, 0.052);
   }
 
   // ===== Âm trúng đòn & hạ địch theo cỡ sát thương / bậc quái (không âm chí mạng) =====

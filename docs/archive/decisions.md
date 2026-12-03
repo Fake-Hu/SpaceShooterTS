@@ -48,3 +48,9 @@ Chỉ ghi khi một **quyết định hoặc thiết kế đã bị thay** và c
 - Cũ: Boss dùng Base HP Tròn (440) × 16; Tinh anh ×4, Siêu cấp ×8; HP quái 1,25^phút và +5%/lv; độ khó trong trận 30s đầu 0,5 sau đó 1 + 0,25 × số Boss; sát thương va chạm 30 / đạn 20; chu kỳ spawn túi 300/1000/1700 ms; đường EXP cũ (từ 30 + 10·Lv).
 - Mới: Boss dùng Base HP riêng 6.000 (không còn hệ số nhân bậc); Tinh anh ×3, Siêu cấp ×6; HP quái 1,23^phút và +4%/lv; độ khó trong trận 10s đầu 0,5 sau đó `1 + 0,2 × số Boss × ĐộKhóMàn`; sát thương va chạm 20 / đạn 15; chu kỳ spawn 0–4: 250ms, 5–7: 1000ms, 8–11: 1500ms, 12–18: 2500ms; thêm +2 Tròn thường, +1 Tam giác thường vào mọi túi quái; hạ đường EXP (từ 20 + 10·Lv).
 - Lý do: chủ dự án cân bằng lại độ khó đầu trận, áp lực sát thương địch, HP Boss/tinh anh/siêu cấp và tốc độ lên cấp.
+
+## 2026-12-03: Reset tiến độ toàn phần, nhạc menu, thẻ bị động và công thức HP
+- Cũ: Màn hình hỏi `resetPromptScreen` khi khởi động; nút "Reset thành tựu" chỉ xóa thành tựu; giảm tỉ lệ thẻ bị động tạm thời xuống 20%; HP quái dùng `BASE_HP_GLOBAL_MUL = 1`, Tinh anh ×3, Siêu cấp ×6, Boss ×1, thời gian `1,23^phút`, level `+4%/lv`.
+- Mới: Bỏ `resetPromptScreen`, đổi thành "Reset tiến độ" đặt lại toàn bộ cài đặt, tiến độ màn, tàu và thành tựu về mặc định; menu chính hiện bài đang phát kèm tùy chọn lặp lại / theo trình tự; thẻ bị động tối đa 1 thẻ mỗi lần lên cấp (trừ khi thiếu bài); bỏ `BASE_HP_GLOBAL_MUL` và hệ số bậc Boss, Tinh anh ×2,5, Siêu cấp ×5, thời gian `(1,25 × ĐộKhóMàn)^phút`, level `4% × ĐộKhóMàn / lv`.
+- Lý do: chủ dự án tinh chỉnh trải nghiệm menu/nhạc, kiểm soát nhịp xuất hiện thẻ bị động và cân bằng HP theo độ khó màn.
+

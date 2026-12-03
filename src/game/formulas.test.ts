@@ -4,6 +4,8 @@ import { ACHIEVEMENTS } from "../data/achievements";
 import { PASSIVE_IDS, PASSIVE_SPECS } from "../data/passives";
 import { SHIPS, SHIP_IDS } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS, type SkillSpec } from "../data/skills";
+import { STAGES, STAGE_IDS } from "../data/stages";
+import { ENEMY_BAGS, getStageBossWaves } from "../data/waves";
 import type { OwnedSkillState } from "../types";
 import {
   applyExpGain,
@@ -23,9 +25,11 @@ import {
   clamp,
   expToNextLevel,
   formatCompactNumber,
+  isStageUnlocked,
+  pickBagStage,
   pickRunTracks,
   resolveSkillStats,
-  shouldPickPassiveCard,
+  canPickPassiveCard,
   turnToward
 } from "./formulas";
 
@@ -200,29 +204,29 @@ describe("calculateEndlessCycle & calculateEndlessMultiplier", () => {
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the updated scaling (+4%/lv, base 440, 1.23/min, 0.5 early diff) for a normal circle", () => {
+  it("matches the updated scaling (+4% * diff/lv, base 440, (1.25 * diff)^min, 0.5 early diff) for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
     ).toBe(229);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 3, playerLevel: 12, bossesPassed: 0 })
-    ).toBe(1212);
+    ).toBe(1272);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 6, playerLevel: 22, bossesPassed: 1 })
-    ).toBe(3437);
+    ).toBe(3787);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 9, playerLevel: 32, bossesPassed: 2 })
-    ).toBe(9050);
+    ).toBe(10464);
   });
 
-  it("scales with shape (440/350/320/250) and tier (1/3/6)", () => {
+  it("scales with shape (440/350/320/250) and tier (1/2.5/5)", () => {
     const base = { minutesPlayed: 0, playerLevel: 1, bossesPassed: 0, hpReduction: 0 };
-    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(546);
+    expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(455);
     expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(166);
-    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(780);
+    expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(650);
   });
 
-  it("uses boss base HP 6,000 without tier multiplier (16,524 HP at minute 3, Lv 12)", () => {
+  it("uses boss base HP 6,000 without tier multiplier (17,344 HP at minute 3, Lv 12)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -230,7 +234,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 12,
       bossesPassed: 0
     });
-    expect(hp).toBe(16524);
+    expect(hp).toBe(17344);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -252,7 +256,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         stageDifficulty: 2,
         bossWaveDifficulty: 1.5
       })
-    ).toBe(686);
+    ).toBe(713);
     // Hệ số Endless đã bị loại bỏ hoàn toàn khỏi HP quái:
     expect(
       calculateEnemyHp({
@@ -264,7 +268,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossWaveDifficulty: 1.5,
         endlessMultiplier: 2
       })
-    ).toBe(686);
+    ).toBe(713);
     // Sau 10s và đã qua Boss, ĐộKhóMàn nhân thêm vào ĐộKhóTrongTrận:
     expect(
       calculateEnemyHp({
@@ -274,7 +278,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossesPassed: 1,
         stageDifficulty: 2
       })
-    ).toBe(1576);
+    ).toBe(3326);
   });
 });
 
@@ -680,6 +684,39 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(orbCharged.speedMul).toBeCloseTo(0.5, 6);
     // dmg: 2.25 * 2.0 * 0.75 = 3.375
     expect(orbCharged.damageMultiplier).toBeCloseTo(3.375, 6);
+
+    // Pháo Yểm Trợ: 450% gốc, Lv2/Lv5 +1 SL (tổng 3), Lv3/Lv6 +50% ST (x2), Lv4 +20% cỡ, Lv5 -15% CD
+    const artilleryRain = resolveSkillStats(SKILL_SPECS.artillerySupport, owned(7, { 7: "missileRain" }));
+    expect(artilleryRain.quantity).toBe(9);
+    expect(artilleryRain.sizeMul).toBeCloseTo(0.95, 6);
+    expect(artilleryRain.damageMultiplier).toBeCloseTo(4.5 * 2 * 0.75, 6);
+    expect(artilleryRain.cooldownMs).toBeCloseTo(4.5 * (1 - cdrFromRaw(0.15)) * 1000, 3);
+
+    const artilleryNapalm = resolveSkillStats(SKILL_SPECS.artillerySupport, owned(7, { 7: "napalmBomb" }));
+    // Bom Nalpal: 1 + 0.5 * 3 = 2.5 => 4.5 * 2 * 2.5 = 22.5; cooldownSlow = 1 (x2)
+    expect(artilleryNapalm.quantity).toBe(3);
+    expect(artilleryNapalm.sizeMul).toBeCloseTo(1.7, 6);
+    expect(artilleryNapalm.damageMultiplier).toBeCloseTo(22.5, 6);
+    expect(artilleryNapalm.cooldownMs).toBeCloseTo(4.5 * (1 - cdrFromRaw(0.15)) * 2 * 1000, 3);
+
+    // Ánh Chớp: 550% gốc, Lv2/Lv5 +15% cỡ (+30%), Lv3/Lv6 +50% ST (x2), Lv4 -30% CD
+    const flashHorizon = resolveSkillStats(SKILL_SPECS.flashShock, owned(7, { 7: "horizon" }));
+    expect(flashHorizon.quantity).toBe(1);
+    expect(flashHorizon.sizeMul).toBeCloseTo(1.6, 6);
+    expect(flashHorizon.damageMultiplier).toBeCloseTo(11, 6);
+    expect(flashHorizon.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.3)) * 1000, 3);
+
+    const flashObliterate = resolveSkillStats(SKILL_SPECS.flashShock, owned(7, { 7: "obliterate" }));
+    expect(flashObliterate.quantity).toBe(6);
+    expect(flashObliterate.sizeMul).toBeCloseTo(1.15, 6);
+    expect(flashObliterate.damageMultiplier).toBeCloseTo(11, 6);
+    expect(flashObliterate.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.3)) * 1.85 * 1000, 3);
+
+    const flashHeavenFall = resolveSkillStats(SKILL_SPECS.flashShock, owned(7, { 7: "heavenFall" }));
+    expect(flashHeavenFall.quantity).toBe(1);
+    expect(flashHeavenFall.sizeMul).toBeCloseTo(0.8, 6);
+    expect(flashHeavenFall.damageMultiplier).toBeCloseTo(5.5 * 2 * 1.25, 6);
+    expect(flashHeavenFall.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.7)) * 1000, 3);
   });
 });
 
@@ -720,13 +757,16 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(resolved.cooldownMs).toBeCloseTo(0.425 * (1 - 0.14) * 1.5 * 1000, 3);
   });
 
-  it("maps each of the 6 ships 1-to-1 to the 6 skills", () => {
-    expect(SHIP_IDS).toHaveLength(6);
+  it("maps each of the 8 ships 1-to-1 to the 8 skills", () => {
+    expect(SHIP_IDS).toHaveLength(8);
+    expect(SKILL_IDS).toHaveLength(8);
     const mappedSkills = new Set(SHIP_IDS.map((id) => SHIPS[id].skillId));
     expect(mappedSkills.size).toBe(SKILL_IDS.length);
     for (const skillId of SKILL_IDS) {
       expect(mappedSkills.has(skillId)).toBe(true);
     }
+    expect(SHIPS.bomber.skillId).toBe("artillerySupport");
+    expect(SHIPS.lumina.skillId).toBe("flashShock");
   });
 
   it("applies the ship Lv 2 start and x1.1 skill damage factor cleanly", () => {
@@ -771,18 +811,40 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(PASSIVE_SPECS.dodge_up.maxLevel).toBe(3);
     expect(PASSIVE_SPECS.cooldown_reduction.maxLevel).toBe(5);
 
-    expect(GAME_CONFIG.LEVEL_CAP_TEMP).toBe(60);
+    expect(GAME_CONFIG.LEVEL_CAP_TEMP).toBe(70);
     expect(GAME_CONFIG.CARDS.OWNED_ROLL_CHANCE).toBe(0.35);
-    expect(GAME_CONFIG.CARDS.TEMP_PASSIVE_UPGRADE_CHANCE).toBe(0.2);
-    expect(GAME_CONFIG.CARDS.TEMP_PASSIVE_NEW_CHANCE).toBe(0.2);
+    expect(GAME_CONFIG.CARDS.MAX_PASSIVES_PER_ROLL).toBe(1);
   });
 
-  it("applies temporary reduced passive card rate for both upgrades and new picks", () => {
-    expect(shouldPickPassiveCard(true, false, false, () => 0)).toBe(false);
-    expect(shouldPickPassiveCard(false, true, true, () => 0.99)).toBe(true);
-    expect(shouldPickPassiveCard(true, true, false, () => 0.19)).toBe(true);
-    expect(shouldPickPassiveCard(true, true, false, () => 0.2)).toBe(false);
-    expect(shouldPickPassiveCard(true, true, true, () => 0.19)).toBe(true);
-    expect(shouldPickPassiveCard(true, true, true, () => 0.2)).toBe(false);
+  it("restricts passive cards to at most 1 per roll unless active skills are exhausted", () => {
+    // Khi còn kỹ năng chủ động: chỉ cho phép tối đa 1 phép bị động
+    expect(canPickPassiveCard(0, true)).toBe(true);
+    expect(canPickPassiveCard(1, true)).toBe(false);
+    expect(canPickPassiveCard(2, true)).toBe(false);
+
+    // Khi đã hết kỹ năng chủ động (thiếu bài): cho phép thêm phép bị động để đủ 3 thẻ
+    expect(canPickPassiveCard(0, false)).toBe(true);
+    expect(canPickPassiveCard(1, false)).toBe(true);
+    expect(canPickPassiveCard(2, false)).toBe(true);
+  });
+
+  it("configures Màn 2: Ánh Sao Trôi (12m, x1.2, boss every 4m) and unlock rules", () => {
+    expect(STAGE_IDS).toEqual(["galaxy_sea", "drifting_starlight"]);
+    const stage2 = STAGES.drifting_starlight;
+    expect(stage2.difficulty).toBe(1.2);
+    expect(stage2.durationMs).toBe(720000);
+    expect(stage2.bossIntervalMs).toBe(240000);
+
+    const bossWaves = getStageBossWaves("drifting_starlight");
+    expect(bossWaves).toHaveLength(3);
+    expect(bossWaves.map((w) => w.triggerAtMs)).toEqual([240000, 480000, 720000]);
+    expect(bossWaves[2].isFinal).toBe(true);
+
+    expect(pickBagStage(600000, ENEMY_BAGS)?.id).toBe("bag_stage_5");
+
+    expect(isStageUnlocked("galaxy_sea", false, false)).toBe(true);
+    expect(isStageUnlocked("drifting_starlight", false, false)).toBe(false);
+    expect(isStageUnlocked("drifting_starlight", true, false)).toBe(true);
+    expect(isStageUnlocked("drifting_starlight", false, true)).toBe(true);
   });
 });

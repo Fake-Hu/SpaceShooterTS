@@ -18,7 +18,8 @@ export const STORAGE_KEYS = {
   DEV_MODE: "space_shooter_cntt_dev_mode",
   STAGE_RECORDS: "space_shooter_cntt_stage_records_v1",
   MENU_MUSIC_ID: "space_shooter_cntt_menu_music_id",
-  MENU_MUSIC_PINNED: "space_shooter_cntt_menu_music_pinned"
+  MENU_MUSIC_PINNED: "space_shooter_cntt_menu_music_pinned",
+  MUSIC_PLAYBACK_MODE: "space_shooter_cntt_music_playback_mode"
 } as const;
 
 export function getString(key: string): string | null {

@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from "../config";
 import { getFormationOffsets } from "../game/formulas";
-import type { BossWaveSpec, EnemyBagStage, FormatWaveSpec } from "../types";
+import type { BossWaveSpec, EnemyBagStage, FormatWaveSpec, StageId } from "../types";
+import { STAGES } from "./stages";
 
 // GĐ3 (ROGUELITE_PLAN §7): Tầng 1 — Túi ngẫu nhiên theo mốc đồng hồ trận.
 export const ENEMY_BAGS: readonly EnemyBagStage[] = [
@@ -52,6 +53,23 @@ export const ENEMY_BAGS: readonly EnemyBagStage[] = [
       { shape: "square", tier: "elite", count: 1 },
       { shape: "triangle", tier: "super", count: 1 }
     ]
+  },
+  {
+    id: "bag_stage_5",
+    label: "9–12 phút",
+    fromMs: 540000,
+    entries: [
+      { shape: "circle", tier: "normal", count: 4 },
+      { shape: "triangle", tier: "normal", count: 3 },
+      { shape: "square", tier: "normal", count: 2 },
+      { shape: "paperPlane", tier: "normal", count: 2 },
+      { shape: "circle", tier: "elite", count: 2 },
+      { shape: "triangle", tier: "elite", count: 1 },
+      { shape: "square", tier: "elite", count: 1 },
+      { shape: "paperPlane", tier: "elite", count: 1 },
+      { shape: "triangle", tier: "super", count: 1 },
+      { shape: "circle", tier: "super", count: 1 }
+    ]
   }
 ];
 
@@ -84,35 +102,37 @@ export const FORMAT_WAVES: readonly FormatWaveSpec[] = [
   makeFormatWave("format_ring", "ring", "circle", "normal", 6, 140, 140)
 ];
 
-// GĐ3 (§7): Tầng 3 — Boss Wave ở mốc 3p, 6p, 9p; hạ Boss 9p và hết cận vệ -> Chiến thắng.
-const [boss1Ms, boss2Ms, boss3Ms] = GAME_CONFIG.SPAWN.BOSS_WAVE_TIMES_MS;
-
-export const BOSS_WAVES: readonly BossWaveSpec[] = [
-  {
-    bossIndex: 1,
-    triggerAtMs: boss1Ms,
-    guardCount: GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT,
-    guardShapes: ["triangle", "square"],
-    guardTier: "elite",
-    bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
-    isFinal: false
-  },
-  {
-    bossIndex: 2,
-    triggerAtMs: boss2Ms,
-    guardCount: GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT,
-    guardShapes: ["circle", "triangle"],
-    guardTier: "elite",
-    bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
-    isFinal: false
-  },
-  {
-    bossIndex: 3,
-    triggerAtMs: boss3Ms,
-    guardCount: GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT,
-    guardShapes: ["paperPlane", "circle"],
-    guardTier: "elite",
-    bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
-    isFinal: true
-  }
+// GĐ3 (§7): Tầng 3 — Boss Wave theo từng màn (Màn 1: 3p/6p/9p; Màn 2: 4p/8p/12p).
+const GUARD_ROTATIONS: readonly (readonly [FormatWaveSpec["shape"], FormatWaveSpec["shape"]])[] = [
+  ["triangle", "square"],
+  ["circle", "triangle"],
+  ["paperPlane", "circle"]
 ];
+
+export function getStageBossWaves(stageId: StageId): readonly BossWaveSpec[] {
+  const stage = STAGES[stageId];
+  const interval = Math.max(60000, stage.bossIntervalMs);
+  const count = Math.max(1, Math.round(stage.durationMs / interval));
+  const waves: BossWaveSpec[] = [];
+  for (let i = 0; i < count; i++) {
+    waves.push({
+      bossIndex: i + 1,
+      triggerAtMs: (i + 1) * interval,
+      guardCount: GAME_CONFIG.SPAWN.BOSS_GUARD_COUNT,
+      guardShapes: GUARD_ROTATIONS[i % GUARD_ROTATIONS.length],
+      guardTier: "elite",
+      bossWaveDifficulty: GAME_CONFIG.SPAWN.BOSS_WAVE_DIFFICULTY,
+      isFinal: i === count - 1
+    });
+  }
+  return waves;
+}
+
+const STAGE_BOSS_WAVES_CACHE: Record<StageId, readonly BossWaveSpec[]> = {
+  galaxy_sea: getStageBossWaves("galaxy_sea"),
+  drifting_starlight: getStageBossWaves("drifting_starlight")
+};
+
+export function getCachedStageBossWaves(stageId: StageId): readonly BossWaveSpec[] {
+  return STAGE_BOSS_WAVES_CACHE[stageId];
+}

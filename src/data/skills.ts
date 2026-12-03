@@ -41,7 +41,9 @@ export const SKILL_IDS: readonly SkillId[] = [
   "fireBomb",
   "energyOrb",
   "electricShock",
-  "sniperShot"
+  "sniperShot",
+  "artillerySupport",
+  "flashShock"
 ];
 
 export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
@@ -413,6 +415,121 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
               { text: "Hồi chiêu gốc +2s", tone: "debuff" }
             ],
             effect: { damageFactor: 5, cooldownAddSec: 2 }
+          }
+        ]
+      }
+    }
+  },
+
+  artillerySupport: {
+    id: "artillerySupport",
+    name: "Pháo Yểm Trợ",
+    summary: "Khóa mục tiêu ngẫu nhiên và gọi tên lửa từ không gian giáng xuống nổ diện rộng (450% Atk, hồi chiêu 4,5s).",
+    maxLevel: 7,
+    baseDamageMul: 4.5,
+    baseCooldownSec: 4.5,
+    baseQuantity: 1,
+    milestoneLevels: [7],
+    levels: {
+      2: { desc: "Số lượng +1", effect: { quantityAdd: 1 } },
+      3: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      4: { desc: "Kích cỡ +20%", effect: { sizeBonus: 0.2 } },
+      5: { desc: "Số lượng +1, Hồi chiêu −15%", effect: { quantityAdd: 1, cdrRaw: 0.15 } },
+      6: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      7: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "rapidArtillery",
+            name: "Pháo Thần Tốc",
+            desc: "Tên lửa rơi đến ngay lập tức và để lại vùng lửa gây 25% sát thương Pháo Yểm Trợ mỗi giây trong 3s.",
+            lines: [
+              { text: "Tên lửa giáng xuống tức thì (bỏ độ trễ 0,5s)", tone: "mechanic" },
+              { text: "Để lại vùng lửa 3s gây 25% sát thương Pháo Yểm Trợ mỗi giây", tone: "mechanic" }
+            ]
+          },
+          {
+            id: "missileRain",
+            name: "Mưa Tên Lửa",
+            desc: "Số lượng ×3; Sát thương −25%, Kích cỡ −25% (phóng liên hoàn theo chuỗi).",
+            lines: [
+              { text: "Phóng tên lửa liên hoàn theo chuỗi xuống các mục tiêu", tone: "mechanic" },
+              { text: "Số lượng ×3", tone: "buff" },
+              { text: "Sát thương thuộc tính −25%", tone: "debuff" },
+              { text: "Kích cỡ & phạm vi nổ −25%", tone: "debuff" }
+            ],
+            effect: { quantityMul: 3, damageBonus: -0.25, sizeBonus: -0.25 }
+          },
+          {
+            id: "napalmBomb",
+            name: "Bom Nalpal",
+            desc: "Hợp nhất toàn bộ thành 1 tên lửa; Kích cỡ +50%, sát thương +50% mỗi số lượng Pháo Yểm Trợ; Hồi chiêu +100%.",
+            lines: [
+              { text: "Hợp nhất toàn bộ thành 1 siêu tên lửa công phá", tone: "mechanic" },
+              { text: "Sát thương ×(1 + 0,5 × số lượng Pháo Yểm Trợ)", tone: "buff" },
+              { text: "Kích cỡ & phạm vi nổ +50%", tone: "buff" },
+              { text: "Hồi chiêu +100% (chậm hơn)", tone: "debuff" }
+            ],
+            effect: { sizeBonus: 0.5, cooldownSlow: 1.0 }
+          }
+        ]
+      }
+    }
+  },
+
+  flashShock: {
+    id: "flashShock",
+    name: "Ánh Chớp",
+    summary: "Quét nhanh một tia sáng rộng 290px trong 0,2s dọc toàn bộ màn hình từ dưới lên gây sát thương AoE (550% Atk, hồi chiêu 10s).",
+    maxLevel: 7,
+    baseDamageMul: 5.5,
+    baseCooldownSec: 10.0,
+    baseQuantity: 1,
+    milestoneLevels: [7],
+    levels: {
+      2: { desc: "Kích cỡ +15%", effect: { sizeBonus: 0.15 } },
+      3: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      4: { desc: "Hồi chiêu −30%", effect: { cdrRaw: 0.3 } },
+      5: { desc: "Kích cỡ +15%", effect: { sizeBonus: 0.15 } },
+      6: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      7: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "horizon",
+            name: "Chân Trời",
+            desc: "Tia trung tâm rộng 1/5 dải sáng gây ×8 sát thương; Kích cỡ +30%, xuất hiện chớp sao 4 cánh dọc đường bay.",
+            lines: [
+              { text: "Tia trung tâm (1/5 bề rộng dải sáng) gây ×8 sát thương", tone: "mechanic" },
+              { text: "Các chớp sao 4 cánh lóe sáng dọc theo đường quét", tone: "mechanic" },
+              { text: "Kích cỡ chiều rộng +30%", tone: "buff" }
+            ],
+            effect: { sizeBonus: 0.3 }
+          },
+          {
+            id: "obliterate",
+            name: "Xoá Sổ",
+            desc: "Phóng liên tiếp nhiều đường ánh sáng từ các hướng ngẫu nhiên; Số lượng +5, Hồi chiêu +85%, Kích cỡ −15%.",
+            lines: [
+              { text: "Phóng chuỗi tia sáng vàng rực từ các hướng ngẫu nhiên", tone: "mechanic" },
+              { text: "Số lượng tia quét +5", tone: "buff" },
+              { text: "Hồi chiêu +85% (chậm hơn)", tone: "debuff" },
+              { text: "Kích cỡ chiều rộng −15%", tone: "debuff" }
+            ],
+            effect: { quantityAdd: 5, cooldownSlow: 0.85, sizeBonus: -0.15 }
+          },
+          {
+            id: "heavenFall",
+            name: "Đoạ Thiên",
+            desc: "Độ dài giảm còn 550px, chém kẻ địch ngẫu nhiên từ hướng ngẫu nhiên. +1 nhát mỗi lần dùng (đặt lại sau 4 lần). Hồi chiêu −40%, ST +25%, Kích cỡ −50%.",
+            lines: [
+              { text: "Chiều dài còn 550px; khóa kẻ địch và chém lõi đen viền trắng", tone: "mechanic" },
+              { text: "Số lượng +1 mỗi lần dùng, đặt lại sau 4 lần kích hoạt", tone: "buff" },
+              { text: "Giảm hồi chiêu 40%", tone: "buff" },
+              { text: "Sát thương thuộc tính +25%", tone: "buff" },
+              { text: "Kích cỡ chiều rộng −50%", tone: "debuff" }
+            ],
+            effect: { cdrRaw: 0.4, damageBonus: 0.25, sizeBonus: -0.5 }
           }
         ]
       }

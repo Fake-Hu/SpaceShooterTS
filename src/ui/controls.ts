@@ -1,13 +1,13 @@
 import type { SoundManager } from "../audio/sound";
 import { GAME_CONFIG } from "../config";
 import { getStageRecord } from "../core/storage";
-import { SHIPS, SHIP_IDS } from "../data/ships";
+import { DEFAULT_SHIP_ID, SHIPS, SHIP_IDS } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../data/skills";
-import { STAGES } from "../data/stages";
+import { DEFAULT_STAGE_ID, STAGES, STAGE_IDS } from "../data/stages";
 import type { GameScene } from "../game/GameScene";
 import { formatRunClock } from "../game/formulas";
 import { drawShipShape } from "../game/shipShape";
-import type { GameMode, RawStatField, ShipId, SkillId } from "../types";
+import type { GameMode, RawStatField, ShipId, SkillId, StageId } from "../types";
 import { getOptionalElement, requireElement } from "./dom";
 import type { GameUI } from "./GameUI";
 
@@ -71,12 +71,16 @@ export function setupMenuControls(
   const shipDescText = getOptionalElement<HTMLElement>("shipDescText");
 
   // Chọn màn chơi & chế độ
+  const stageSwitcher = getOptionalElement<HTMLElement>("stageSwitcher");
+  const stageCard = getOptionalElement<HTMLElement>("stageCard");
   const stageTagText = getOptionalElement<HTMLElement>("stageTagText");
   const stageNameText = getOptionalElement<HTMLElement>("stageNameText");
   const stageClearedBadge = getOptionalElement<HTMLElement>("stageClearedBadge");
   const stageDescText = getOptionalElement<HTMLElement>("stageDescText");
+  const stageLockNotice = getOptionalElement<HTMLElement>("stageLockNotice");
   const stageRecordGrid = getOptionalElement<HTMLElement>("stageRecordGrid");
   const modeNormalBtn = getOptionalElement<HTMLButtonElement>("modeNormalBtn");
+  const modeNormalHint = getOptionalElement<HTMLElement>("modeNormalHint");
   const modeEndlessBtn = getOptionalElement<HTMLButtonElement>("modeEndlessBtn");
   const modeEndlessHint = getOptionalElement<HTMLElement>("modeEndlessHint");
   const launchStageBtn = getOptionalElement<HTMLButtonElement>("launchStageBtn");
@@ -101,6 +105,7 @@ export function setupMenuControls(
 
   let settingsReturnTo: "start" | "paused" = "start";
   const shipDotButtons: Partial<Record<ShipId, HTMLButtonElement>> = {};
+  const stageTabButtons: Partial<Record<StageId, HTMLButtonElement>> = {};
   const devAttrSelects = new Map<number, HTMLSelectElement>();
   const devDualSelects = new Map<number, HTMLSelectElement>();
 
@@ -187,22 +192,92 @@ export function setupMenuControls(
   });
   renderShipHangar(gameScene.getSelectedShip());
 
+  function renderStageSwitcher(selectedId: StageId): void {
+    if (!stageSwitcher) return;
+    if (stageSwitcher.childElementCount !== STAGE_IDS.length) {
+      stageSwitcher.replaceChildren();
+      for (let i = 0; i < STAGE_IDS.length; i++) {
+        const id = STAGE_IDS[i];
+        const spec = STAGES[id];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "stage-tab-btn";
+        btn.setAttribute("role", "tab");
+
+        const top = document.createElement("div");
+        top.className = "stage-tab-top";
+        const num = document.createElement("span");
+        num.className = "stage-tab-num";
+        num.textContent = `MÀN ${String(i + 1).padStart(2, "0")}`;
+        const lock = document.createElement("span");
+        lock.className = "stage-tab-lock";
+        top.append(num, lock);
+
+        const title = document.createElement("span");
+        title.className = "stage-tab-name";
+        title.textContent = spec.name.replace(/^Màn\s+\d+:\s*/i, "");
+
+        btn.append(top, title);
+        ui.bindDynamicButtonSound(btn);
+        btn.addEventListener("click", () => {
+          gameScene.setSelectedStage(id);
+          renderStageSelect();
+          btn.blur();
+        });
+        stageTabButtons[id] = btn;
+        stageSwitcher.appendChild(btn);
+      }
+    }
+
+    for (const id of STAGE_IDS) {
+      const btn = stageTabButtons[id];
+      if (!btn) continue;
+      const unlocked = gameScene.isStageUnlocked(id);
+      const active = id === selectedId;
+      btn.classList.toggle("is-active", active);
+      btn.classList.toggle("is-locked", !unlocked);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+      const lockEl = btn.querySelector<HTMLElement>(".stage-tab-lock");
+      if (lockEl) {
+        lockEl.textContent = unlocked ? "" : "KHÓA";
+      }
+    }
+  }
+
   function renderStageSelect(): void {
     const stageId = gameScene.getSelectedStage();
+    renderStageSwitcher(stageId);
+
     const spec = STAGES[stageId];
+    const stageIdx = Math.max(1, STAGE_IDS.indexOf(stageId) + 1);
+    const unlocked = gameScene.isStageUnlocked(stageId);
     const record = getStageRecord(stageId);
-    const canEndless = record.cleared || gameScene.isDevMode();
+    const canEndless = unlocked && (record.cleared || gameScene.isDevMode());
     const mode = gameScene.setGameMode(gameScene.getGameMode());
+    const bossEveryMin = Math.max(1, Math.round(spec.bossIntervalMs / 60000));
+
+    stageCard?.classList.toggle("is-locked", !unlocked);
 
     if (stageTagText) {
       const diffText = String(spec.difficulty).replace(".", ",");
-      stageTagText.textContent = `MÀN 01 • ĐỘ KHÓ ×${diffText}`;
+      stageTagText.textContent = `MÀN ${String(stageIdx).padStart(2, "0")} • ĐỘ KHÓ ×${diffText}`;
     }
     if (stageNameText) stageNameText.textContent = spec.name;
     if (stageDescText) stageDescText.textContent = spec.desc;
+    if (stageLockNotice) {
+      stageLockNotice.hidden = unlocked;
+      stageLockNotice.textContent = unlocked
+        ? ""
+        : "Hoàn thành Màn 1: Biển Ngân Hà hoặc bật Chế độ Dev trong Cài đặt để mở khóa.";
+    }
     if (stageClearedBadge) {
-      stageClearedBadge.textContent = record.cleared ? "ĐÃ CHINH PHỤC" : "CHƯA QUA";
-      stageClearedBadge.classList.toggle("is-cleared", record.cleared);
+      stageClearedBadge.textContent = !unlocked
+        ? "ĐÃ KHÓA"
+        : record.cleared
+          ? "ĐÃ CHINH PHỤC"
+          : "CHƯA QUA";
+      stageClearedBadge.classList.toggle("is-cleared", unlocked && record.cleared);
+      stageClearedBadge.classList.toggle("is-locked", !unlocked);
     }
 
     if (stageRecordGrid) {
@@ -230,18 +305,28 @@ export function setupMenuControls(
     }
 
     if (modeNormalBtn) {
-      modeNormalBtn.classList.toggle("is-active", mode === "normal");
+      modeNormalBtn.disabled = !unlocked;
+      modeNormalBtn.classList.toggle("is-active", unlocked && mode === "normal");
+    }
+    if (modeNormalHint) {
+      modeNormalHint.textContent = `Giới hạn ${formatRunClock(spec.durationMs)}`;
     }
     if (modeEndlessBtn) {
       modeEndlessBtn.disabled = !canEndless;
-      modeEndlessBtn.classList.toggle("is-active", mode === "endless" && canEndless);
+      modeEndlessBtn.classList.toggle("is-active", unlocked && mode === "endless" && canEndless);
     }
     if (modeEndlessHint) {
-      modeEndlessHint.textContent = record.cleared
-        ? "Chạy vô tận • Boss mỗi 3p"
-        : gameScene.isDevMode()
-          ? "Mở thử (Dev Mode)"
-          : "Thắng lần đầu để mở";
+      modeEndlessHint.textContent = !unlocked
+        ? "Mở khóa màn để mở"
+        : record.cleared
+          ? `Chạy vô tận • Boss mỗi ${bossEveryMin}p`
+          : gameScene.isDevMode()
+            ? "Mở thử (Dev Mode)"
+            : "Thắng lần đầu để mở";
+    }
+    if (launchStageBtn) {
+      launchStageBtn.disabled = !unlocked;
+      launchStageBtn.textContent = unlocked ? "XUẤT KÍCH" : "CHƯA MỞ KHÓA";
     }
   }
 
@@ -632,24 +717,47 @@ export function setupMenuControls(
 
   document.getElementById("startBtn")?.addEventListener("click", openStageSelect);
   modeNormalBtn?.addEventListener("click", () => {
+    if (!gameScene.isStageUnlocked()) return;
     gameScene.setGameMode("normal");
     renderStageSelect();
     modeNormalBtn.blur();
   });
   modeEndlessBtn?.addEventListener("click", () => {
+    if (!gameScene.isStageUnlocked()) return;
     gameScene.setGameMode("endless");
     renderStageSelect();
     modeEndlessBtn.blur();
   });
-  launchStageBtn?.addEventListener("click", () => startNewGame());
+  launchStageBtn?.addEventListener("click", () => {
+    if (!gameScene.isStageUnlocked()) return;
+    startNewGame();
+  });
   stageSelectBackBtn?.addEventListener("click", () => {
     ui.showScreen("start", false);
     stageSelectBackBtn.blur();
   });
   document.getElementById("resumeBtn")?.addEventListener("click", togglePause);
-  document.getElementById("restartBtn")?.addEventListener("click", () => startNewGame());
-  document.getElementById("victoryRestartBtn")?.addEventListener("click", () => startNewGame("normal"));
-  victoryEndlessBtn?.addEventListener("click", () => startNewGame("endless"));
+  document.getElementById("restartBtn")?.addEventListener("click", () => {
+    if (!gameScene.isStageUnlocked()) {
+      openStageSelect();
+      return;
+    }
+    startNewGame();
+  });
+  document.getElementById("victoryRestartBtn")?.addEventListener("click", () => {
+    if (!gameScene.isStageUnlocked()) {
+      openStageSelect();
+      return;
+    }
+    startNewGame("normal");
+  });
+  victoryEndlessBtn?.addEventListener("click", () => {
+    if (!gameScene.isStageUnlocked()) {
+      openStageSelect();
+      return;
+    }
+    startNewGame("endless");
+  });
 
   window.addEventListener("keydown", (e) => {
     if (e.repeat || !ui.isLevelUpOpen()) return;
@@ -749,6 +857,36 @@ export function setupMenuControls(
   const musicTabGameBtn = getOptionalElement<HTMLButtonElement>("musicTabGameBtn");
   const musicMenuList = getOptionalElement<HTMLElement>("musicMenuList");
   const musicGameList = getOptionalElement<HTMLElement>("musicGameList");
+  const musicModeRepeatBtn = getOptionalElement<HTMLButtonElement>("musicModeRepeatBtn");
+  const musicModeSeqBtn = getOptionalElement<HTMLButtonElement>("musicModeSeqBtn");
+  const menuNowPlayingBar = getOptionalElement<HTMLButtonElement>("menuNowPlayingBar");
+
+  function syncPlaybackModeUI(): void {
+    const mode = sound.getPlaybackMode();
+    musicModeRepeatBtn?.classList.toggle("is-active", mode === "repeat");
+    musicModeSeqBtn?.classList.toggle("is-active", mode === "sequential");
+  }
+
+  musicModeRepeatBtn?.addEventListener("click", () => {
+    sound.setPlaybackMode("repeat");
+    syncPlaybackModeUI();
+    ui.showToast("🎵 Chế độ phát: Lặp lại");
+    musicModeRepeatBtn.blur();
+  });
+
+  musicModeSeqBtn?.addEventListener("click", () => {
+    sound.setPlaybackMode("sequential");
+    syncPlaybackModeUI();
+    ui.showToast("🎵 Chế độ phát: Theo trình tự");
+    musicModeSeqBtn.blur();
+  });
+
+  menuNowPlayingBar?.addEventListener("click", () => {
+    setCornerMenuOpen(false);
+    renderMusicLists();
+    ui.showScreen("music", false);
+    menuNowPlayingBar.blur();
+  });
 
   function switchMusicTab(tab: "menu" | "game"): void {
     const isMenu = tab === "menu";
@@ -772,6 +910,7 @@ export function setupMenuControls(
   let previewBossVariant = true;
 
   function renderMusicLists(): void {
+    syncPlaybackModeUI();
     const isMenuPinned = sound.isMenuMusicPinned();
     const currentMenuTrackId = sound.getMenuTrack().id;
     const playingTrackId = sound.getCurrentTrackId();
@@ -833,7 +972,8 @@ export function setupMenuControls(
         setMenuBtn.addEventListener("click", () => {
           sound.setMenuTrack(t.id);
           const track = sound.startMenuMusic(t.id);
-          ui.showNowPlaying(`Đã đặt làm nhạc menu: ${track.title}`);
+          ui.setSideTrackName(track.title);
+          ui.showToast(`🎵 Đã đặt làm nhạc menu: ${track.title}`);
           renderMusicLists();
           setMenuBtn.blur();
         });
@@ -931,6 +1071,37 @@ export function setupMenuControls(
     ui.setSideTrackName(track.title);
     musicCloseBtn.blur();
   });
+
+  sound.setOnTrackChange((track) => {
+    ui.setSideTrackName(track.title);
+    ui.showNowPlaying(track.title);
+    renderMusicLists();
+  });
+
+  ui.setOnResetEverything(() => {
+    sound.setMasterVolume(1);
+    sound.setMusicVolume(1);
+    sound.setSfxVolume(1);
+    if (sound.muted) sound.toggleMute();
+    sound.setPlaybackMode("repeat");
+    const defaultTrack = sound.setRandomMenuTrackMode();
+    ui.setSideTrackName(defaultTrack.title);
+
+    gameScene.setAutoFire(true);
+    gameScene.setBloomEnabled(true);
+    gameScene.setDevMode(false);
+    gameScene.setSelectedShip(DEFAULT_SHIP_ID);
+    gameScene.setSelectedStage(DEFAULT_STAGE_ID);
+    gameScene.setGameMode("normal");
+
+    syncSettingsUI();
+    syncPlaybackModeUI();
+    renderShipHangar(DEFAULT_SHIP_ID);
+    renderStageSelect();
+    renderMusicLists();
+  });
+
+  syncPlaybackModeUI();
 
   return {
     syncSettingsUI,

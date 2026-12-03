@@ -1,6 +1,6 @@
 import type { SoundManager } from "../audio/sound";
 import { GAME_CONFIG } from "../config";
-import { STORAGE_KEYS, getString } from "../core/storage";
+import { STORAGE_KEYS, getString, remove } from "../core/storage";
 import { SHIPS } from "../data/ships";
 import { STAGES } from "../data/stages";
 import { cdrFromRaw, clamp, formatRunClock } from "../game/formulas";
@@ -77,6 +77,8 @@ export class GameUI {
   private musicToastTimer: number | null = null;
 
   private readonly sideTrackName = getOptionalElement<HTMLElement>("sideTrackName");
+  private readonly menuNowPlayingTitle = getOptionalElement<HTMLElement>("menuNowPlayingTitle");
+  private onResetEverythingHandler: (() => void) | null = null;
 
   readonly achievements: AchievementManager;
   private readonly achPanel: AchievementsPanel;
@@ -88,7 +90,7 @@ export class GameUI {
     this.shakeEnabled = getString(STORAGE_KEYS.SHAKE) !== "off";
     this.achievements = new AchievementManager((a) => this.achPanel.queueToast(a));
     this.achPanel = new AchievementsPanel(this.achievements);
-    this.router = new ScreenRouter(this.achievements);
+    this.router = new ScreenRouter();
 
     this.bindModalButtons();
     this.bindPauseTabs();
@@ -173,27 +175,14 @@ export class GameUI {
     const resetProgressBtn = getOptionalElement<HTMLButtonElement>("resetProgressBtn");
     if (resetProgressBtn) {
       resetProgressBtn.addEventListener("click", () => {
-        if (window.confirm("Bạn có chắc muốn xóa toàn bộ thành tựu?")) {
-          this.resetProgress();
+        if (
+          window.confirm(
+            "Bạn có chắc muốn đặt lại toàn bộ tiến độ của trò chơi về mặc định (bao gồm cài đặt, màn chơi và thành tựu)?"
+          )
+        ) {
+          this.resetAllProgress();
         }
         resetProgressBtn.blur();
-      });
-    }
-
-    const keepProgressBtn = getOptionalElement<HTMLButtonElement>("keepProgressBtn");
-    if (keepProgressBtn) {
-      keepProgressBtn.addEventListener("click", () => {
-        this.showScreen("start", false);
-        keepProgressBtn.blur();
-      });
-    }
-
-    const confirmResetBtn = getOptionalElement<HTMLButtonElement>("confirmResetBtn");
-    if (confirmResetBtn) {
-      confirmResetBtn.addEventListener("click", () => {
-        this.resetProgress();
-        this.showScreen("start", false);
-        confirmResetBtn.blur();
       });
     }
 
@@ -221,12 +210,34 @@ export class GameUI {
     container.animate(frames, { duration: durationMs, easing: "linear" });
   }
 
-  // Chỉ xóa thành tựu. Dữ liệu điểm cao / bảng xếp hạng cũ trong localStorage được giữ nguyên (không còn dùng).
-  resetProgress(): void {
+  setOnResetEverything(handler: (() => void) | null): void {
+    this.onResetEverythingHandler = handler;
+  }
+
+  // Đặt lại toàn bộ tiến độ của game: cài đặt, tiến độ chơi, màn, thành tựu về mặc định
+  resetAllProgress(): void {
+    remove(STORAGE_KEYS.ACHIEVEMENTS);
+    remove(STORAGE_KEYS.ACH_STATS);
+    remove(STORAGE_KEYS.STAGE_RECORDS);
+    remove(STORAGE_KEYS.SHIP);
+    remove(STORAGE_KEYS.SOUND_MUTED);
+    remove(STORAGE_KEYS.SOUND_VOLUME);
+    remove(STORAGE_KEYS.MUSIC_VOLUME);
+    remove(STORAGE_KEYS.SFX_VOLUME);
+    remove(STORAGE_KEYS.SHAKE);
+    remove(STORAGE_KEYS.BLOOM);
+    remove(STORAGE_KEYS.DEV_MODE);
+    remove(STORAGE_KEYS.MENU_MUSIC_ID);
+    remove(STORAGE_KEYS.MENU_MUSIC_PINNED);
+    remove(STORAGE_KEYS.MUSIC_PLAYBACK_MODE);
+
     this.achievements.reset();
     this.achPanel.clearQueue();
     this.achPanel.updateButtonLabel();
     this.achPanel.render();
+
+    this.onResetEverythingHandler?.();
+    this.showToast("Đã đặt lại toàn bộ tiến độ về mặc định");
   }
 
   playIntroSplash(durationMs = 1800): void {
@@ -237,16 +248,18 @@ export class GameUI {
     if (this.sideTrackName) {
       this.sideTrackName.textContent = trackTitle ? trackTitle.toUpperCase() : "CHỜ KHỞI HÀNH";
     }
+    if (this.menuNowPlayingTitle) {
+      this.menuNowPlayingTitle.textContent = trackTitle ? trackTitle : "CHỜ KHỞI HÀNH";
+    }
   }
 
-  showNowPlaying(trackTitle: string, durationMs = 3000): void {
-    this.setSideTrackName(trackTitle);
-    if (!this.musicToast || !trackTitle) return;
+  showToast(message: string, durationMs = 3000): void {
+    if (!this.musicToast || !message) return;
     if (this.musicToastTimer !== null) {
       clearTimeout(this.musicToastTimer);
       this.musicToastTimer = null;
     }
-    this.musicToast.textContent = `🎵 Đang phát: ${trackTitle}`;
+    this.musicToast.textContent = message;
     this.musicToast.classList.add("show");
     this.musicToastTimer = window.setTimeout(() => {
       this.musicToast?.classList.remove("show");
@@ -254,9 +267,18 @@ export class GameUI {
     }, durationMs);
   }
 
+  showNowPlaying(trackTitle: string, durationMs = 3000): void {
+    this.setSideTrackName(trackTitle);
+    if (!trackTitle) return;
+    this.showToast(`🎵 Đang phát: ${trackTitle}`, durationMs);
+  }
+
   hideNowPlaying(nextLabel = "CHỜ KHỞI HÀNH"): void {
     if (this.sideTrackName) {
       this.sideTrackName.textContent = nextLabel ? nextLabel.toUpperCase() : "CHỜ KHỞI HÀNH";
+    }
+    if (this.menuNowPlayingTitle) {
+      this.menuNowPlayingTitle.textContent = nextLabel ? nextLabel : "CHỜ KHỞI HÀNH";
     }
     if (this.musicToastTimer !== null) {
       clearTimeout(this.musicToastTimer);

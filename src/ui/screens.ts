@@ -1,12 +1,8 @@
-import { ACHIEVEMENTS } from "../data/achievements";
 import type { ScreenState } from "../types";
-import type { AchievementManager } from "./AchievementManager";
 import { getOptionalElement, requireElement } from "./dom";
 
 export class ScreenRouter {
   readonly introScreen = getOptionalElement<HTMLElement>("introScreen");
-  readonly resetPromptScreen = getOptionalElement<HTMLElement>("resetPromptScreen");
-  readonly resetPromptSummary = getOptionalElement<HTMLElement>("resetPromptSummary");
   readonly startScreen = requireElement<HTMLElement>("startScreen");
   readonly stageSelectScreen = getOptionalElement<HTMLElement>("stageSelectScreen");
   readonly pauseScreen = requireElement<HTMLElement>("pauseScreen");
@@ -24,15 +20,11 @@ export class ScreenRouter {
   readonly pauseMenuBtn = getOptionalElement<HTMLButtonElement>("pauseMenuBtn");
   readonly canvasContainer = document.querySelector<HTMLElement>(".canvas-container");
 
-  private readonly achievements: AchievementManager;
-
-  constructor(achievements: AchievementManager) {
-    this.achievements = achievements;
-  }
+  constructor() {}
 
   playIntroSplash(durationMs = 1800): void {
     if (!this.introScreen) {
-      this.showScreen(this.resetPromptScreen ? "resetPrompt" : "start", false);
+      this.showScreen("start", false);
       return;
     }
     this.canvasContainer?.classList.remove("is-in-match", "is-playing");
@@ -42,7 +34,7 @@ export class ScreenRouter {
 
     window.setTimeout(() => {
       this.introScreen?.classList.add("fade-out");
-      this.showScreen(this.resetPromptScreen ? "resetPrompt" : "start", false);
+      this.showScreen("start", false);
       window.setTimeout(() => {
         this.introScreen?.classList.remove("active", "fade-out");
       }, 450);
@@ -50,7 +42,6 @@ export class ScreenRouter {
   }
 
   showScreen(state: ScreenState, inMatch?: boolean): void {
-    this.resetPromptScreen?.classList.remove("active");
     this.startScreen.classList.remove("active");
     this.stageSelectScreen?.classList.remove("active");
     this.pauseScreen.classList.remove("active");
@@ -86,13 +77,7 @@ export class ScreenRouter {
       this.canvasContainer.classList.toggle("is-playing", state === "playing");
     }
 
-    if (state === "resetPrompt") {
-      if (this.resetPromptSummary) {
-        const achCount = this.achievements.count();
-        this.resetPromptSummary.textContent = `Thành tựu: ${achCount}/${ACHIEVEMENTS.length}`;
-      }
-      this.resetPromptScreen?.classList.add("active");
-    } else if (state === "start") {
+    if (state === "start") {
       this.startScreen.classList.add("active");
     } else if (state === "stageSelect") {
       this.stageSelectScreen?.classList.add("active");

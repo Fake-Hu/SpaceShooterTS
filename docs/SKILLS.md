@@ -1,8 +1,8 @@
-# SKILLS: kỹ năng đang dùng (6 phép)
+# SKILLS: kỹ năng đang dùng (8 phép)
 
-Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi của 6 kỹ năng đã **XONG (GĐ5)** (`src/data/skills.ts`, `src/game/systems/skills/`, `GAME_CONFIG.SKILLS`). Quyết định liên quan ở `docs/DESIGN.md` §2 (mục 4, 5, 20, 21, 22).
+Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi của 8 kỹ năng đang dùng (`src/data/skills.ts`, `src/game/systems/skills/`, `GAME_CONFIG.SKILLS`). Quyết định liên quan ở `docs/DESIGN.md` §2 (mục 4, 5, 15, 20, 21, 22).
 
-## 9. Kỹ năng đang dùng (6 phép). W.I.P: từ Pháo yểm trợ trở đi **không dùng**
+## 9. Kỹ năng đang dùng (8 phép). W.I.P: từ Blizzard trở đi **không dùng**
 
 **Quy ước đọc:**
 - "Sát thương gốc" là bội số gốc (% Atk). "Sát thương +X%" tách thành 2 biến cộng dồn riêng: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân `(1 + upgradeDamageBonus) × (1 + attrDamageBonus)` (§2 mục 4). "Sát thương xN" nhân tiếp vào bội số thực tế.
@@ -124,5 +124,39 @@ Thuộc tính Lv7:
 2. **Rải bom**: mở rộng diện rộng, bắn tuần tự tại các điểm ngẫu nhiên (hình nón 85°), phạm vi nổ x1; Sát thương +80%.
 3. **Khai Phá**: phạm vi nổ x2.5; hợp toàn bộ đạn thành một, gây **nửa sát thương** cho địch ngoài tâm nổ; phạm vi nổ +20% mỗi số lượng; Sát thương **x5**; Hồi chiêu gốc +2s.
 
-### 9.7 Các kỹ năng chưa dùng (W.I.P, không cài)
-Pháo yểm trợ, Blizzard, Tsunami, Frost Nova, Incineration, Arcane Ray, Satellite, Electric Zone, Cyclone, Lava Zone, Flash Shock, và nhóm hỗ trợ (Overclock, Shield, Magic Circle...). Bảng chi tiết nằm trong file `Bảng Kĩ Năng Cơ Bản - Nhánh Nâng Cấp Chi Tiết.docx` của người dùng; khi nào người dùng nói hết W.I.P thì mới làm.
+### 9.7 Pháo yểm trợ (Lv7)
+- Gốc: sát thương **450%**, phạm vi nổ **176px × sizeMul** (đã giảm 20% từ mức cũ 220px), số lượng **1**, hồi chiêu gốc **4,5s**. Cơ chế: nhắm mục tiêu ngẫu nhiên trên màn hình, khóa hồng tâm **0,5s** rồi gọi tên lửa từ không gian giáng thẳng xuống nổ AoE.
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2 | Số lượng +1 |
+| 3 | Sát thương +50% |
+| 4 | Kích cỡ +20% |
+| 5 | Số lượng +1, Hồi chiêu −15% |
+| 6 | Sát thương +50% |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Pháo Thần Tốc**: Tên lửa rơi đến ngay lập tức (bỏ khóa 0,5s) và để lại vùng lửa 3s gây 25% sát thương Pháo Yểm Trợ mỗi giây.
+2. **Mưa Tên Lửa**: Phóng tên lửa liên hoàn theo chuỗi xuống các mục tiêu; Số lượng ×3, Sát thương −25%, Kích cỡ −25%.
+3. **Bom Nalpal**: Hợp nhất toàn bộ thành 1 tên lửa; Kích cỡ +50%, sát thương nhân tuyến tính `1 + 0,5 × số lượng Pháo Yểm Trợ`, Hồi chiêu +100% (`cooldownSlow = 1`).
+
+### 9.8 Ánh Chớp (Lv7)
+- Gốc: sát thương **550%**, chiều rộng gốc **290px** (Kích cỡ chỉ tăng/giảm chiều rộng), số lượng **1**, hồi chiêu gốc **10s**. Cơ chế: quét nhanh một tia sáng trắng sắc nét trong **0,2s** kèm vầng sáng mượt mờ dần theo khoảng cách và các tia lóe sáng rải dọc đường quét từ dưới lên toàn bộ màn hình, gây sát thương AoE.
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2 | Kích cỡ +15% |
+| 3 | Sát thương +50% |
+| 4 | Hồi chiêu −30% |
+| 5 | Kích cỡ +15% |
+| 6 | Sát thương +50% |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Chân Trời**: Tia trung tâm rộng **1/5 bề rộng dải sáng** gây **×8** sát thương; Kích cỡ +30%; các chớp sao 4 cánh lóe dọc theo đường bay.
+2. **Xoá Sổ**: Phóng liên tiếp nhiều đường ánh sáng màu vàng nhạt tỏa sáng từ các hướng ngẫu nhiên; Số lượng +5, Hồi chiêu +85% (`cooldownSlow = 0.85`), Kích cỡ −15%.
+3. **Đoạ Thiên**: Độ dài giảm còn **550px**; khóa một kẻ địch ngẫu nhiên và chém lõi đen viền trắng từ hướng ngẫu nhiên; Số lượng **+1 mỗi lần dùng** (đặt lại sau 4 lần sử dụng `[+0,+1,+2,+3]`); Hồi chiêu −40%, Sát thương +25%, Kích cỡ −50%.
+
+### 9.9 Các kỹ năng chưa dùng (W.I.P, không cài)
+Blizzard, Tsunami, Frost Nova, Incineration, Arcane Ray, Satellite, Electric Zone, Cyclone, Lava Zone, và nhóm hỗ trợ (Overclock, Shield, Magic Circle...). Bảng chi tiết nằm trong file `Bảng Kĩ Năng Cơ Bản - Nhánh Nâng Cấp Chi Tiết.docx` của người dùng; khi nào người dùng nói hết W.I.P thì mới làm.

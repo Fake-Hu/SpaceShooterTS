@@ -4,15 +4,17 @@ import { SKILL_IDS, SKILL_SPECS } from "../../data/skills";
 import type { SkillId } from "../../types";
 import { resolveSkillStats, type ResolvedSkillStats } from "../formulas";
 import type { GameContext } from "./GameContext";
+import { ArtillerySupportSkill } from "./skills/artillerySupport";
 import { ElectricShockSkill } from "./skills/electricShock";
 import { EnergyBoltSkill } from "./skills/energyBolt";
 import { EnergyOrbSkill } from "./skills/energyOrb";
 import { FireBombSkill } from "./skills/fireBomb";
+import { FlashShockSkill } from "./skills/flashShock";
 import { SniperShotSkill } from "./skills/sniperShot";
 import type { SkillBehavior, SkillRuntime } from "./skills/types";
 import { WingmanSkill } from "./skills/wingman";
 
-// GĐ5: điều phối toàn bộ 6 kỹ năng. Giữ chỉ số đã tính (`resolveSkillStats`) của từng kỹ năng đang có,
+// GĐ5+: điều phối toàn bộ 8 kỹ năng. Giữ chỉ số đã tính (`resolveSkillStats`) của từng kỹ năng đang có,
 // đếm hồi chiêu riêng theo `ctx.simTime` và gọi hành vi tương ứng trong `systems/skills/`.
 export class SkillSystem {
   private readonly ctx: GameContext;
@@ -29,7 +31,9 @@ export class SkillSystem {
       fireBomb: new FireBombSkill(runtime),
       energyOrb: new EnergyOrbSkill(runtime),
       electricShock: new ElectricShockSkill(runtime),
-      sniperShot: new SniperShotSkill(runtime)
+      sniperShot: new SniperShotSkill(runtime),
+      artillerySupport: new ArtillerySupportSkill(runtime),
+      flashShock: new FlashShockSkill(runtime)
     };
     this.refresh();
   }

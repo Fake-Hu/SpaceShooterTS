@@ -44,6 +44,13 @@ export const SKILL_ENERGY_ORB_TEXTURE_KEY = "skill_energy_orb";
 export const SKILL_ENERGY_ORB_MAGNETIC_KEY = "skill_energy_orb_magnetic";
 export const SKILL_ENERGY_ORB_FLARE_KEY = "skill_energy_orb_flare";
 export const SKILL_ENERGY_ORB_CHARGED_KEY = "skill_energy_orb_charged";
+export const SKILL_ARTILLERY_RETICLE_KEY = "skill_artillery_reticle";
+export const SKILL_ARTILLERY_MISSILE_KEY = "skill_artillery_missile";
+export const SKILL_ARTILLERY_NAPALM_KEY = "skill_artillery_napalm";
+export const SKILL_ARTILLERY_FIRE_ZONE_KEY = "skill_artillery_fire_zone";
+export const SKILL_FLASH_STAR_KEY = "skill_flash_star";
+export const SKILL_FLASH_AURA_KEY = "skill_flash_aura";
+export const SKILL_FLASH_SPLATTER_KEY = "skill_flash_splatter";
 
 export function enemyTextureKey(shape: EnemyShape, tier: EnemyTier = "normal", hit = false): string {
   const tierSuffix = tier === "elite" ? "_elite" : tier === "super" ? "_super" : "";
@@ -84,7 +91,7 @@ function createCanvasTexture(
 }
 
 export function generateGameTextures(scene: Phaser.Scene): void {
-  // 1. 6 mẫu phi thuyền người chơi (giáp phân mảng Nova Drift + lõi trắng)
+  // 1. 8 mẫu phi thuyền người chơi (giáp phân mảng Nova Drift + lõi trắng)
   const player = GAME_CONFIG.PLAYER;
   const playerPad = player.TEXTURE_PAD;
   for (const shipId of SHIP_IDS) {
@@ -1010,6 +1017,240 @@ export function generateGameTextures(scene: Phaser.Scene): void {
   drawEnergyOrbVariant(SKILL_ENERGY_ORB_MAGNETIC_KEY, "#e879f9", "192, 132, 252");
   drawEnergyOrbVariant(SKILL_ENERGY_ORB_FLARE_KEY, "#fb7185", "249, 115, 22");
   drawEnergyOrbVariant(SKILL_ENERGY_ORB_CHARGED_KEY, "#67e8f9", "56, 189, 248");
+
+  // 13b. Texture cho Pháo Yểm Trợ & Ánh Chớp (GĐ7).
+  const artCfg = GAME_CONFIG.SKILLS.ARTILLERY_SUPPORT;
+  const retPx = artCfg.RETICLE_TEX_PX;
+  const retC = retPx / 2;
+  createCanvasTexture(scene, SKILL_ARTILLERY_RETICLE_KEY, retPx, retPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(retC, retC, 2, retC, retC, retC);
+    glow.addColorStop(0, "rgba(251, 191, 36, 0.25)");
+    glow.addColorStop(0.65, "rgba(249, 115, 22, 0.14)");
+    glow.addColorStop(1, "rgba(249, 115, 22, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, retPx, retPx);
+
+    ctx.strokeStyle = "#fbbf24";
+    ctx.shadowColor = "#f97316";
+    ctx.shadowBlur = 7;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(retC, retC, retC * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(retC, retC, retC * 0.34, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const tickOuter = retC * 0.92;
+    const tickInner = retC * 0.52;
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(retC, retC - tickOuter);
+    ctx.lineTo(retC, retC - tickInner);
+    ctx.moveTo(retC, retC + tickInner);
+    ctx.lineTo(retC, retC + tickOuter);
+    ctx.moveTo(retC - tickOuter, retC);
+    ctx.lineTo(retC - tickInner, retC);
+    ctx.moveTo(retC + tickInner, retC);
+    ctx.lineTo(retC + tickOuter, retC);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  const mW = artCfg.WARHEAD_TEX_W;
+  const mH = artCfg.WARHEAD_TEX_H;
+  const mCx = mW / 2;
+  const drawArtilleryWarhead = (key: string, bodyColor: string, tailRgb: string): void => {
+    createCanvasTexture(scene, key, mW, mH, (ctx) => {
+      ctx.save();
+      // Đuôi lửa hướng lên trên (y = 0 -> y = mH * 0.56), mũi tên lửa chúc thẳng xuống (y = mH - 3)
+      const tailGrad = ctx.createLinearGradient(mCx, 0, mCx, mH * 0.62);
+      tailGrad.addColorStop(0, `rgba(${tailRgb}, 0)`);
+      tailGrad.addColorStop(0.45, `rgba(${tailRgb}, 0.55)`);
+      tailGrad.addColorStop(1, "rgba(255, 255, 255, 0.96)");
+      ctx.fillStyle = tailGrad;
+      ctx.beginPath();
+      ctx.moveTo(mCx, 1);
+      ctx.lineTo(mCx + mW * 0.28, mH * 0.6);
+      ctx.lineTo(mCx - mW * 0.28, mH * 0.6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = bodyColor;
+      ctx.shadowColor = bodyColor;
+      ctx.shadowBlur = 9;
+      ctx.beginPath();
+      ctx.moveTo(mCx, mH - 3);
+      ctx.lineTo(mCx + mW * 0.38, mH * 0.68);
+      ctx.lineTo(mCx + mW * 0.24, mH * 0.45);
+      ctx.lineTo(mCx - mW * 0.24, mH * 0.45);
+      ctx.lineTo(mCx - mW * 0.38, mH * 0.68);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 5;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(mCx, mH - 5);
+      ctx.lineTo(mCx + mW * 0.16, mH * 0.72);
+      ctx.lineTo(mCx, mH * 0.5);
+      ctx.lineTo(mCx - mW * 0.16, mH * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+  };
+  drawArtilleryWarhead(SKILL_ARTILLERY_MISSILE_KEY, "#fb923c", "249, 115, 22");
+  drawArtilleryWarhead(SKILL_ARTILLERY_NAPALM_KEY, "#ef4444", "253, 224, 71");
+
+  const fzPx = artCfg.FIRE_ZONE_TEX_PX;
+  const fzC = fzPx / 2;
+  createCanvasTexture(scene, SKILL_ARTILLERY_FIRE_ZONE_KEY, fzPx, fzPx, (ctx) => {
+    const zone = ctx.createRadialGradient(fzC, fzC, fzC * 0.12, fzC, fzC, fzC);
+    zone.addColorStop(0, "rgba(253, 224, 71, 0.45)");
+    zone.addColorStop(0.45, "rgba(249, 115, 22, 0.32)");
+    zone.addColorStop(0.82, "rgba(239, 68, 68, 0.18)");
+    zone.addColorStop(1, "rgba(239, 68, 68, 0)");
+    ctx.fillStyle = zone;
+    ctx.fillRect(0, 0, fzPx, fzPx);
+
+    ctx.strokeStyle = "rgba(251, 146, 60, 0.72)";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(fzC, fzC, fzC * 0.9, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  const flashCfg = GAME_CONFIG.SKILLS.FLASH_SHOCK;
+  const starPx = flashCfg.STAR_TEX_PX;
+  const starC = starPx / 2;
+  createCanvasTexture(scene, SKILL_FLASH_STAR_KEY, starPx, starPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(starC, starC, 0, starC, starC, starC);
+    glow.addColorStop(0, "rgba(255, 255, 255, 1)");
+    glow.addColorStop(0.3, "rgba(186, 230, 253, 0.85)");
+    glow.addColorStop(0.65, "rgba(254, 240, 138, 0.25)");
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, starPx, starPx);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 7;
+    const armLong = starC * 0.94;
+    const armWaist = starC * 0.15;
+    ctx.beginPath();
+    ctx.moveTo(starC, starC - armLong);
+    ctx.lineTo(starC + armWaist, starC - armWaist);
+    ctx.lineTo(starC + armLong, starC);
+    ctx.lineTo(starC + armWaist, starC + armWaist);
+    ctx.lineTo(starC, starC + armLong);
+    ctx.lineTo(starC - armWaist, starC + armWaist);
+    ctx.lineTo(starC - armLong, starC);
+    ctx.lineTo(starC - armWaist, starC - armWaist);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Vầng sáng mượt dọc theo tia Ánh Chớp, tỏa sáng ở tâm và mờ dần hoàn toàn về hai biên.
+  const auraPx = flashCfg.AURA_TEX_PX;
+  createCanvasTexture(scene, SKILL_FLASH_AURA_KEY, auraPx, auraPx, (ctx) => {
+    ctx.save();
+    const hGrad = ctx.createLinearGradient(0, 0, auraPx, 0);
+    hGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    hGrad.addColorStop(0.1, "rgba(255, 255, 255, 0.025)");
+    hGrad.addColorStop(0.22, "rgba(255, 255, 255, 0.08)");
+    hGrad.addColorStop(0.34, "rgba(255, 255, 255, 0.22)");
+    hGrad.addColorStop(0.42, "rgba(255, 255, 255, 0.46)");
+    hGrad.addColorStop(0.47, "rgba(255, 255, 255, 0.78)");
+    hGrad.addColorStop(0.5, "rgba(255, 255, 255, 1)");
+    hGrad.addColorStop(0.53, "rgba(255, 255, 255, 0.78)");
+    hGrad.addColorStop(0.58, "rgba(255, 255, 255, 0.46)");
+    hGrad.addColorStop(0.66, "rgba(255, 255, 255, 0.22)");
+    hGrad.addColorStop(0.78, "rgba(255, 255, 255, 0.08)");
+    hGrad.addColorStop(0.9, "rgba(255, 255, 255, 0.025)");
+    hGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(0, 0, auraPx, auraPx);
+
+    ctx.globalCompositeOperation = "destination-in";
+    const vGrad = ctx.createLinearGradient(0, 0, 0, auraPx);
+    vGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    vGrad.addColorStop(0.06, "rgba(255, 255, 255, 1)");
+    vGrad.addColorStop(0.94, "rgba(255, 255, 255, 1)");
+    vGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = vGrad;
+    ctx.fillRect(0, 0, auraPx, auraPx);
+    ctx.restore();
+  });
+
+  // Chùm tia lóe trắng bất quy tắc rải dọc đường quét Ánh Chớp.
+  const splatPx = flashCfg.SPLATTER_TEX_PX;
+  const splatC = splatPx / 2;
+  createCanvasTexture(scene, SKILL_FLASH_SPLATTER_KEY, splatPx, splatPx, (ctx) => {
+    ctx.save();
+    const coreGlow = ctx.createRadialGradient(splatC, splatC, 0, splatC, splatC, splatC * 0.46);
+    coreGlow.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+    coreGlow.addColorStop(0.45, "rgba(255, 255, 255, 0.25)");
+    coreGlow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = coreGlow;
+    ctx.fillRect(0, 0, splatPx, splatPx);
+
+    const raySpecs = [
+      { deg: -88, len: 0.94, w: 1.4 },
+      { deg: -62, len: 0.56, w: 1.0 },
+      { deg: -34, len: 0.78, w: 1.2 },
+      { deg: -8, len: 0.46, w: 0.95 },
+      { deg: 18, len: 0.86, w: 1.3 },
+      { deg: 44, len: 0.6, w: 1.05 },
+      { deg: 72, len: 0.9, w: 1.25 },
+      { deg: 102, len: 0.5, w: 1.0 },
+      { deg: 132, len: 0.8, w: 1.2 },
+      { deg: 162, len: 0.44, w: 0.95 },
+      { deg: 192, len: 0.84, w: 1.25 },
+      { deg: 220, len: 0.54, w: 1.0 },
+      { deg: 244, len: 0.72, w: 1.15 }
+    ];
+
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 3;
+    for (let i = 0; i < raySpecs.length; i++) {
+      const rSpec = raySpecs[i];
+      const rad = (rSpec.deg * Math.PI) / 180;
+      const ux = Math.cos(rad);
+      const uy = Math.sin(rad);
+      const nx = -uy;
+      const ny = ux;
+      const maxR = splatC * rSpec.len;
+      const midR = maxR * 0.46;
+      const jitter = (i % 2 === 0 ? 1 : -1) * 1.4;
+
+      ctx.beginPath();
+      ctx.moveTo(splatC + nx * rSpec.w, splatC + ny * rSpec.w);
+      ctx.lineTo(splatC + ux * midR + nx * (rSpec.w * 0.65 + jitter * 0.35), splatC + uy * midR + ny * (rSpec.w * 0.65 + jitter * 0.35));
+      ctx.lineTo(splatC + ux * maxR, splatC + uy * maxR);
+      ctx.lineTo(splatC + ux * midR - nx * (rSpec.w * 0.65 - jitter * 0.35), splatC + uy * midR - ny * (rSpec.w * 0.65 - jitter * 0.35));
+      ctx.lineTo(splatC - nx * rSpec.w, splatC - ny * rSpec.w);
+      ctx.closePath();
+      ctx.fill();
+
+      if (i % 2 === 0) {
+        const dotR = maxR * (0.68 + (i % 3) * 0.1);
+        const dx = splatC + ux * dotR + nx * jitter * 1.6;
+        const dy = splatC + uy * dotR + ny * jitter * 1.6;
+        ctx.fillRect(dx - 0.9, dy - 0.9, 1.8, 1.8);
+      }
+    }
+    ctx.restore();
+  });
 
   // 14. 3 vật phẩm Power-up mới (GĐ6, §8.3): Hồi máu, Tăng tấn công, Bất tử
   const puPx = GAME_CONFIG.POWERUPS.TEXTURE_PX;

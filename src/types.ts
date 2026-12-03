@@ -48,7 +48,7 @@ export interface PlayerStats {
 }
 
 export type GameState = "start" | "playing" | "paused" | "gameover";
-export type StageId = "galaxy_sea";
+export type StageId = "galaxy_sea" | "drifting_starlight";
 export type GameMode = "normal" | "endless";
 
 export interface StageSpec {
@@ -71,7 +71,6 @@ export interface StageRecord {
 
 export type ScreenState =
   | "intro"
-  | "resetPrompt"
   | "start"
   | "stageSelect"
   | "guide"
@@ -93,7 +92,9 @@ export type ShipId =
   | "inferno"
   | "prism"
   | "volt"
-  | "railgun";
+  | "railgun"
+  | "bomber"
+  | "lumina";
 
 export type PowerUpKind = "heal" | "atkBoost" | "invincible";
 
@@ -106,7 +107,9 @@ export type SkillId =
   | "fireBomb"
   | "energyOrb"
   | "electricShock"
-  | "sniperShot";
+  | "sniperShot"
+  | "artillerySupport"
+  | "flashShock";
 
 export type PassiveSkillId =
   | "attack_up"

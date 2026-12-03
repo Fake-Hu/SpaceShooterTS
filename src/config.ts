@@ -15,8 +15,8 @@ function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT
 export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
   CANVAS_HEIGHT: 1280,
-  // GĐ4 (§2 mục 8, §8.2): tạm thời nâng cap ở Lv60 theo yêu cầu cân bằng mới.
-  LEVEL_CAP_TEMP: 60,
+  // GĐ4 (§2 mục 8, §8.2): tạm thời nâng cap ở Lv70 theo yêu cầu cân bằng mới.
+  LEVEL_CAP_TEMP: 70,
   // GĐ5 (test nhanh mốc kỹ năng): để mảng rỗng `[]` khi chơi thường.
   // Ví dụ test: [{ id: "energyBolt", level: 9, chosenAttrs: { 5: "wolfram", 9: "detonator" }, dualPicks: { 6: 0, 7: 1 } }]
   DEV_GRANT_SKILLS: [] as readonly DevSkillGrant[],
@@ -205,6 +205,62 @@ export const GAME_CONFIG = {
       EXCAVATE_RING_MS: 320,
       EXCAVATE_COLOR: 0xf97316,
       EXCAVATE_CORE_RING_COLOR: 0xfde047
+    },
+    ARTILLERY_SUPPORT: {
+      POOL_SIZE: 36,
+      RETICLE_POOL_SIZE: 24,
+      FIRE_ZONE_POOL_SIZE: 18,
+      PENDING_CHAIN_POOL_SIZE: 32,
+      WARHEAD_TEX_W: 28,
+      WARHEAD_TEX_H: 64,
+      RETICLE_TEX_PX: 96,
+      FIRE_ZONE_TEX_PX: 128,
+      // Phạm vi nổ cơ bản giảm 20% so với mức cũ 220px -> 176px.
+      EXPLOSION_RADIUS_PX: 176,
+      LOCK_DELAY_MS: 500,
+      DROP_TRAVEL_MS: 180,
+      INSTANT_DROP_TRAVEL_MS: 85,
+      DROP_START_OFFSET_Y: 360,
+      CHAIN_INTERVAL_MS: 140,
+      FIRE_ZONE_DURATION_MS: 3000,
+      FIRE_ZONE_TICK_MS: 500,
+      // 25% sát thương Pháo Yểm Trợ mỗi giây -> 12,5% mỗi nhịp 0,5s.
+      FIRE_ZONE_DAMAGE_RATIO_PER_TICK: 0.125,
+      NAPALM_DAMAGE_PER_QTY: 0.5,
+      BASE_COLOR: 0xf97316,
+      LOCK_COLOR: 0xfbbf24,
+      RAPID_COLOR: 0x38bdf8,
+      RAIN_COLOR: 0xf43f5e,
+      NAPALM_COLOR: 0xef4444,
+      NAPALM_CORE_COLOR: 0xfde047
+    },
+    FLASH_SHOCK: {
+      BEAM_POOL_SIZE: 24,
+      STAR_POOL_SIZE: 96,
+      PENDING_CHAIN_POOL_SIZE: 24,
+      STAR_TEX_PX: 56,
+      SPLATTER_TEX_PX: 72,
+      AURA_TEX_PX: 256,
+      BASE_WIDTH_PX: 290,
+      SWEEP_DURATION_MS: 200,
+      RAY_CORE_HALF_WIDTH_PX: 3.4,
+      STAR_STEP_PX: 115,
+      HORIZON_CENTER_RATIO: 0.2,
+      HORIZON_CENTER_DAMAGE_MUL: 8,
+      OBLITERATE_CHAIN_INTERVAL_MS: 85,
+      OBLITERATE_SWEEP_MS: 200,
+      HEAVEN_FALL_LENGTH_PX: 550,
+      HEAVEN_FALL_CYCLE_LIMIT: 4,
+      HEAVEN_FALL_SLASH_MS: 200,
+      HEAVEN_FALL_CHAIN_INTERVAL_MS: 85,
+      BASE_COLOR: 0xffffff,
+      AURA_COLOR: 0xdbeafe,
+      HORIZON_COLOR: 0xbae6fd,
+      HORIZON_STAR_COLOR: 0xfef08a,
+      OBLITERATE_COLOR: 0xfef9c3,
+      OBLITERATE_AURA_COLOR: 0xfde047,
+      HEAVEN_FALL_CORE_COLOR: 0x02040a,
+      HEAVEN_FALL_EDGE_COLOR: 0xffffff
     }
   },
 
@@ -514,13 +570,11 @@ export const GAME_CONFIG = {
   },
 
   // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 35% đã có / 65% mới).
-  // LƯU Ý TẠM THỜI: Giảm tỉ lệ phép bị động xuất hiện cho cả nâng cấp và chọn mới (20% khi còn kỹ năng chủ động)
-  // cho đến khi chủ dự án thêm toàn bộ kỹ năng chủ động.
+  // Mỗi lần nâng cấp chỉ xuất hiện tối đa 1 phép bị động (trừ khi thiếu bài mới thêm vào).
   CARDS: {
     CHOICES_PER_LEVEL: 3,
     OWNED_ROLL_CHANCE: 0.35,
-    TEMP_PASSIVE_UPGRADE_CHANCE: 0.2,
-    TEMP_PASSIVE_NEW_CHANCE: 0.2
+    MAX_PASSIVES_PER_ROLL: 1
   },
 
   // GĐ1 (§6.2, §6.3): Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + PER_BOSS_PASSED × số Boss đã qua × ĐộKhóMàn.
@@ -530,7 +584,7 @@ export const GAME_CONFIG = {
     EARLY_MULTIPLIER: 0.5
   },
 
-  // GĐ1 (§6.2): HP quái & Boss. GLOBAL_MUL là nút chỉnh tổng. Boss dùng BOSS_BASE_HP (không còn hệ số nhân bậc).
+  // GĐ1 (§6.2): HP quái & Boss. Boss dùng BOSS_BASE_HP = 6.000 riêng và không nhân bậc.
   ENEMY_HP: {
     BASE_HP: {
       circle: 440,
@@ -539,14 +593,12 @@ export const GAME_CONFIG = {
       paperPlane: 250
     } satisfies Record<EnemyShape, number>,
     BOSS_BASE_HP: 6000,
-    GLOBAL_MUL: 1,
     TIER_MUL: {
       normal: 1,
-      elite: 3,
-      super: 6,
-      boss: 1
-    } satisfies Record<EnemyTier, number>,
-    TIME_GROWTH_PER_MINUTE: 1.23,
+      elite: 2.5,
+      super: 5
+    } satisfies Record<Exclude<EnemyTier, "boss">, number>,
+    TIME_GROWTH_PER_MINUTE: 1.25,
     LEVEL_STEP: 0.04,
     LEVEL_SCALE_CAP: 100,
     MAX_REDUCTION: 0.9,

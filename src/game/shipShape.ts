@@ -1,7 +1,7 @@
 import { DEFAULT_SHIP_ID, SHIPS } from "../data/ships";
 import type { ShipId } from "../types";
 
-// Vẽ 6 mẫu phi thuyền phong cách Nova Drift: giáp phân mảng tối, viền neon sắc nét và lõi trắng rực.
+// Vẽ 8 mẫu phi thuyền phong cách Nova Drift: giáp phân mảng tối, viền neon sắc nét và lõi trắng rực.
 // Dùng chung cho Phaser texture (textures.ts) và Hangar preview trên menu chính.
 export function drawShipShape(
   ctx: CanvasRenderingContext2D,
@@ -134,6 +134,50 @@ export function drawShipShape(
       ctx.arc(cx + side * 18, top + 7, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (shipId === "bomber") {
+    // Oanh Tạc: cánh kép rộng hầm hố mang khoang tên lửa quỹ đạo
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 12, top + 14);
+      ctx.lineTo(cx + side * (w * 0.49), top + 28);
+      ctx.lineTo(cx + side * (w * 0.49), bottom - 10);
+      ctx.lineTo(cx + side * (w * 0.34), bottom - 4);
+      ctx.lineTo(cx + side * 14, bottom - 13);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.4, 8);
+
+      // Khoang tên lửa rực sáng trên mỗi cánh
+      ctx.shadowBlur = 4;
+      ctx.shadowColor = spec.glowColor;
+      ctx.fillStyle = spec.glowColor;
+      ctx.fillRect(cx + side * 21 - (side > 0 ? 3 : 0), top + 25, 3, 19);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(cx + side * 21 - (side > 0 ? 2.2 : -0.8), top + 22, 1.5, 4);
+    }
+  } else if (shipId === "lumina") {
+    // Bạch Quang: cánh kiếm quang mảnh vút trắng bạc - lam băng
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 9, top + 15);
+      ctx.lineTo(cx + side * (w * 0.5), top + 22);
+      ctx.lineTo(cx + side * (w * 0.36), bottom - 3);
+      ctx.lineTo(cx + side * 11, bottom - 16);
+      ctx.closePath();
+      ctx.fillStyle = spec.hullDark;
+      ctx.fill();
+      strokeNeon(spec.accentColor, 2.1, 8);
+
+      ctx.shadowBlur = 5;
+      ctx.shadowColor = spec.glowColor;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 14, top + 20);
+      ctx.lineTo(cx + side * (w * 0.42), top + 25);
+      ctx.stroke();
+    }
   } else {
     // Xạ thủ (railgun): cánh hẹp tốc độ cao + mũi nòng dài
     for (const side of [-1, 1] as const) {
@@ -158,9 +202,14 @@ export function drawShipShape(
     }
   }
 
-  // Thân chính mũi nhọn (biến tấu nhẹ cho mẫu Hạm / Xạ Thủ)
-  const noseHalf = shipId === "railgun" ? 9 : shipId === "inferno" ? 14 : 12;
-  const tailHalf = shipId === "carrier" ? 13 : 10;
+  // Thân chính mũi nhọn (biến tấu nhẹ cho mẫu Hạm / Xạ Thủ / Oanh Tạc / Bạch Quang)
+  const noseHalf =
+    shipId === "railgun" || shipId === "lumina"
+      ? 9
+      : shipId === "inferno" || shipId === "bomber"
+        ? 14
+        : 12;
+  const tailHalf = shipId === "carrier" || shipId === "bomber" ? 13 : 10;
   ctx.beginPath();
   ctx.moveTo(cx, top);
   ctx.lineTo(cx + noseHalf, top + 28);

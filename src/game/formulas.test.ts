@@ -172,12 +172,12 @@ describe("calculateRunDifficulty", () => {
     expect(calculateRunDifficulty(2, 5000, 2)).toBe(0.5);
   });
 
-  it("adds 20% per boss passed times stageDifficulty from 10 seconds onward", () => {
+  it("adds 0.3 * bossesPassed * stageDifficulty / 2 from 10 seconds onward", () => {
     expect(calculateRunDifficulty(0)).toBe(1);
     expect(calculateRunDifficulty(0, 10000)).toBe(1);
-    expect(calculateRunDifficulty(1)).toBeCloseTo(1.2, 6);
-    expect(calculateRunDifficulty(4)).toBeCloseTo(1.8, 6);
-    expect(calculateRunDifficulty(1, 10000, 2)).toBeCloseTo(1.4, 6);
+    expect(calculateRunDifficulty(1)).toBeCloseTo(1.15, 6);
+    expect(calculateRunDifficulty(4)).toBeCloseTo(1.6, 6);
+    expect(calculateRunDifficulty(1, 10000, 2)).toBeCloseTo(1.3, 6);
     expect(calculateRunDifficulty(-3)).toBe(1);
   });
 });
@@ -204,19 +204,19 @@ describe("calculateEndlessCycle & calculateEndlessMultiplier", () => {
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the updated scaling (+4% * diff/lv, base 440, (1.25 * diff)^min, 0.5 early diff) for a normal circle", () => {
+  it("matches the official scaling (0.8 + diff/5, (1.2 + diff/25)^min, 1 + (0.035 + diff/200)*Lv, 0.5 early diff) for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
     ).toBe(229);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 3, playerLevel: 12, bossesPassed: 0 })
-    ).toBe(1272);
+    ).toBe(1242);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 6, playerLevel: 22, bossesPassed: 1 })
-    ).toBe(3787);
+    ).toBe(3458);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 9, playerLevel: 32, bossesPassed: 2 })
-    ).toBe(10464);
+    ).toBe(9039);
   });
 
   it("scales with shape (440/350/320/250) and tier (1/2.5/5)", () => {
@@ -226,7 +226,7 @@ describe("calculateEnemyHp (§6.2)", () => {
     expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(650);
   });
 
-  it("uses boss base HP 6,000 without tier multiplier (17,344 HP at minute 3, Lv 12)", () => {
+  it("uses boss base HP 6,000 without tier multiplier (16,931 HP at minute 3, Lv 12)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -234,7 +234,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 12,
       bossesPassed: 0
     });
-    expect(hp).toBe(17344);
+    expect(hp).toBe(16931);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -256,7 +256,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         stageDifficulty: 2,
         bossWaveDifficulty: 1.5
       })
-    ).toBe(713);
+    ).toBe(414);
     // Hệ số Endless đã bị loại bỏ hoàn toàn khỏi HP quái:
     expect(
       calculateEnemyHp({
@@ -268,8 +268,8 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossWaveDifficulty: 1.5,
         endlessMultiplier: 2
       })
-    ).toBe(713);
-    // Sau 10s và đã qua Boss, ĐộKhóMàn nhân thêm vào ĐộKhóTrongTrận:
+    ).toBe(414);
+    // Sau 10s và đã qua Boss, ĐộKhóMàn áp dụng vào ĐộKhóTrongTrận, thời gian, level và (0,8 + ĐộKhóMàn/5):
     expect(
       calculateEnemyHp({
         ...circle,
@@ -278,7 +278,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossesPassed: 1,
         stageDifficulty: 2
       })
-    ).toBe(3326);
+    ).toBe(918);
   });
 });
 
@@ -295,9 +295,9 @@ describe("calculateEnemyHitDamage (§6.3)", () => {
   });
 
   it("scales with bosses passed, stage difficulty, enemy multiplier and boss-wave collisions", () => {
-    expect(calculateEnemyHitDamage(2, 1, false, 0, 200)).toBe(28);
-    expect(calculateEnemyHitDamage(2, 1, true, 0, 200)).toBe(56);
-    expect(calculateEnemyHitDamage(2, 1, false, 0, 200, GAME_CONFIG.ENEMY_DAMAGE.BASE, 10000, 2)).toBe(36);
+    expect(calculateEnemyHitDamage(2, 1, false, 0, 200)).toBe(26);
+    expect(calculateEnemyHitDamage(2, 1, true, 0, 200)).toBe(52);
+    expect(calculateEnemyHitDamage(2, 1, false, 0, 200, GAME_CONFIG.ENEMY_DAMAGE.BASE, 10000, 2)).toBe(32);
   });
 
   it("applies damage reduction (clamped to the configured cap)", () => {
@@ -667,10 +667,10 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(shockSuper.cooldownMs).toBeCloseTo(2296, 3);
 
     const shockHigh = resolveSkillStats(SKILL_SPECS.electricShock, owned(7, { 7: "highVoltage" }));
-    // Công Suất Lớn: X = 0.2 + 0.15 = 0.35 -> cdrFromRaw(0.35); sát thương x2 theo tỉ lệ 50% từng dòng khi bắn
+    // Công Suất Lớn: X = 0.2 + 0.25 = 0.45 -> cdrFromRaw(0.45); sát thương x2 theo tỉ lệ 50% từng dòng khi bắn
     expect(shockHigh.rangeMul).toBeCloseTo(1, 6);
     expect(shockHigh.damageMultiplier).toBeCloseTo(1.5 * 2.0, 6);
-    expect(shockHigh.cooldownMs).toBeCloseTo(2 * (1 - cdrFromRaw(0.35)) * 1000, 3);
+    expect(shockHigh.cooldownMs).toBeCloseTo(2 * (1 - cdrFromRaw(0.45)) * 1000, 3);
 
     const sniperExcavate = resolveSkillStats(SKILL_SPECS.sniperShot, owned(7, { 7: "excavate" }));
     // dmg: 4.5 * (1 + 5*0.2) * 5 = 45; baseCd: 2 + 2 = 4s; X = 0.2 -> 0.82 => 3280ms
@@ -678,10 +678,14 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(sniperExcavate.damageMultiplier).toBeCloseTo(45, 6);
     expect(sniperExcavate.cooldownMs).toBeCloseTo(3280, 3);
 
+    const sniperCarpet = resolveSkillStats(SKILL_SPECS.sniperShot, owned(7, { 7: "carpetBomb" }));
+    expect(sniperCarpet.rangeMul).toBeCloseTo(1.25, 6);
+    expect(sniperCarpet.damageMultiplier).toBeCloseTo(4.5 * 2 * 1.8, 6);
+
     const orbCharged = resolveSkillStats(SKILL_SPECS.energyOrb, owned(7, { 7: "chargedOrb" }));
-    expect(orbCharged.durationAddSec).toBeCloseTo(2.5, 6);
+    expect(orbCharged.durationAddSec).toBeCloseTo(2, 6);
     expect(orbCharged.sizeMul).toBeCloseTo(1.3, 6);
-    expect(orbCharged.speedMul).toBeCloseTo(0.5, 6);
+    expect(orbCharged.speedMul).toBeCloseTo(0.6, 6);
     // dmg: 2.25 * 2.0 * 0.75 = 3.375
     expect(orbCharged.damageMultiplier).toBeCloseTo(3.375, 6);
 
@@ -693,29 +697,29 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(artilleryRain.cooldownMs).toBeCloseTo(4.5 * (1 - cdrFromRaw(0.15)) * 1000, 3);
 
     const artilleryNapalm = resolveSkillStats(SKILL_SPECS.artillerySupport, owned(7, { 7: "napalmBomb" }));
-    // Bom Nalpal: 1 + 0.5 * 3 = 2.5 => 4.5 * 2 * 2.5 = 22.5; cooldownSlow = 1 (x2)
+    // Bom Nalpal: 1 + 0.5 * 3 = 2.5 => 4.5 * 2 * 2.5 = 22.5; sizeMul = 1.8; cooldownSlow = 1 (x2)
     expect(artilleryNapalm.quantity).toBe(3);
-    expect(artilleryNapalm.sizeMul).toBeCloseTo(1.7, 6);
+    expect(artilleryNapalm.sizeMul).toBeCloseTo(1.8, 6);
     expect(artilleryNapalm.damageMultiplier).toBeCloseTo(22.5, 6);
     expect(artilleryNapalm.cooldownMs).toBeCloseTo(4.5 * (1 - cdrFromRaw(0.15)) * 2 * 1000, 3);
 
-    // Ánh Chớp: 550% gốc, Lv2/Lv5 +15% cỡ (+30%), Lv3/Lv6 +50% ST (x2), Lv4 -30% CD
+    // Ánh Chớp: 580% gốc, Lv2/Lv5 +15% cỡ (+30%), Lv3/Lv6 +50% ST (x2), Lv4 -30% CD
     const flashHorizon = resolveSkillStats(SKILL_SPECS.flashShock, owned(7, { 7: "horizon" }));
     expect(flashHorizon.quantity).toBe(1);
     expect(flashHorizon.sizeMul).toBeCloseTo(1.6, 6);
-    expect(flashHorizon.damageMultiplier).toBeCloseTo(11, 6);
+    expect(flashHorizon.damageMultiplier).toBeCloseTo(11.6, 6);
     expect(flashHorizon.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.3)) * 1000, 3);
 
     const flashObliterate = resolveSkillStats(SKILL_SPECS.flashShock, owned(7, { 7: "obliterate" }));
     expect(flashObliterate.quantity).toBe(6);
-    expect(flashObliterate.sizeMul).toBeCloseTo(1.15, 6);
-    expect(flashObliterate.damageMultiplier).toBeCloseTo(11, 6);
-    expect(flashObliterate.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.3)) * 1.85 * 1000, 3);
+    expect(flashObliterate.sizeMul).toBeCloseTo(1.4, 6);
+    expect(flashObliterate.damageMultiplier).toBeCloseTo(11.6, 6);
+    expect(flashObliterate.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.3)) * 2.0 * 1000, 3);
 
     const flashHeavenFall = resolveSkillStats(SKILL_SPECS.flashShock, owned(7, { 7: "heavenFall" }));
     expect(flashHeavenFall.quantity).toBe(1);
     expect(flashHeavenFall.sizeMul).toBeCloseTo(0.8, 6);
-    expect(flashHeavenFall.damageMultiplier).toBeCloseTo(5.5 * 2 * 1.25, 6);
+    expect(flashHeavenFall.damageMultiplier).toBeCloseTo(5.8 * 2 * 1.25, 6);
     expect(flashHeavenFall.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.7)) * 1000, 3);
   });
 });

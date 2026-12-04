@@ -57,9 +57,23 @@ interface PendingFlashAction {
 }
 
 const STEP_WIDTH_RATIOS = [0.65, 1.45, 2.35, 1.05, 1.95, 0.72, 2.6, 1.2, 0.55];
+const TAIL_SPINE_DASHES = 16;
+const TAIL_SIDE_DASHES = 14;
+const HEAD_SWEEP_END_T = 0.42;
+const TAIL_CHASE_START_T = 0.08;
+const TAIL_CHASE_SPAN_T = 0.64;
 
-// Ánh Chớp (Lv1–7): tia bạch quang sắc nét quét nhanh trong 0,2s (chiều rộng hitbox 290px), kèm vầng sáng tỏa mờ dần và chùm tia lóe trắng.
-// Hỗ trợ Chân Trời (tia tâm 1/5 ×8 ST + chớp sao 4 cánh), Xoá Sổ (chuỗi vàng sáng đa hướng) và Đoạ Thiên (550px lõi đen viền trắng).
+function beamHash(seed: number, index: number): number {
+  const raw = Math.sin((seed + 1) * 12.9898 + index * 78.233) * 43758.5453;
+  return raw - Math.floor(raw);
+}
+
+function clamp01(value: number): number {
+  return value <= 0 ? 0 : value >= 1 ? 1 : value;
+}
+
+// Ánh Chớp (Lv1–7): tia sáng xoẹt qua trong 0,4s rồi rút đuôi để lại các tàn nét đứt đoạn ở đuôi vệt sáng,
+// áp dụng đồng nhất cho cả bản thường, Chân Trời, Xoá Sổ và Đoạ Thiên.
 export class FlashShockSkill implements SkillBehavior {
   private readonly graphics: Phaser.GameObjects.Graphics;
   private readonly darkGraphics: Phaser.GameObjects.Graphics;
@@ -126,7 +140,7 @@ export class FlashShockSkill implements SkillBehavior {
         active: false,
         kind: "splatter",
         elapsedMs: 0,
-        durationMs: 220,
+        durationMs: 240,
         peakScale: 1,
         rotSpeed: 0.45
       });
@@ -287,31 +301,19 @@ export class FlashShockSkill implements SkillBehavior {
     for (const beam of this.beams) {
       if (!beam.active) continue;
       beam.elapsedMs += dtMs;
-      const rawT = Math.min(1, beam.elapsedMs / Math.max(1, beam.durationMs));
+      const rawT = clamp01(beam.elapsedMs / Math.max(1, beam.durationMs));
+      const headProgress = clamp01(rawT / HEAD_SWEEP_END_T);
+      const headEase = 1 - Math.pow(1 - headProgress, 2.3);
+      const nextDist = beam.length * headEase;
 
-      if (beam.variant === "heavenFall") {
-        // Đoạ Thiên cắt dứt khoát trong nửa đầu thời lượng 0,2s rồi giữ hình và mờ dần.
-        const slashT = Math.min(1, rawT / 0.42);
-        const nextDist = beam.length * slashT;
-        if (nextDist > beam.prevSweepDist) {
-          this.damageBeamSlice(beam, beam.prevSweepDist, nextDist);
-          this.spawnSparksAlongSweep(beam, nextDist, cfg);
-          beam.prevSweepDist = nextDist;
-        }
-        anyDarkDrawn = true;
-        anyAddDrawn = true;
-      } else {
-        // Quét cực nhanh trong ~58% đầu của 0,2s (~116ms), phần còn lại cho vầng sáng hòa tan mượt.
-        const sweepT = Math.min(1, rawT / 0.58);
-        const easeT = 1 - (1 - sweepT) * (1 - sweepT);
-        const nextDist = beam.length * easeT;
-        if (nextDist > beam.prevSweepDist) {
-          this.damageBeamSlice(beam, beam.prevSweepDist, nextDist);
-          this.spawnSparksAlongSweep(beam, nextDist, cfg);
-          beam.prevSweepDist = nextDist;
-        }
-        anyAddDrawn = true;
+      if (nextDist > beam.prevSweepDist) {
+        this.damageBeamSlice(beam, beam.prevSweepDist, nextDist);
+        this.spawnSparksAlongSweep(beam, nextDist, cfg);
+        beam.prevSweepDist = nextDist;
       }
+
+      anyAddDrawn = true;
+      if (beam.variant === "heavenFall") anyDarkDrawn = true;
 
       if (beam.elapsedMs >= beam.durationMs) {
         beam.active = false;
@@ -349,6 +351,17 @@ export class FlashShockSkill implements SkillBehavior {
     }
   }
 
+  private computeSweepRange(beam: FlashBeamSlot, t: number): { frontDist: number; tailDist: number } {
+    const headProgress = clamp01(t / HEAD_SWEEP_END_T);
+    const headEase = 1 - Math.pow(1 - headProgress, 2.3);
+    const frontDist = beam.length * headEase;
+
+    const tailProgress = clamp01((t - TAIL_CHASE_START_T) / TAIL_CHASE_SPAN_T);
+    const tailEase = Math.pow(tailProgress, 1.35);
+    const tailDist = Math.min(frontDist, beam.length * 0.96 * tailEase);
+    return { frontDist, tailDist };
+  }
+
   private spawnSparksAlongSweep(
     beam: FlashBeamSlot,
     nextDist: number,
@@ -362,21 +375,19 @@ export class FlashShockSkill implements SkillBehavior {
       const along = beam.nextSparkDist;
       const latSign = Math.random() < 0.5 ? -1 : 1;
       const spreadScale = beam.variant === "heavenFall" ? 0.48 : 0.88;
-      // Tập trung nhiều quanh lõi tia sáng và thưa dần ra hai biên của vầng sáng.
       const lat = Math.pow(Math.random(), 1.35) * beam.halfWidth * spreadScale * latSign;
       const sx = beam.startX + beam.dirX * along + nX * lat;
       const sy = beam.startY + beam.dirY * along + nY * lat;
 
       if (beam.variant === "horizon") {
-        const useFourPoint = Math.random() < 0.62;
-        if (useFourPoint) {
+        if (Math.random() < 0.62) {
           this.spawnSpark(
             sx,
             sy,
             "star",
             0.72 + Math.random() * 0.72,
             cfg.HORIZON_STAR_COLOR,
-            245
+            280
           );
         } else {
           this.spawnSpark(
@@ -385,7 +396,7 @@ export class FlashShockSkill implements SkillBehavior {
             "splatter",
             0.5 + Math.random() * 0.62,
             cfg.HORIZON_COLOR,
-            210
+            240
           );
         }
       } else if (beam.variant === "obliterate") {
@@ -395,7 +406,7 @@ export class FlashShockSkill implements SkillBehavior {
           "splatter",
           0.48 + Math.random() * 0.64,
           Math.random() < 0.55 ? cfg.OBLITERATE_COLOR : cfg.OBLITERATE_AURA_COLOR,
-          190 + Math.random() * 50
+          220 + Math.random() * 60
         );
       } else {
         this.spawnSpark(
@@ -404,7 +415,7 @@ export class FlashShockSkill implements SkillBehavior {
           "splatter",
           0.44 + Math.random() * 0.66,
           0xffffff,
-          190 + Math.random() * 55
+          220 + Math.random() * 60
         );
       }
 
@@ -537,31 +548,40 @@ export class FlashShockSkill implements SkillBehavior {
 
   private drawBeamAddLayer(beam: FlashBeamSlot): void {
     const cfg = GAME_CONFIG.SKILLS.FLASH_SHOCK;
-    const t = Math.min(1, beam.elapsedMs / Math.max(1, beam.durationMs));
+    const t = clamp01(beam.elapsedMs / Math.max(1, beam.durationMs));
     const uX = beam.dirX;
     const uY = beam.dirY;
     const nX = -uY;
     const nY = uX;
     const rot = Math.atan2(uY, uX) + Math.PI / 2;
+    const { frontDist, tailDist } = this.computeSweepRange(beam, t);
 
     if (beam.variant === "heavenFall") {
-      // Vầng sáng mượt mờ dần quanh quỹ đạo giúp cảm nhận chính xác bề rộng nhát chém Đoạ Thiên.
-      const fade = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.82);
+      const auraStart = tailDist * 0.55;
+      const auraLen = Math.max(12, frontDist - auraStart);
+      const auraFade = t < 0.14 ? t / 0.14 : Math.max(0, 1 - (t - 0.14) / 0.86);
       beam.auraSprite
-        .setPosition(beam.startX, beam.startY)
+        .setPosition(beam.startX + uX * auraStart, beam.startY + uY * auraStart)
         .setRotation(rot)
-        .setDisplaySize(beam.halfWidth * 2, beam.length)
+        .setDisplaySize(beam.halfWidth * 2, auraLen)
         .setTint(cfg.HEAVEN_FALL_EDGE_COLOR)
-        .setAlpha(fade * 0.3)
-        .setVisible(fade > 0.01);
+        .setAlpha(auraFade * 0.24)
+        .setVisible(auraFade > 0.01);
       beam.centerAuraSprite.setVisible(false);
+
+      // Tàn nét trắng đứt đoạn mỏng ở đuôi vệt chém Đoạ Thiên để bắt bloom nhẹ.
+      this.drawBrokenTailDashes(
+        beam,
+        t,
+        frontDist,
+        tailDist,
+        cfg.RAY_CORE_HALF_WIDTH_PX * 0.72,
+        cfg.HEAVEN_FALL_EDGE_COLOR,
+        0xffffff,
+        0.58
+      );
       return;
     }
-
-    const sweepT = Math.min(1, t / 0.58);
-    const easeT = 1 - (1 - sweepT) * (1 - sweepT);
-    const frontDist = Math.max(12, beam.length * easeT);
-    const fade = t < 0.28 ? 1 : Math.max(0, 1 - (t - 0.28) / 0.72);
 
     const isHorizon = beam.variant === "horizon";
     const isObliterate = beam.variant === "obliterate";
@@ -572,93 +592,204 @@ export class FlashShockSkill implements SkillBehavior {
         : cfg.AURA_COLOR;
     const mainColor = isObliterate ? cfg.OBLITERATE_COLOR : cfg.BASE_COLOR;
 
-    // 1. Vầng sáng mượt phát ra từ tia sáng, mờ dần tự nhiên ra hai biên đúng bằng bề rộng hitbox.
-    const auraAlpha = isObliterate ? 0.56 : isHorizon ? 0.54 : 0.46;
+    const bodyFade = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.62);
+    const auraStart = tailDist * 0.55;
+    const auraLen = Math.max(12, frontDist - auraStart);
+    const auraAlpha = isObliterate ? 0.52 : isHorizon ? 0.52 : 0.44;
+    const auraFade = t < 0.12 ? t / 0.12 : Math.max(0, 1 - (t - 0.12) / 0.88);
     beam.auraSprite
-      .setPosition(beam.startX, beam.startY)
+      .setPosition(beam.startX + uX * auraStart, beam.startY + uY * auraStart)
       .setRotation(rot)
-      .setDisplaySize(beam.halfWidth * 2, frontDist)
+      .setDisplaySize(beam.halfWidth * 2, auraLen)
       .setTint(auraColor)
-      .setAlpha(fade * auraAlpha)
-      .setVisible(fade > 0.01);
+      .setAlpha(auraFade * auraAlpha)
+      .setVisible(auraFade > 0.01);
 
-    // 2. Chân Trời: tăng cường vầng sáng tập trung cho dải lõi 1/5 bề rộng gây ×8 sát thương.
     if (isHorizon) {
       const centerW = beam.halfWidth * cfg.HORIZON_CENTER_RATIO * 2.3;
       beam.centerAuraSprite
-        .setPosition(beam.startX, beam.startY)
+        .setPosition(beam.startX + uX * auraStart, beam.startY + uY * auraStart)
         .setRotation(rot)
-        .setDisplaySize(centerW, frontDist)
+        .setDisplaySize(centerW, auraLen)
         .setTint(0xffffff)
-        .setAlpha(fade * 0.78)
-        .setVisible(fade > 0.01);
+        .setAlpha(auraFade * 0.72)
+        .setVisible(auraFade > 0.01);
     } else {
       beam.centerAuraSprite.setVisible(false);
     }
 
-    // 3. Tia sáng trắng sắc nét chạy dọc theo đường quét, độ dày biến thiên theo từng đoạn như nhát cắt ánh sáng.
     const coreHalf = cfg.RAY_CORE_HALF_WIDTH_PX * (isHorizon ? 1.32 : isObliterate ? 1.15 : 1);
-    const widthDecay = t < 0.35 ? 1 : Math.max(0.35, 1 - (t - 0.35) * 0.85);
-    const segCount = STEP_WIDTH_RATIOS.length;
+    const widthDecay = t < 0.25 ? 1 : Math.max(0.28, 1 - (t - 0.25) * 0.9);
+    const activeLen = frontDist - tailDist;
 
-    // Vỏ sáng mịn ôm sát quanh trục tia sáng.
-    this.drawTaperedSegment(
-      beam.startX,
-      beam.startY,
-      beam.startX + uX * frontDist,
-      beam.startY + uY * frontDist,
-      nX,
-      nY,
-      coreHalf * 2.2 * widthDecay,
-      coreHalf * 1.4 * widthDecay,
-      mainColor,
-      fade * 0.34
-    );
-
-    // Trục tia trắng rực dạng các đoạn dày/mảnh xen kẽ sắc lẹm.
-    for (let i = 0; i < segCount; i++) {
-      const segStart = (beam.length * i) / segCount;
-      if (segStart >= frontDist) break;
-      const segEnd = Math.min(frontDist, (beam.length * (i + 1)) / segCount);
-      const ratioIdx = (i + beam.seed) % segCount;
-      const hw = coreHalf * STEP_WIDTH_RATIOS[ratioIdx] * widthDecay;
-      const nextRatioIdx = (i + 1 + beam.seed) % segCount;
-      const endMul = segEnd >= frontDist - 2 ? 0.35 : 0.72 + 0.28 * (STEP_WIDTH_RATIOS[nextRatioIdx] / STEP_WIDTH_RATIOS[ratioIdx]);
-
-      const ax = beam.startX + uX * segStart;
-      const ay = beam.startY + uY * segStart;
-      const bx = beam.startX + uX * segEnd;
-      const by = beam.startY + uY * segEnd;
+    // 1. Thân tia sáng chính đang xoẹt qua giữa [tailDist, frontDist].
+    if (activeLen > 4 && bodyFade > 0.01) {
+      const segCount = STEP_WIDTH_RATIOS.length;
+      const bodyStartX = beam.startX + uX * tailDist;
+      const bodyStartY = beam.startY + uY * tailDist;
+      const bodyEndX = beam.startX + uX * frontDist;
+      const bodyEndY = beam.startY + uY * frontDist;
 
       this.drawTaperedSegment(
-        ax,
-        ay,
-        bx,
-        by,
+        bodyStartX,
+        bodyStartY,
+        bodyEndX,
+        bodyEndY,
         nX,
         nY,
-        hw,
-        Math.max(1.1, hw * endMul),
-        0xffffff,
-        fade * 0.96
+        coreHalf * 1.45 * widthDecay,
+        coreHalf * 2.35 * widthDecay,
+        mainColor,
+        bodyFade * 0.36
       );
+
+      for (let i = 0; i < segCount; i++) {
+        const s0 = (beam.length * i) / segCount;
+        const s1 = (beam.length * (i + 1)) / segCount;
+        if (s1 <= tailDist || s0 >= frontDist) continue;
+        const segStart = Math.max(tailDist, s0);
+        const segEnd = Math.min(frontDist, s1);
+        const segRatioStart = clamp01((segStart - tailDist) / Math.max(1, activeLen));
+        const tailTaper = segRatioStart < 0.16 ? 0.3 + 0.7 * (segRatioStart / 0.16) : 1;
+
+        const ratioIdx = (i + beam.seed) % segCount;
+        const nextRatioIdx = (i + 1 + beam.seed) % segCount;
+        const hw = coreHalf * STEP_WIDTH_RATIOS[ratioIdx] * widthDecay * tailTaper;
+        const endMul =
+          segEnd >= frontDist - 2
+            ? 0.22
+            : 0.72 + 0.28 * (STEP_WIDTH_RATIOS[nextRatioIdx] / STEP_WIDTH_RATIOS[ratioIdx]);
+
+        this.drawTaperedSegment(
+          beam.startX + uX * segStart,
+          beam.startY + uY * segStart,
+          beam.startX + uX * segEnd,
+          beam.startY + uY * segEnd,
+          nX,
+          nY,
+          hw,
+          Math.max(0.9, hw * endMul),
+          0xffffff,
+          bodyFade * 0.96
+        );
+      }
+
+      if (isHorizon) {
+        const innerHalf = Math.max(2.0, beam.halfWidth * cfg.HORIZON_CENTER_RATIO * 0.24 * widthDecay);
+        this.drawTaperedSegment(
+          bodyStartX,
+          bodyStartY,
+          bodyEndX,
+          bodyEndY,
+          nX,
+          nY,
+          innerHalf * 0.4,
+          innerHalf,
+          0xffffff,
+          bodyFade * 0.9
+        );
+      }
     }
 
-    // Chân Trời: thêm lõi sáng mảnh sắc cực gắt nhấn mạnh vùng trung tâm ×8 ST.
-    if (isHorizon) {
-      const innerHalf = Math.max(2.2, beam.halfWidth * cfg.HORIZON_CENTER_RATIO * 0.24 * widthDecay);
-      this.drawTaperedSegment(
-        beam.startX,
-        beam.startY,
-        beam.startX + uX * frontDist,
-        beam.startY + uY * frontDist,
-        nX,
-        nY,
-        innerHalf,
-        innerHalf * 0.55,
-        0xffffff,
-        fade * 0.92
-      );
+    // 2. Tàn nét đứt đoạn lưu lại ở đuôi vệt sáng và mờ dần tới hết 0,4s.
+    this.drawBrokenTailDashes(
+      beam,
+      t,
+      frontDist,
+      tailDist,
+      coreHalf,
+      auraColor,
+      0xffffff,
+      isHorizon ? 0.98 : isObliterate ? 0.94 : 0.9
+    );
+  }
+
+  private drawBrokenTailDashes(
+    beam: FlashBeamSlot,
+    t: number,
+    frontDist: number,
+    tailDist: number,
+    coreHalf: number,
+    haloColor: number,
+    coreColor: number,
+    intensity: number
+  ): void {
+    const uX = beam.dirX;
+    const uY = beam.dirY;
+    const nX = -uY;
+    const nY = uX;
+
+    // Nhóm 1: tàn nét đứt đoạn dọc theo trục chính sau đuôi tia sáng.
+    for (let i = 0; i < TAIL_SPINE_DASHES; i++) {
+      const r0 = beamHash(beam.seed, i * 7 + 1);
+      const r1 = beamHash(beam.seed, i * 7 + 2);
+      const r2 = beamHash(beam.seed, i * 7 + 3);
+      const r3 = beamHash(beam.seed, i * 7 + 4);
+
+      const centerRatio = (i + 0.18 + r0 * 0.64) / TAIL_SPINE_DASHES;
+      const centerDist = centerRatio * beam.length;
+      if (frontDist <= centerDist || tailDist <= centerDist - 26) continue;
+
+      const appearT = clamp01((tailDist - (centerDist - 26)) / 40);
+      const wakeStartT = 0.08 + centerRatio * 0.42;
+      const wakeEndT = 0.7 + centerRatio * 0.3;
+      const wakeFade = 1 - clamp01((t - wakeStartT) / Math.max(0.05, wakeEndT - wakeStartT));
+      const alpha = appearT * wakeFade * wakeFade * intensity;
+      if (alpha <= 0.015) continue;
+
+      const segLen = (beam.length / TAIL_SPINE_DASHES) * (0.28 + r1 * 0.42) * (0.35 + 0.65 * wakeFade);
+      const halfSeg = segLen * 0.5;
+      const startD = Math.max(0, centerDist - halfSeg);
+      const endD = Math.min(frontDist, centerDist + halfSeg);
+      if (endD - startD < 4) continue;
+
+      const lat = (r2 - 0.5) * coreHalf * 1.6;
+      const dashHalf = Math.max(0.75, coreHalf * (0.45 + 0.8 * r3) * (0.28 + 0.72 * wakeFade));
+
+      const ax = beam.startX + uX * startD + nX * lat;
+      const ay = beam.startY + uY * startD + nY * lat;
+      const bx = beam.startX + uX * endD + nX * lat;
+      const by = beam.startY + uY * endD + nY * lat;
+
+      this.drawTaperedSegment(ax, ay, bx, by, nX, nY, dashHalf * 2.1, dashHalf * 0.85, haloColor, alpha * 0.38);
+      this.drawTaperedSegment(ax, ay, bx, by, nX, nY, dashHalf, dashHalf * 0.25, coreColor, alpha * 0.92);
+    }
+
+    // Nhóm 2: tàn tia phụ mảnh rải lệch hai bên vùng quét.
+    for (let i = 0; i < TAIL_SIDE_DASHES; i++) {
+      const r0 = beamHash(beam.seed + 37, i * 5 + 1);
+      const r1 = beamHash(beam.seed + 37, i * 5 + 2);
+      const r2 = beamHash(beam.seed + 37, i * 5 + 3);
+      const r3 = beamHash(beam.seed + 37, i * 5 + 4);
+
+      const centerRatio = (i + 0.15 + r0 * 0.7) / TAIL_SIDE_DASHES;
+      const centerDist = centerRatio * beam.length;
+      if (frontDist <= centerDist || tailDist <= centerDist - 12) continue;
+
+      const appearT = clamp01((tailDist - (centerDist - 12)) / 36);
+      const wakeStartT = 0.12 + centerRatio * 0.4;
+      const wakeEndT = 0.68 + centerRatio * 0.32;
+      const wakeFade = 1 - clamp01((t - wakeStartT) / Math.max(0.05, wakeEndT - wakeStartT));
+      const alpha = appearT * wakeFade * wakeFade * intensity * 0.76;
+      if (alpha <= 0.015) continue;
+
+      const segLen = (beam.length / TAIL_SIDE_DASHES) * (0.22 + r1 * 0.36) * (0.35 + 0.65 * wakeFade);
+      const halfSeg = segLen * 0.5;
+      const startD = Math.max(0, centerDist - halfSeg);
+      const endD = Math.min(frontDist, centerDist + halfSeg);
+      if (endD - startD < 4) continue;
+
+      const sideSign = i % 2 === 0 ? 1 : -1;
+      const lat = sideSign * (0.14 + 0.44 * r2) * beam.halfWidth;
+      const dashHalf = Math.max(0.55, coreHalf * (0.28 + 0.42 * r3) * (0.25 + 0.75 * wakeFade));
+
+      const ax = beam.startX + uX * startD + nX * lat;
+      const ay = beam.startY + uY * startD + nY * lat;
+      const bx = beam.startX + uX * endD + nX * lat;
+      const by = beam.startY + uY * endD + nY * lat;
+
+      this.drawTaperedSegment(ax, ay, bx, by, nX, nY, dashHalf * 1.9, dashHalf * 0.7, haloColor, alpha * 0.34);
+      this.drawTaperedSegment(ax, ay, bx, by, nX, nY, dashHalf, dashHalf * 0.2, coreColor, alpha * 0.85);
     }
   }
 
@@ -687,44 +818,105 @@ export class FlashShockSkill implements SkillBehavior {
 
   private drawHeavenFallDarkLayer(beam: FlashBeamSlot): void {
     const cfg = GAME_CONFIG.SKILLS.FLASH_SHOCK;
-    const t = Math.min(1, beam.elapsedMs / Math.max(1, beam.durationMs));
-    const slashProgress = Math.min(1, t / 0.42);
-    const fade = t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.55);
-    const widthScale = t < 0.42 ? 0.55 + 0.45 * slashProgress : 1 - (t - 0.42) / 0.65;
+    const t = clamp01(beam.elapsedMs / Math.max(1, beam.durationMs));
+    const { frontDist, tailDist } = this.computeSweepRange(beam, t);
 
     const uX = beam.dirX;
     const uY = beam.dirY;
     const nX = -uY;
     const nY = uX;
 
-    const curLen = beam.length * slashProgress;
-    const midX = beam.startX + uX * (curLen * 0.5);
-    const midY = beam.startY + uY * (curLen * 0.5);
-    const endX = beam.startX + uX * curLen;
-    const endY = beam.startY + uY * curLen;
+    // 1. Lưỡi chém Đoạ Thiên đang xoẹt qua giữa [tailDist, frontDist].
+    const activeLen = frontDist - tailDist;
+    const bodyFade = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.62);
+    if (activeLen > 8 && bodyFade > 0.01) {
+      const widthScale = t < 0.35 ? 0.65 + 0.35 * (t / 0.35) : Math.max(0.28, 1 - (t - 0.35) / 0.65);
+      const midDist = tailDist + activeLen * 0.56;
+      const startX = beam.startX + uX * tailDist;
+      const startY = beam.startY + uY * tailDist;
+      const midX = beam.startX + uX * midDist;
+      const midY = beam.startY + uY * midDist;
+      const endX = beam.startX + uX * frontDist;
+      const endY = beam.startY + uY * frontDist;
 
-    const whiteHalfW = Math.max(5, beam.halfWidth * 0.34 * widthScale);
-    const blackHalfW = Math.max(3, whiteHalfW * 0.58);
+      const whiteHalfW = Math.max(4, beam.halfWidth * 0.34 * widthScale);
+      const blackHalfW = Math.max(2.4, whiteHalfW * 0.58);
 
-    // Viền trắng sáng rực bọc ngoài nhát chém (Normal blend để tương phản hoàn hảo với lõi đen).
-    this.darkGraphics.fillStyle(cfg.HEAVEN_FALL_EDGE_COLOR, fade * 0.96);
-    this.darkGraphics.beginPath();
-    this.darkGraphics.moveTo(beam.startX, beam.startY);
-    this.darkGraphics.lineTo(midX + nX * whiteHalfW, midY + nY * whiteHalfW);
-    this.darkGraphics.lineTo(endX, endY);
-    this.darkGraphics.lineTo(midX - nX * whiteHalfW, midY - nY * whiteHalfW);
-    this.darkGraphics.closePath();
-    this.darkGraphics.fillPath();
+      this.darkGraphics.fillStyle(cfg.HEAVEN_FALL_EDGE_COLOR, bodyFade * 0.96);
+      this.darkGraphics.beginPath();
+      this.darkGraphics.moveTo(startX, startY);
+      this.darkGraphics.lineTo(midX + nX * whiteHalfW, midY + nY * whiteHalfW);
+      this.darkGraphics.lineTo(endX, endY);
+      this.darkGraphics.lineTo(midX - nX * whiteHalfW, midY - nY * whiteHalfW);
+      this.darkGraphics.closePath();
+      this.darkGraphics.fillPath();
 
-    // Lõi đen tuyền sắc lẹm kiểu nhát chém Sukuna nằm gọn bên trong viền trắng.
-    this.darkGraphics.fillStyle(cfg.HEAVEN_FALL_CORE_COLOR, Math.min(1, fade * 1.15));
-    this.darkGraphics.beginPath();
-    this.darkGraphics.moveTo(beam.startX + uX * 14, beam.startY + uY * 14);
-    this.darkGraphics.lineTo(midX + nX * blackHalfW, midY + nY * blackHalfW);
-    this.darkGraphics.lineTo(endX - uX * 14, endY - uY * 14);
-    this.darkGraphics.lineTo(midX - nX * blackHalfW, midY - nY * blackHalfW);
-    this.darkGraphics.closePath();
-    this.darkGraphics.fillPath();
+      const corePad = Math.min(12, activeLen * 0.14);
+      this.darkGraphics.fillStyle(cfg.HEAVEN_FALL_CORE_COLOR, Math.min(1, bodyFade * 1.15));
+      this.darkGraphics.beginPath();
+      this.darkGraphics.moveTo(startX + uX * corePad, startY + uY * corePad);
+      this.darkGraphics.lineTo(midX + nX * blackHalfW, midY + nY * blackHalfW);
+      this.darkGraphics.lineTo(endX - uX * corePad, endY - uY * corePad);
+      this.darkGraphics.lineTo(midX - nX * blackHalfW, midY - nY * blackHalfW);
+      this.darkGraphics.closePath();
+      this.darkGraphics.fillPath();
+    }
+
+    // 2. Tàn nét cắt đứt đoạn lõi đen viền trắng lưu lại ở đuôi nhát chém trong 0,4s.
+    for (let i = 0; i < TAIL_SPINE_DASHES; i++) {
+      const r0 = beamHash(beam.seed, i * 7 + 1);
+      const r1 = beamHash(beam.seed, i * 7 + 2);
+      const r2 = beamHash(beam.seed, i * 7 + 3);
+      const r3 = beamHash(beam.seed, i * 7 + 4);
+
+      const centerRatio = (i + 0.18 + r0 * 0.64) / TAIL_SPINE_DASHES;
+      const centerDist = centerRatio * beam.length;
+      if (frontDist <= centerDist || tailDist <= centerDist - 26) continue;
+
+      const appearT = clamp01((tailDist - (centerDist - 26)) / 40);
+      const wakeStartT = 0.08 + centerRatio * 0.42;
+      const wakeEndT = 0.7 + centerRatio * 0.3;
+      const wakeFade = 1 - clamp01((t - wakeStartT) / Math.max(0.05, wakeEndT - wakeStartT));
+      const alpha = appearT * wakeFade * wakeFade;
+      if (alpha <= 0.02) continue;
+
+      const segLen = (beam.length / TAIL_SPINE_DASHES) * (0.28 + r1 * 0.42) * (0.35 + 0.65 * wakeFade);
+      const halfSeg = segLen * 0.5;
+      const startD = Math.max(0, centerDist - halfSeg);
+      const endD = Math.min(frontDist, centerDist + halfSeg);
+      if (endD - startD < 6) continue;
+
+      const lat = (r2 - 0.5) * beam.halfWidth * 0.16;
+      const midD = (startD + endD) * 0.5;
+      const whiteW = Math.max(1.8, beam.halfWidth * (0.09 + 0.12 * r3) * (0.25 + 0.75 * wakeFade));
+      const blackW = Math.max(0.9, whiteW * 0.54);
+
+      const ax = beam.startX + uX * startD + nX * lat;
+      const ay = beam.startY + uY * startD + nY * lat;
+      const mx = beam.startX + uX * midD + nX * lat;
+      const my = beam.startY + uY * midD + nY * lat;
+      const bx = beam.startX + uX * endD + nX * lat;
+      const by = beam.startY + uY * endD + nY * lat;
+
+      this.darkGraphics.fillStyle(cfg.HEAVEN_FALL_EDGE_COLOR, alpha * 0.92);
+      this.darkGraphics.beginPath();
+      this.darkGraphics.moveTo(ax, ay);
+      this.darkGraphics.lineTo(mx + nX * whiteW, my + nY * whiteW);
+      this.darkGraphics.lineTo(bx, by);
+      this.darkGraphics.lineTo(mx - nX * whiteW, my - nY * whiteW);
+      this.darkGraphics.closePath();
+      this.darkGraphics.fillPath();
+
+      const innerPad = Math.min(6, (endD - startD) * 0.18);
+      this.darkGraphics.fillStyle(cfg.HEAVEN_FALL_CORE_COLOR, Math.min(1, alpha * 1.1));
+      this.darkGraphics.beginPath();
+      this.darkGraphics.moveTo(ax + uX * innerPad, ay + uY * innerPad);
+      this.darkGraphics.lineTo(mx + nX * blackW, my + nY * blackW);
+      this.darkGraphics.lineTo(bx - uX * innerPad, by - uY * innerPad);
+      this.darkGraphics.lineTo(mx - nX * blackW, my - nY * blackW);
+      this.darkGraphics.closePath();
+      this.darkGraphics.fillPath();
+    }
   }
 
   private spawnBeam(
@@ -762,7 +954,7 @@ export class FlashShockSkill implements SkillBehavior {
     slot.prevSweepDist = 0;
     slot.damageMul = damageMul;
     slot.nextSparkDist = 42 + Math.random() * 45;
-    slot.seed = Math.floor(Math.random() * STEP_WIDTH_RATIOS.length);
+    slot.seed = Math.floor(Math.random() * 997);
     slot.auraSprite.setVisible(false);
     slot.centerAuraSprite.setVisible(false);
     slot.hitSet.clear();

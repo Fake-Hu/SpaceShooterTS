@@ -51,7 +51,7 @@
 
 **Chưa chốt (giá trị tạm, chủ dự án chỉnh sau):**
 - Base HP riêng của Boss: **6.000** (không còn hệ số nhân bậc Boss).
-- Hệ số thời gian, level, độ khó trong trận, tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
+- Tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
 - Thời gian bất tử sau khi bị đánh (1200 ms): tạm giữ.
 - **Tỉ lệ phép bị động (tối đa 1 phép bị động mỗi lần nâng cấp, trừ khi thiếu bài):** thay thế cơ chế giảm tỉ lệ tạm thời cũ.
 
@@ -115,16 +115,16 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 
 Bậc quái: Thường (màu gốc theo hình), Tinh anh (chỉ thêm outline tím neon #c084fc, số HP tím nhạt), Siêu cấp (chỉ thêm outline đỏ neon #ef4444, số HP đỏ nhạt), Boss. Đạn quái/Boss dùng tia sao 8 cánh + viền tối/sáng tương phản cao ở depth 14 để luôn nổi bật.
 
-### 6.2 Công thức HP (tạm thời)
+### 6.2 Công thức HP (chính thức)
 
 ```
-HP = BaseHP × Bậc × ĐộKhóMàn × Thời gian × Level
+HP = BaseHP × Bậc × (0,8 + ĐộKhóMàn / 5) × Thời gian × Level
    × ĐộKhóTrongTrận × ĐộKhóBoss × (1 − %GiảmHP)
 ```
 
-- Quái dùng BaseHP theo hình, Boss dùng **BaseHP riêng = 6.000** (không có hệ số bậc). Bậc: Thường ×1, Tinh anh ×2,5, Siêu cấp ×5. Đã xóa `BASE_HP_GLOBAL_MUL`. ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà), 1,2 (Màn 2: Ánh Sao Trôi).
-- Thời gian = `(1,25 × ĐộKhóMàn) ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + (0,04 × ĐộKhóMàn) × min(Lv, 100)`. ĐộKhóTrongTrận: trong **10s đầu** luôn là **0,5**; sau đó = `1 + 0,2 × số Boss đã qua × ĐộKhóMàn`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Đã loại bỏ hoàn toàn hệ số Endless trong HP. %GiảmHP cap 90%.
-- `Math.round`, tối thiểu 1. Ví dụ Tròn thường: phút 0 Lv1 = 229; phút 3 Lv12 = 1.272; phút 6 Lv22 sau 1 Boss ≈ 3.787; phút 9 Lv32 sau 2 Boss ≈ 10.464. Boss phút 3 Lv12 = 17.344.
+- Quái dùng BaseHP theo hình, Boss dùng **BaseHP riêng = 6.000** (không có hệ số bậc). Bậc: Thường ×1, Tinh anh ×2,5, Siêu cấp ×5. Đã xóa `BASE_HP_GLOBAL_MUL`. ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà), 1,2 (Màn 2: Ánh Sao Trôi); hệ số màn trong HP = `0,8 + ĐộKhóMàn / 5`.
+- Thời gian = `(1,2 + ĐộKhóMàn / 25) ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + (0,035 + ĐộKhóMàn / 200) × min(Lv, 100)`. ĐộKhóTrongTrận: trong **10s đầu** luôn là **0,5**; sau đó = `1 + 0,3 × số Boss đã qua × ĐộKhóMàn / 2`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Đã loại bỏ hoàn toàn hệ số Endless trong HP. %GiảmHP cap 90%.
+- `Math.round`, tối thiểu 1. Ví dụ Tròn thường (Màn 1): phút 0 Lv1 = 229; phút 3 Lv12 = 1.242; phút 6 Lv22 sau 1 Boss = 3.458; phút 9 Lv32 sau 2 Boss = 9.039. Boss phút 3 Lv12 = 16.931.
 
 ### 6.3 Sát thương quái gây ra
 

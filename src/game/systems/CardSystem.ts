@@ -313,7 +313,7 @@ export class CardSystem {
       passiveId,
       title: spec.name,
       subtitle,
-      desc: `${spec.desc} (${spec.perLevelText})`,
+      desc: spec.desc,
       badge: isNew ? "BỊ ĐỘNG" : `BỊ ĐỘNG • LV ${nextLevel}`,
       nextLevel,
       isMilestone: false,

@@ -186,10 +186,10 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "fusion",
             name: "Hợp Thể",
-            desc: "Hợp thành 1 Trợ Thủ bắn tỏa nón 85° (chuỗi 0,05s), +7 phát mỗi Trợ Thủ; Hồi chiêu +400%.",
+            desc: "Hợp thành 1 Trợ Thủ bắn tỏa nón 85°, +8 phát mỗi Trợ Thủ; Hồi chiêu +400%.",
             lines: [
-              { text: "Hợp toàn bộ thành 1 Trợ Thủ bắn tỏa nón 85° (chuỗi 0,05s)", tone: "mechanic" },
-              { text: "+7 phát bắn cho mỗi Trợ Thủ đã hợp", tone: "buff" },
+              { text: "Hợp toàn bộ thành 1 Trợ Thủ bắn tỏa nón 85°", tone: "mechanic" },
+              { text: "+8 phát bắn cho mỗi Trợ Thủ đã hợp", tone: "buff" },
               { text: "Hồi chiêu +400% (chậm hơn)", tone: "debuff" }
             ],
             effect: { cooldownSlow: 4 }
@@ -220,9 +220,9 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "corrosiveGas",
             name: "Khí Ăn Mòn",
-            desc: "Để lại vùng khí độc 3s gây 100% sát thương Bom Lửa mỗi giây; Sát thương −30%.",
+            desc: "Để lại vùng khí độc 3s gây 90% sát thương Bom Lửa mỗi giây; Sát thương −30%.",
             lines: [
-              { text: "Để lại vùng khí độc 3s gây 100% sát thương Bom Lửa mỗi giây", tone: "mechanic" },
+              { text: "Để lại vùng khí độc 3s gây 90% sát thương Bom Lửa mỗi giây", tone: "mechanic" },
               { text: "Sát thương thuộc tính −30%", tone: "debuff" }
             ],
             effect: { damageBonus: -0.3 }
@@ -295,15 +295,15 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "chargedOrb",
             name: "Hạt Tích Điện",
-            desc: "Gây sát thương mỗi 0,5s và giật điện kẻ địch gần nhất; Thời lượng +2.5s, Kích cỡ +30%, Tốc độ bay −50%, Sát thương −25%.",
+            desc: "Gây sát thương mỗi 0,4s và giật điện kẻ địch gần nhất; Thời lượng +2s, Kích cỡ +30%, Tốc độ bay −40%, Sát thương −25%.",
             lines: [
-              { text: "Gây sát thương mỗi 0,5s và phóng sét vào địch gần nhất", tone: "mechanic" },
-              { text: "Thời lượng tồn tại +2,5s", tone: "buff" },
+              { text: "Gây sát thương mỗi 0,4s và phóng sét vào địch gần nhất", tone: "mechanic" },
+              { text: "Thời lượng tồn tại +2s", tone: "buff" },
               { text: "Kích cỡ hạt +30%", tone: "buff" },
-              { text: "Tốc độ bay −50%", tone: "debuff" },
+              { text: "Tốc độ bay −40%", tone: "debuff" },
               { text: "Sát thương thuộc tính −25%", tone: "debuff" }
             ],
-            effect: { durationAddSec: 2.5, sizeBonus: 0.3, speedBonus: -0.5, damageBonus: -0.25 }
+            effect: { durationAddSec: 2, sizeBonus: 0.3, speedBonus: -0.4, damageBonus: -0.25 }
           }
         ]
       }
@@ -354,12 +354,12 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "highVoltage",
             name: "Công Suất Lớn",
-            desc: "Có 50% tỉ lệ khiến dòng điện đó ×2 lần sát thương (tính theo từng dòng); Hồi chiêu −15%.",
+            desc: "Có 50% tỉ lệ khiến dòng điện đó ×2 lần sát thương (tính theo từng dòng); Hồi chiêu −25%.",
             lines: [
               { text: "Mỗi dòng điện có 50% tỉ lệ gây ×2 lần sát thương", tone: "mechanic" },
-              { text: "Giảm hồi chiêu 15%", tone: "buff" }
+              { text: "Giảm hồi chiêu 25%", tone: "buff" }
             ],
-            effect: { cdrRaw: 0.15 }
+            effect: { cdrRaw: 0.25 }
           }
         ]
       }
@@ -397,12 +397,13 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "carpetBomb",
             name: "Rải Bom",
-            desc: "Bắn tuần tự tại các điểm ngẫu nhiên hình nón 85°, phạm vi nổ ×1; Sát thương +80%.",
+            desc: "Bắn tuần tự tại các điểm ngẫu nhiên hình nón 85°, phạm vi nổ ×1,25; Sát thương +80%.",
             lines: [
-              { text: "Bắn tuần tự tại các điểm ngẫu nhiên trong hình nón 85° (nổ AoE ×1)", tone: "mechanic" },
+              { text: "Bắn tuần tự tại các điểm ngẫu nhiên trong hình nón 85°", tone: "mechanic" },
+              { text: "Phạm vi nổ ×1,25", tone: "buff" },
               { text: "Sát thương thuộc tính +80%", tone: "buff" }
             ],
-            effect: { damageBonus: 0.8 }
+            effect: { damageBonus: 0.8, rangeBonus: 0.25 }
           },
           {
             id: "excavate",
@@ -424,7 +425,7 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
   artillerySupport: {
     id: "artillerySupport",
     name: "Pháo Yểm Trợ",
-    summary: "Khóa mục tiêu ngẫu nhiên và gọi tên lửa từ không gian giáng xuống nổ diện rộng (450% Atk, hồi chiêu 4,5s).",
+    summary: "Khóa mục tiêu ngẫu nhiên và gọi tên lửa giáng xuống nổ vùng (450% Atk, hồi chiêu 4,5s).",
     maxLevel: 7,
     baseDamageMul: 4.5,
     baseCooldownSec: 4.5,
@@ -444,33 +445,33 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
             name: "Pháo Thần Tốc",
             desc: "Tên lửa rơi đến ngay lập tức và để lại vùng lửa gây 25% sát thương Pháo Yểm Trợ mỗi giây trong 3s.",
             lines: [
-              { text: "Tên lửa giáng xuống tức thì (bỏ độ trễ 0,5s)", tone: "mechanic" },
+              { text: "Tên lửa rơi đến ngay lập tức (bỏ thời gian khóa)", tone: "mechanic" },
               { text: "Để lại vùng lửa 3s gây 25% sát thương Pháo Yểm Trợ mỗi giây", tone: "mechanic" }
             ]
           },
           {
             id: "missileRain",
             name: "Mưa Tên Lửa",
-            desc: "Số lượng ×3; Sát thương −25%, Kích cỡ −25% (phóng liên hoàn theo chuỗi).",
+            desc: "Phóng tên lửa liên hoàn theo chuỗi; Số lượng ×3, Sát thương −25%, Kích cỡ −25%.",
             lines: [
-              { text: "Phóng tên lửa liên hoàn theo chuỗi xuống các mục tiêu", tone: "mechanic" },
+              { text: "Phóng tên lửa liên hoàn theo chuỗi", tone: "mechanic" },
               { text: "Số lượng ×3", tone: "buff" },
               { text: "Sát thương thuộc tính −25%", tone: "debuff" },
-              { text: "Kích cỡ & phạm vi nổ −25%", tone: "debuff" }
+              { text: "Kích cỡ −25%", tone: "debuff" }
             ],
             effect: { quantityMul: 3, damageBonus: -0.25, sizeBonus: -0.25 }
           },
           {
             id: "napalmBomb",
             name: "Bom Nalpal",
-            desc: "Hợp nhất toàn bộ thành 1 tên lửa; Kích cỡ +50%, sát thương +50% mỗi số lượng Pháo Yểm Trợ; Hồi chiêu +100%.",
+            desc: "Hợp nhất toàn bộ thành 1 tên lửa; Kích cỡ +60%, sát thương ×(1 + 0,5 × số lượng); Hồi chiêu +100%.",
             lines: [
-              { text: "Hợp nhất toàn bộ thành 1 siêu tên lửa công phá", tone: "mechanic" },
+              { text: "Hợp nhất toàn bộ thành 1 tên lửa", tone: "mechanic" },
               { text: "Sát thương ×(1 + 0,5 × số lượng Pháo Yểm Trợ)", tone: "buff" },
-              { text: "Kích cỡ & phạm vi nổ +50%", tone: "buff" },
+              { text: "Kích cỡ +60%", tone: "buff" },
               { text: "Hồi chiêu +100% (chậm hơn)", tone: "debuff" }
             ],
-            effect: { sizeBonus: 0.5, cooldownSlow: 1.0 }
+            effect: { sizeBonus: 0.6, cooldownSlow: 1.0 }
           }
         ]
       }
@@ -480,9 +481,9 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
   flashShock: {
     id: "flashShock",
     name: "Ánh Chớp",
-    summary: "Quét nhanh một tia sáng rộng 290px trong 0,2s dọc toàn bộ màn hình từ dưới lên gây sát thương AoE (550% Atk, hồi chiêu 10s).",
+    summary: "Quét tia sáng dọc toàn bộ màn hình từ dưới lên gây sát thương vùng (580% Atk, hồi chiêu 10s).",
     maxLevel: 7,
-    baseDamageMul: 5.5,
+    baseDamageMul: 5.8,
     baseCooldownSec: 10.0,
     baseQuantity: 1,
     milestoneLevels: [7],
@@ -498,36 +499,35 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "horizon",
             name: "Chân Trời",
-            desc: "Tia trung tâm rộng 1/5 dải sáng gây ×8 sát thương; Kích cỡ +30%, xuất hiện chớp sao 4 cánh dọc đường bay.",
+            desc: "Tia trung tâm rộng 1/5 dải sáng gây ×8 sát thương; Kích cỡ +30%.",
             lines: [
               { text: "Tia trung tâm (1/5 bề rộng dải sáng) gây ×8 sát thương", tone: "mechanic" },
-              { text: "Các chớp sao 4 cánh lóe sáng dọc theo đường quét", tone: "mechanic" },
-              { text: "Kích cỡ chiều rộng +30%", tone: "buff" }
+              { text: "Kích cỡ +30%", tone: "buff" }
             ],
             effect: { sizeBonus: 0.3 }
           },
           {
             id: "obliterate",
             name: "Xoá Sổ",
-            desc: "Phóng liên tiếp nhiều đường ánh sáng từ các hướng ngẫu nhiên; Số lượng +5, Hồi chiêu +85%, Kích cỡ −15%.",
+            desc: "Phóng liên tiếp các tia sáng từ hướng ngẫu nhiên; Số lượng +5, Kích cỡ +10%, Hồi chiêu +100%.",
             lines: [
-              { text: "Phóng chuỗi tia sáng vàng rực từ các hướng ngẫu nhiên", tone: "mechanic" },
-              { text: "Số lượng tia quét +5", tone: "buff" },
-              { text: "Hồi chiêu +85% (chậm hơn)", tone: "debuff" },
-              { text: "Kích cỡ chiều rộng −15%", tone: "debuff" }
+              { text: "Phóng liên tiếp các tia sáng từ hướng ngẫu nhiên", tone: "mechanic" },
+              { text: "Số lượng +5", tone: "buff" },
+              { text: "Kích cỡ +10%", tone: "buff" },
+              { text: "Hồi chiêu +100% (chậm hơn)", tone: "debuff" }
             ],
-            effect: { quantityAdd: 5, cooldownSlow: 0.85, sizeBonus: -0.15 }
+            effect: { quantityAdd: 5, cooldownSlow: 1.0, sizeBonus: 0.1 }
           },
           {
             id: "heavenFall",
             name: "Đoạ Thiên",
-            desc: "Độ dài giảm còn 550px, chém kẻ địch ngẫu nhiên từ hướng ngẫu nhiên. +1 nhát mỗi lần dùng (đặt lại sau 4 lần). Hồi chiêu −40%, ST +25%, Kích cỡ −50%.",
+            desc: "Rút ngắn tầm quét, khóa kẻ địch ngẫu nhiên từ hướng ngẫu nhiên; +1 nhát mỗi lần dùng (đặt lại sau 4 lần), Hồi chiêu −40%, Sát thương +25%, Kích cỡ −50%.",
             lines: [
-              { text: "Chiều dài còn 550px; khóa kẻ địch và chém lõi đen viền trắng", tone: "mechanic" },
-              { text: "Số lượng +1 mỗi lần dùng, đặt lại sau 4 lần kích hoạt", tone: "buff" },
+              { text: "Thu gọn tầm quét; khóa kẻ địch và chém từ hướng ngẫu nhiên", tone: "mechanic" },
+              { text: "Số lượng +1 mỗi lần dùng (đặt lại sau 4 lần)", tone: "buff" },
               { text: "Giảm hồi chiêu 40%", tone: "buff" },
               { text: "Sát thương thuộc tính +25%", tone: "buff" },
-              { text: "Kích cỡ chiều rộng −50%", tone: "debuff" }
+              { text: "Kích cỡ −50%", tone: "debuff" }
             ],
             effect: { cdrRaw: 0.4, damageBonus: 0.25, sizeBonus: -0.5 }
           }

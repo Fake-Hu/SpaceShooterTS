@@ -247,7 +247,7 @@ export function applyExpGain(
   return { level: lv, exp: lv >= levelCap ? 0 : current, levelsGained };
 }
 
-// §6.2, §6.3: Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + 0,2 × số Boss đã qua × ĐộKhóMàn.
+// §6.2, §6.3: Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + 0,3 × số Boss đã qua × ĐộKhóMàn / 2.
 export function calculateRunDifficulty(
   bossesPassed: number,
   runClockMs = GAME_CONFIG.RUN_DIFFICULTY.EARLY_DURATION_MS,
@@ -270,25 +270,28 @@ export function calculateEndlessMultiplier(bossesPassed: number, isBossWave: boo
   return cycle === 0 ? 1 : cycle * (isBossWave ? 3 : 2);
 }
 
-// §6.2: HP quái & Boss (đã loại bỏ hoàn toàn hệ số Endless trong HP). Boss dùng BOSS_BASE_HP (6000) và không nhân bậc.
-// Tăng HP theo thời gian: (1,25 × Độ khó màn) ^ Số phút.
-// Tăng HP theo level: 4% × Độ khó màn / lv.
-// Tinh anh ×2,5; Siêu cấp ×5; Boss dùng Base HP riêng và không có hệ số bậc. Đã xóa BASE_HP_GLOBAL_MUL.
+// §6.2: HP quái & Boss (công thức chính thức, không nhân hệ số Endless). Boss dùng BOSS_BASE_HP (6000) và không nhân bậc.
+// Độ khó màn trong HP: 0,8 + ĐộKhóMàn / 5.
+// Thời gian: (1,2 + ĐộKhóMàn / 25) ^ Số phút.
+// Level: 1 + (0,035 + ĐộKhóMàn / 200) × min(Lv, 100).
 export function calculateEnemyHp(input: EnemyHpInput): number {
   const cfg = GAME_CONFIG.ENEMY_HP;
   const minutes = Math.max(0, input.minutesPlayed);
   const runClockMs = minutes * cfg.MS_PER_MINUTE;
   const stageDifficulty = input.stageDifficulty ?? 1;
   const baseHp = input.tier === "boss" ? cfg.BOSS_BASE_HP : cfg.BASE_HP[input.shape];
-  const timeFactor = Math.pow(cfg.TIME_GROWTH_PER_MINUTE * stageDifficulty, minutes);
-  const levelFactor =
-    1 + (cfg.LEVEL_STEP * stageDifficulty) * clamp(input.playerLevel, 0, cfg.LEVEL_SCALE_CAP);
+  const stageHpMultiplier =
+    cfg.STAGE_DIFFICULTY_BASE + stageDifficulty / cfg.STAGE_DIFFICULTY_DIVISOR;
+  const timeGrowthBase = cfg.TIME_GROWTH_BASE + stageDifficulty / cfg.TIME_GROWTH_STAGE_DIVISOR;
+  const timeFactor = Math.pow(timeGrowthBase, minutes);
+  const levelStep = cfg.LEVEL_STEP_BASE + stageDifficulty / cfg.LEVEL_STEP_STAGE_DIVISOR;
+  const levelFactor = 1 + levelStep * clamp(input.playerLevel, 0, cfg.LEVEL_SCALE_CAP);
   const reductionFactor = 1 - clamp(input.hpReduction, 0, cfg.MAX_REDUCTION);
   const tierMultiplier = input.tier === "boss" ? 1 : cfg.TIER_MUL[input.tier];
   const hp =
     baseHp *
     tierMultiplier *
-    stageDifficulty *
+    stageHpMultiplier *
     timeFactor *
     levelFactor *
     calculateRunDifficulty(input.bossesPassed, runClockMs, stageDifficulty) *

@@ -18,23 +18,21 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
 | GĐ6 Power-up, menu tạm dừng, Dev Mode, màn kết thúc, thành tựu, chọn màn & Vô tận, tài liệu | XONG |
 | Cập nhật Reset tiến độ, nhạc menu, thẻ bị động & cân bằng HP | XONG |
 | Màn 2: Ánh Sao Trôi, Pháo Yểm Trợ, Ánh Chớp & 2 Chiến cơ mới | CHỜ TEST |
+| Công thức HP chính thức, VFX Ánh Chớp 0,4s, cân bằng kỹ năng, rút gọn thẻ & gom nhạc menu | CHỜ TEST |
 | Sau cùng (Overlevel, Chúc phúc, Di vật, kỹ năng mở rộng, thêm màn mới) | CHƯA LÀM |
 
 ## Việc đang mở
 
 - **Trạng thái**: `CHỜ TEST`
-- **Bước tiếp theo**: Chủ dự án chạy test tay theo checklist bên dưới để xác nhận trước khi chuyển sang `XONG`.
-- **Mục tiêu**: Thêm Màn 2: Ánh Sao Trôi (×1,2, 12p, Boss mỗi 4p, mở khi thắng Màn 1 hoặc Dev Mode), 2 kỹ năng chủ động (Pháo Yểm Trợ, Ánh Chớp, mỗi chiêu Lv7 + 3 thuộc tính) và 2 chiến cơ mới (Oanh Tạc, Bạch Quang).
+- **Bước tiếp theo**: Chủ dự án test tay cân bằng kỹ năng, hiệu ứng Ánh Chớp 0,4s, thẻ bị động/nâng cấp và 8 bài nhạc menu trong `public/audio/menu/`.
+- **Mục tiêu**: Chốt công thức HP chính thức, làm lại hiệu ứng Ánh Chớp 0,4s để lại tàn nét đứt đoạn ở đuôi cho mọi thuộc tính, cập nhật cân bằng kỹ năng, làm gọn mô tả thẻ và gom toàn bộ nhạc menu + 3 bài mới vào `public/audio/menu/`.
 - **Danh sách bước**:
-  - [x] `src/types.ts`, `src/config.ts`, `src/data/*`: thêm kiểu, thông số và dữ liệu Màn 2, 2 kỹ năng, 2 chiến cơ.
-  - [x] `src/game/formulas.ts`: hỗ trợ Bom Nalpal (`1 + 0,5 × SL`) và helper `isStageUnlocked`.
-  - [x] `src/game/systems/SpawnSystem.ts`, `src/game/GameScene.ts`: đồng bộ Boss Wave theo màn và kiểm tra mở khóa khi vào trận.
-  - [x] `src/game/shipShape.ts`, `src/game/textures.ts`, `src/audio/sound.ts`: vẽ 2 chiến cơ, texture phụ trợ và SFX mới.
-  - [x] `src/game/systems/skills/artillerySupport.ts`, `src/game/systems/skills/flashShock.ts`, `src/game/systems/SkillSystem.ts`: cài đặt 2 kỹ năng mới cùng 6 thuộc tính Lv7.
-  - [x] `index.html`, `src/style.css`, `src/ui/controls.ts`: UI chọn Màn 1 / Màn 2 có trạng thái khóa, cập nhật 8 chiến cơ, thêm preset Dev Tools 4p/8p/12p.
-  - [x] `src/game/formulas.test.ts`, `docs/SKILLS.md`, `docs/DESIGN.md`, `AGENTS.md`, `README.md`: bổ sung test và cập nhật tài liệu.
+  - [x] `src/config.ts`, `src/game/formulas.ts`: chốt công thức HP chính thức và cập nhật hằng số cân bằng kỹ năng.
+  - [x] `src/game/systems/skills/flashShock.ts`, `src/game/systems/skills/wingman.ts`: làm lại VFX Ánh Chớp 0,4s có tàn nét đứt đoạn ở đuôi vệt sáng; Hợp Thể dùng chuỗi gốc 0,1s.
+  - [x] `src/data/skills.ts`, `src/data/passives.ts`, `src/game/systems/CardSystem.ts`: chỉnh thông số cân bằng, làm gọn mô tả Pháo Yểm Trợ / Ánh Chớp và bỏ lặp ý trên thẻ bị động.
+  - [x] `public/audio/menu/*`, `src/config.ts`: gom 5 bài cũ + thêm 3 bài nhạc menu mới vào `public/audio/menu/`, dọn `public/assets/aistudio/`.
+  - [x] `src/game/formulas.test.ts`, `docs/DESIGN.md`, `docs/SKILLS.md`, `docs/STATE.md`: cập nhật unit test và tài liệu.
 - **Cách test**:
   1. Kiểm tra tự động: `npm run typecheck && npm run lint && npm run knip && npm test && npm run build`.
-  2. Test tay Màn 2 & khóa màn: vào Chọn màn kiểm tra Màn 2 hiển thị đầy đủ thông số nhưng ở trạng thái khóa; bật Dev Mode trong Cài đặt (hoặc thắng Màn 1) → vào được Màn 2, dùng Dev Tools nhảy 4p / 8p / 12p kiểm tra Boss Wave & chiến thắng phút 12.
-  3. Test tay 2 chiến cơ & 2 kỹ năng: chọn Oanh Tạc và Bạch Quang ở Hangar/Danh sách tàu, kiểm tra vào trận ở Lv2 + ×1,1 ST, sau đó dùng Dev Tools cấp Lv7 để test đủ 3 thuộc tính của Pháo Yểm Trợ (Pháo Thần Tốc, Mưa Tên Lửa, Bom Nalpal) và 3 thuộc tính của Ánh Chớp (Chân Trời, Xoá Sổ, Đoạ Thiên).
+  2. Test tay: mở menu kiểm tra phát đủ 8 bài nhạc trong `public/audio/menu/`; vào trận test thẻ bị động gọn (vd `Tăng 5% Tấn công`), test Ánh Chớp Lv7 (Thường, Chân Trời, Xoá Sổ, Đoạ Thiên 620px) kiểm tra vệt sáng 0,4s để lại tàn nét đứt đoạn ở đuôi, và kiểm tra mô tả Pháo Yểm Trợ / Ánh Chớp.
 

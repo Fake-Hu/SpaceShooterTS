@@ -13,42 +13,42 @@ export const PASSIVE_SPECS: Record<PassiveSkillId, PassiveSkillSpec> = {
   attack_up: {
     id: "attack_up",
     name: "Tăng tấn công",
-    desc: "Tăng 5% tấn công mỗi cấp.",
+    desc: "Tăng 5% Tấn công",
     maxLevel: 5,
     perLevelText: "+5% Tấn công"
   },
   crit_chance_up: {
     id: "crit_chance_up",
     name: "Tăng chí mạng",
-    desc: "Tăng 5% tỉ lệ chí mạng mỗi cấp.",
+    desc: "Tăng 5% Tỉ lệ chí mạng",
     maxLevel: 4,
     perLevelText: "+5% Tỉ lệ chí mạng"
   },
   max_hp_up: {
     id: "max_hp_up",
     name: "Tăng máu",
-    desc: "Tăng 25 máu tối đa mỗi cấp.",
+    desc: "Tăng 25 Máu tối đa",
     maxLevel: 4,
     perLevelText: "+25 Máu tối đa"
   },
   crit_damage_up: {
     id: "crit_damage_up",
     name: "Tăng sát thương chí mạng",
-    desc: "Tăng 10% sát thương chí mạng mỗi cấp.",
+    desc: "Tăng 10% Sát thương chí mạng",
     maxLevel: 4,
     perLevelText: "+10% Sát thương chí mạng"
   },
   dodge_up: {
     id: "dodge_up",
     name: "Tăng né",
-    desc: "Tăng 5% tỉ lệ né mỗi cấp.",
+    desc: "Tăng 5% Tỉ lệ né",
     maxLevel: 3,
     perLevelText: "+5% Tỉ lệ né"
   },
   cooldown_reduction: {
     id: "cooldown_reduction",
     name: "Giảm hồi chiêu",
-    desc: "Nhận 4% giảm hồi chiêu mỗi cấp.",
+    desc: "Tăng 4% Giảm hồi chiêu",
     maxLevel: 5,
     perLevelText: "+4% Giảm hồi chiêu"
   }

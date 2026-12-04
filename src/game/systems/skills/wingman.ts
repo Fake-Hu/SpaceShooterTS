@@ -54,7 +54,7 @@ interface WingmanBulletSlot {
 
 // Trợ Thủ (Lv1–7): triệu hồi máy bay hỗ trợ bay quanh tàu, bắn theo chuỗi 0,1s mỗi phát (hết chuỗi mới hồi chiêu);
 // Quân Đội (giảm hồi chiêu gốc mỗi trợ thủ), Bầy Đàn (trợ thủ lao theo chuỗi 0,1s trong 520 px, không cần về tàu mới đánh tiếp),
-// Hợp Thể (hợp thành 1 trợ thủ bắn chuỗi tỏa nón 85° với 1 + 5×n phát).
+// Hợp Thể (hợp thành 1 trợ thủ bắn chuỗi tỏa nón 85° với 1 + 8×n phát).
 export class WingmanSkill implements SkillBehavior {
   private readonly fxGraphics: Phaser.GameObjects.Graphics;
   private readonly drones: DroneSlot[] = [];
@@ -265,7 +265,7 @@ export class WingmanSkill implements SkillBehavior {
 
     this.burstStats = stats;
     this.burstIndex = 0;
-    this.burstTimerMs = this.burstMode === "fusion" ? cfg.FUSION_CHAIN_INTERVAL_MS : cfg.CHAIN_INTERVAL_MS;
+    this.burstTimerMs = cfg.CHAIN_INTERVAL_MS;
     this.fireChainStep(stats, 0);
     this.burstIndex = 1;
     return true;
@@ -351,7 +351,7 @@ export class WingmanSkill implements SkillBehavior {
       const activeStats = stats ?? this.burstStats;
       if (activeStats) {
         this.burstTimerMs -= dtMs;
-        const interval = this.burstMode === "fusion" ? cfg.FUSION_CHAIN_INTERVAL_MS : cfg.CHAIN_INTERVAL_MS;
+        const interval = cfg.CHAIN_INTERVAL_MS;
         while (this.burstIndex < this.burstTotal && this.burstTimerMs <= 0) {
           this.fireChainStep(activeStats, this.burstIndex);
           this.burstIndex++;

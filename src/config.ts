@@ -96,10 +96,9 @@ export const GAME_CONFIG = {
       SWARM_SLASH_RING_PX: 34,
       SWARM_SLASH_RING_MS: 140,
       FUSION_BASE_SHOTS: 1,
-      FUSION_SHOTS_PER_WINGMAN: 7,
+      FUSION_SHOTS_PER_WINGMAN: 8,
       FUSION_CONE_DEG: 85,
       FUSION_SCALE: 1.45,
-      FUSION_CHAIN_INTERVAL_MS: 50,
       LEGION_COLOR: 0x38bdf8,
       SWARM_COLOR: 0xf43f5e,
       FUSION_COLOR: 0xfacc15
@@ -123,7 +122,7 @@ export const GAME_CONFIG = {
       FIREWORKS_SPLIT_RING_COLOR: 0xfde047,
       GAS_BASE_DURATION_MS: 3000,
       GAS_TICK_MS: 500,
-      GAS_DAMAGE_RATIO_PER_TICK: 0.5,
+      GAS_DAMAGE_RATIO_PER_TICK: 0.45,
       THERMONUCLEAR_PER_QTY: 0.25,
       FIREWORKS_SPLIT_DELAY_MS: 200,
       FIREWORKS_SPREAD_DEG: 40,
@@ -150,7 +149,7 @@ export const GAME_CONFIG = {
       FLARE_ORB_COLOR: 0xf97316,
       FLARE_COLOR: 0xfb7185,
       CHARGED_ORB_COLOR: 0x38bdf8,
-      CHARGED_TICK_MS: 500,
+      CHARGED_TICK_MS: 400,
       CHARGED_ZAP_INTERVAL_MS: 500,
       CHARGED_ZAP_RANGE_PX: 143,
       CHARGED_ZAP_BOLT_POOL_SIZE: 48,
@@ -241,17 +240,17 @@ export const GAME_CONFIG = {
       STAR_TEX_PX: 56,
       SPLATTER_TEX_PX: 72,
       AURA_TEX_PX: 256,
-      BASE_WIDTH_PX: 290,
-      SWEEP_DURATION_MS: 200,
+      BASE_WIDTH_PX: 310,
+      SWEEP_DURATION_MS: 400,
       RAY_CORE_HALF_WIDTH_PX: 3.4,
       STAR_STEP_PX: 115,
       HORIZON_CENTER_RATIO: 0.2,
       HORIZON_CENTER_DAMAGE_MUL: 8,
       OBLITERATE_CHAIN_INTERVAL_MS: 85,
-      OBLITERATE_SWEEP_MS: 200,
-      HEAVEN_FALL_LENGTH_PX: 550,
+      OBLITERATE_SWEEP_MS: 400,
+      HEAVEN_FALL_LENGTH_PX: 620,
       HEAVEN_FALL_CYCLE_LIMIT: 4,
-      HEAVEN_FALL_SLASH_MS: 200,
+      HEAVEN_FALL_SLASH_MS: 400,
       HEAVEN_FALL_CHAIN_INTERVAL_MS: 85,
       BASE_COLOR: 0xffffff,
       AURA_COLOR: 0xdbeafe,
@@ -577,14 +576,14 @@ export const GAME_CONFIG = {
     MAX_PASSIVES_PER_ROLL: 1
   },
 
-  // GĐ1 (§6.2, §6.3): Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + PER_BOSS_PASSED × số Boss đã qua × ĐộKhóMàn.
+  // GĐ1 (§6.2, §6.3): Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + 0,3 × số Boss đã qua × ĐộKhóMàn / 2.
   RUN_DIFFICULTY: {
-    PER_BOSS_PASSED: 0.2,
+    PER_BOSS_PASSED: 0.15,
     EARLY_DURATION_MS: 10000,
     EARLY_MULTIPLIER: 0.5
   },
 
-  // GĐ1 (§6.2): HP quái & Boss. Boss dùng BOSS_BASE_HP = 6.000 riêng và không nhân bậc.
+  // GĐ1 (§6.2): HP quái & Boss (công thức chính thức). Boss dùng BOSS_BASE_HP = 6.000 riêng và không nhân bậc.
   ENEMY_HP: {
     BASE_HP: {
       circle: 440,
@@ -598,8 +597,12 @@ export const GAME_CONFIG = {
       elite: 2.5,
       super: 5
     } satisfies Record<Exclude<EnemyTier, "boss">, number>,
-    TIME_GROWTH_PER_MINUTE: 1.25,
-    LEVEL_STEP: 0.04,
+    STAGE_DIFFICULTY_BASE: 0.8,
+    STAGE_DIFFICULTY_DIVISOR: 5,
+    TIME_GROWTH_BASE: 1.2,
+    TIME_GROWTH_STAGE_DIVISOR: 25,
+    LEVEL_STEP_BASE: 0.035,
+    LEVEL_STEP_STAGE_DIVISOR: 200,
     LEVEL_SCALE_CAP: 100,
     MAX_REDUCTION: 0.9,
     MS_PER_MINUTE: 60000
@@ -878,32 +881,50 @@ export const GAME_CONFIG = {
       {
         id: "someday-sometime",
         title: "Someday, Sometime",
-        normalSrc: "assets/aistudio/someday__sometime_60eb192e.mp3",
-        underscoreSrc: "assets/aistudio/someday__sometime_60eb192e.mp3"
+        normalSrc: "audio/menu/someday-sometime.mp3",
+        underscoreSrc: "audio/menu/someday-sometime.mp3"
       },
       {
         id: "0k-eri",
         title: "0k@eri",
-        normalSrc: "assets/aistudio/0k_eri_aa79db6d.mp3",
-        underscoreSrc: "assets/aistudio/0k_eri_aa79db6d.mp3"
+        normalSrc: "audio/menu/0k-eri.mp3",
+        underscoreSrc: "audio/menu/0k-eri.mp3"
       },
       {
         id: "a-day-in-kivotos",
         title: "A Day in Kivotos",
-        normalSrc: "assets/aistudio/A_Day_in_Kivotos_7c978e03.mp3",
-        underscoreSrc: "assets/aistudio/A_Day_in_Kivotos_7c978e03.mp3"
+        normalSrc: "audio/menu/a-day-in-kivotos.mp3",
+        underscoreSrc: "audio/menu/a-day-in-kivotos.mp3"
       },
       {
         id: "seaside-town",
         title: "Seaside Town",
-        normalSrc: "assets/aistudio/Seaside_Town_2cb59107.mp3",
-        underscoreSrc: "assets/aistudio/Seaside_Town_2cb59107.mp3"
+        normalSrc: "audio/menu/seaside-town.mp3",
+        underscoreSrc: "audio/menu/seaside-town.mp3"
       },
       {
         id: "timeline",
         title: "Timeline",
-        normalSrc: "assets/aistudio/Timeline_bfa7917b.mp3",
-        underscoreSrc: "assets/aistudio/Timeline_bfa7917b.mp3"
+        normalSrc: "audio/menu/timeline.mp3",
+        underscoreSrc: "audio/menu/timeline.mp3"
+      },
+      {
+        id: "dont-cry-my-starlight",
+        title: "Don't cry, my starlight.",
+        normalSrc: "audio/menu/dont-cry-my-starlight.mp3",
+        underscoreSrc: "audio/menu/dont-cry-my-starlight.mp3"
+      },
+      {
+        id: "watcher",
+        title: "Watcher",
+        normalSrc: "audio/menu/watcher.mp3",
+        underscoreSrc: "audio/menu/watcher.mp3"
+      },
+      {
+        id: "surging-reminiscence",
+        title: "Surging Reminiscence",
+        normalSrc: "audio/menu/surging-reminiscence.mp3",
+        underscoreSrc: "audio/menu/surging-reminiscence.mp3"
       }
     ] satisfies MusicTrack[]
   }

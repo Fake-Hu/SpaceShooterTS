@@ -46,6 +46,9 @@ function tracePath(
       ctx.lineTo(cx, top + height * 0.32);
       ctx.lineTo(right, top);
       break;
+    case "rectangle":
+      ctx.rect(left, top, width, height);
+      break;
   }
   ctx.closePath();
 }
@@ -211,6 +214,34 @@ function drawDetails(
       ctx.fill();
       break;
     }
+    case "rectangle": {
+      // Hai vách chắn kiên cố hai bên + thanh năng lượng chắn ngang trên dưới
+      ctx.strokeStyle = seamDark;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(left + width * 0.16, top);
+      ctx.lineTo(left + width * 0.24, bottom);
+      ctx.moveTo(right - width * 0.16, top);
+      ctx.lineTo(right - width * 0.24, bottom);
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.fillRect(left + width * 0.28, top + 4, width * 0.44, 3.2);
+      ctx.fillRect(left + width * 0.28, bottom - 7.2, width * 0.44, 3.2);
+
+      ctx.fillStyle = whiteCore;
+      ctx.fillRect(cx - width * 0.12, top + 4.8, width * 0.24, 1.6);
+      ctx.fillRect(cx - width * 0.12, bottom - 6.4, width * 0.24, 1.6);
+
+      for (const sx of [left + 10, right - 10]) {
+        for (const sy of [top + 10, bottom - 10]) {
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
   }
 }
 
@@ -262,7 +293,7 @@ export function drawEnemyShape(
   }
 
   const plateY = cy + labelOffsetY;
-  const plateR = Math.min(width, height) * 0.42;
+  const plateR = shape === "rectangle" ? height * 0.56 : Math.min(width, height) * 0.42;
   const plate = ctx.createRadialGradient(cx, plateY, 0, cx, plateY, plateR);
   plate.addColorStop(0, "rgba(2, 6, 23, 0.8)");
   plate.addColorStop(0.65, "rgba(2, 6, 23, 0.55)");

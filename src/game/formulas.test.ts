@@ -5,7 +5,13 @@ import { PASSIVE_IDS, PASSIVE_SPECS } from "../data/passives";
 import { SHIPS, SHIP_IDS } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS, type SkillSpec } from "../data/skills";
 import { STAGES, STAGE_IDS } from "../data/stages";
-import { ENEMY_BAGS, getStageBossWaves } from "../data/waves";
+import {
+  ENEMY_BAGS,
+  ENEMY_BAGS_STAGE_2,
+  getStageBossWaves,
+  getStageEnemyBags,
+  getStageFormatWaves
+} from "../data/waves";
 import type { OwnedSkillState } from "../types";
 import {
   applyExpGain,
@@ -115,14 +121,14 @@ describe("expToNextLevel (§8.2)", () => {
     [10, 120],
     [24, 260],
     [25, 260],
-    [40, 507],
-    [50, 640],
-    [65, 985],
-    [75, 1200],
-    [99, 2390],
-    [100, 2200],
-    [110, 3200],
-    [120, 4400]
+    [40, 455],
+    [50, 600],
+    [65, 825],
+    [75, 1000],
+    [99, 1480],
+    [100, 1600],
+    [110, 2100],
+    [120, 2600]
   ];
 
   it.each(milestones)("level %s needs %s EXP", (level, exp) => {
@@ -169,15 +175,14 @@ describe("calculateRunDifficulty", () => {
     expect(calculateRunDifficulty(0, 0)).toBe(0.5);
     expect(calculateRunDifficulty(0, 5000)).toBe(0.5);
     expect(calculateRunDifficulty(0, 9999)).toBe(0.5);
-    expect(calculateRunDifficulty(2, 5000, 2)).toBe(0.5);
+    expect(calculateRunDifficulty(2, 5000)).toBe(0.5);
   });
 
-  it("adds 0.3 * bossesPassed * stageDifficulty / 2 from 10 seconds onward", () => {
+  it("adds 0.2 * bossesPassed from 10 seconds onward", () => {
     expect(calculateRunDifficulty(0)).toBe(1);
     expect(calculateRunDifficulty(0, 10000)).toBe(1);
-    expect(calculateRunDifficulty(1)).toBeCloseTo(1.15, 6);
-    expect(calculateRunDifficulty(4)).toBeCloseTo(1.6, 6);
-    expect(calculateRunDifficulty(1, 10000, 2)).toBeCloseTo(1.3, 6);
+    expect(calculateRunDifficulty(1)).toBeCloseTo(1.2, 6);
+    expect(calculateRunDifficulty(4)).toBeCloseTo(1.8, 6);
     expect(calculateRunDifficulty(-3)).toBe(1);
   });
 });
@@ -204,29 +209,30 @@ describe("calculateEndlessCycle & calculateEndlessMultiplier", () => {
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the official scaling (0.8 + diff/5, (1.2 + diff/25)^min, 1 + (0.035 + diff/200)*Lv, 0.5 early diff) for a normal circle", () => {
+  it("matches the official scaling (0.8 + diff/5, 0.25*(0.9+diff/10)*min + (1.11+diff/50)^min, 1 + (0.03+diff/100)*Lv, 1+0.2*boss) for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
     ).toBe(229);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 3, playerLevel: 12, bossesPassed: 0 })
-    ).toBe(1242);
+    ).toBe(1428);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 6, playerLevel: 22, bossesPassed: 1 })
-    ).toBe(3458);
+    ).toBe(3555);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 9, playerLevel: 32, bossesPassed: 2 })
-    ).toBe(9039);
+    ).toBe(7378);
   });
 
-  it("scales with shape (440/350/320/250) and tier (1/2.5/5)", () => {
+  it("scales with shape (440/350/320/250/750) and tier (1/2.5/5)", () => {
     const base = { minutesPlayed: 0, playerLevel: 1, bossesPassed: 0, hpReduction: 0 };
     expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(455);
     expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(166);
     expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(650);
+    expect(calculateEnemyHp({ ...base, shape: "rectangle", tier: "normal" })).toBe(390);
   });
 
-  it("uses boss base HP 6,000 without tier multiplier (16,931 HP at minute 3, Lv 12)", () => {
+  it("uses boss base HP 6,000 without tier multiplier (19,473 HP at minute 3, Lv 12)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -234,7 +240,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 12,
       bossesPassed: 0
     });
-    expect(hp).toBe(16931);
+    expect(hp).toBe(19473);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -256,7 +262,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         stageDifficulty: 2,
         bossWaveDifficulty: 1.5
       })
-    ).toBe(414);
+    ).toBe(416);
     // Hệ số Endless đã bị loại bỏ hoàn toàn khỏi HP quái:
     expect(
       calculateEnemyHp({
@@ -268,8 +274,8 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossWaveDifficulty: 1.5,
         endlessMultiplier: 2
       })
-    ).toBe(414);
-    // Sau 10s và đã qua Boss, ĐộKhóMàn áp dụng vào ĐộKhóTrongTrận, thời gian, level và (0,8 + ĐộKhóMàn/5):
+    ).toBe(416);
+    // Sau 10s và đã qua Boss, ĐộKhóMàn áp dụng vào thời gian, level và (0,8 + ĐộKhóMàn/5):
     expect(
       calculateEnemyHp({
         ...circle,
@@ -278,7 +284,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossesPassed: 1,
         stageDifficulty: 2
       })
-    ).toBe(918);
+    ).toBe(948);
   });
 });
 
@@ -294,10 +300,10 @@ describe("calculateEnemyHitDamage (§6.3)", () => {
     ).toBe(15);
   });
 
-  it("scales with bosses passed, stage difficulty, enemy multiplier and boss-wave collisions", () => {
-    expect(calculateEnemyHitDamage(2, 1, false, 0, 200)).toBe(26);
-    expect(calculateEnemyHitDamage(2, 1, true, 0, 200)).toBe(52);
-    expect(calculateEnemyHitDamage(2, 1, false, 0, 200, GAME_CONFIG.ENEMY_DAMAGE.BASE, 10000, 2)).toBe(32);
+  it("scales with bosses passed, enemy multiplier and boss-wave collisions", () => {
+    expect(calculateEnemyHitDamage(2, 1, false, 0, 200)).toBe(28);
+    expect(calculateEnemyHitDamage(2, 1, true, 0, 200)).toBe(56);
+    expect(calculateEnemyHitDamage(2, 1, false, 0, 200, GAME_CONFIG.ENEMY_DAMAGE.BASE, 10000)).toBe(28);
   });
 
   it("applies damage reduction (clamped to the configured cap)", () => {
@@ -796,14 +802,36 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(boltShipLv3.damageMultiplier).toBeCloseTo(1.32, 6);
   });
 
-  it("defines 11 unique achievable roguelite achievements without dodge_master", () => {
-    expect(ACHIEVEMENTS).toHaveLength(11);
+  it("defines 12 unique achievable roguelite achievements including relax_menu", () => {
+    expect(ACHIEVEMENTS).toHaveLength(12);
     const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-    expect(ids.size).toBe(11);
+    expect(ids.size).toBe(12);
     expect(ids.has("score_500")).toBe(false);
     expect(ids.has("shield_master")).toBe(false);
     expect(ids.has("dodge_master")).toBe(false);
     expect(ids.has("victory_first")).toBe(true);
+    expect(ids.has("relax_menu")).toBe(true);
+
+    const relax = ACHIEVEMENTS.find((a) => a.id === "relax_menu");
+    const emptyStats = {
+      kills: 0,
+      bosses: 0,
+      powerups: 0,
+      games: 0,
+      dodges: 0,
+      milestones: 0,
+      victories: 0
+    };
+    const baseRun = {
+      level: 1,
+      runClockMs: 0,
+      hit: false,
+      bossKilled: false,
+      victory: false,
+      menuIdleMs: 179_999
+    };
+    expect(relax?.test(emptyStats, baseRun)).toBe(false);
+    expect(relax?.test(emptyStats, { ...baseRun, menuIdleMs: 180_000 })).toBe(true);
   });
 
   it("configures 6 passive skills with max levels and specs accurately", () => {
@@ -832,10 +860,10 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(canPickPassiveCard(2, false)).toBe(true);
   });
 
-  it("configures Màn 2: Ánh Sao Trôi (12m, x1.2, boss every 4m) and unlock rules", () => {
+  it("configures Màn 2: Ánh Sao Trôi (12m, x1.5, boss every 4m) and unlock rules", () => {
     expect(STAGE_IDS).toEqual(["galaxy_sea", "drifting_starlight"]);
     const stage2 = STAGES.drifting_starlight;
-    expect(stage2.difficulty).toBe(1.2);
+    expect(stage2.difficulty).toBe(1.5);
     expect(stage2.durationMs).toBe(720000);
     expect(stage2.bossIntervalMs).toBe(240000);
 
@@ -850,5 +878,34 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(isStageUnlocked("drifting_starlight", false, false)).toBe(false);
     expect(isStageUnlocked("drifting_starlight", true, false)).toBe(true);
     expect(isStageUnlocked("drifting_starlight", false, true)).toBe(true);
+  });
+
+  it("configures rectangle enemy stats and Stage 2 waves without squares (rectangle from 4m)", () => {
+    expect(GAME_CONFIG.ENEMY_HP.BASE_HP.rectangle).toBe(750);
+    expect(GAME_CONFIG.ENEMY.BEHAVIOR.MOVE_SPEED.rectangle).toBe(3.5);
+
+    const stage2Bags = getStageEnemyBags("drifting_starlight");
+    expect(stage2Bags).toBe(ENEMY_BAGS_STAGE_2);
+    for (const bag of stage2Bags) {
+      expect(bag.entries.some((e) => e.shape === "square")).toBe(false);
+      const hasRectangle = bag.entries.some((e) => e.shape === "rectangle");
+      if (bag.fromMs < 240_000) {
+        expect(hasRectangle).toBe(false);
+      } else {
+        expect(hasRectangle).toBe(true);
+      }
+    }
+
+    const stage2Formats = getStageFormatWaves("drifting_starlight");
+    for (const wave of stage2Formats) {
+      expect(wave.shape).not.toBe("square");
+      expect(wave.shape).not.toBe("rectangle");
+    }
+
+    const stage2Bosses = getStageBossWaves("drifting_starlight");
+    for (const bossWave of stage2Bosses) {
+      expect(bossWave.guardShapes).not.toContain("square");
+      expect(bossWave.guardShapes).toContain("rectangle");
+    }
   });
 });

@@ -214,8 +214,8 @@ export const GAME_CONFIG = {
       WARHEAD_TEX_H: 64,
       RETICLE_TEX_PX: 96,
       FIRE_ZONE_TEX_PX: 128,
-      // Phạm vi nổ cơ bản giảm 20% so với mức cũ 220px -> 176px.
-      EXPLOSION_RADIUS_PX: 176,
+      // Phạm vi nổ cơ bản giảm từ 176px -> 140px.
+      EXPLOSION_RADIUS_PX: 140,
       LOCK_DELAY_MS: 500,
       DROP_TRAVEL_MS: 180,
       INSTANT_DROP_TRAVEL_MS: 85,
@@ -500,10 +500,10 @@ export const GAME_CONFIG = {
     LEVEL_1_EFFICIENCY_BONUS: 3,
     STAGES: [
       { FROM_LEVEL: 1, OFFSET: 0, BASE: 20, LINEAR: 10, QUAD: 0 },
-      { FROM_LEVEL: 25, OFFSET: 25, BASE: 260, LINEAR: 15, QUAD: 0.1 },
-      { FROM_LEVEL: 50, OFFSET: 50, BASE: 640, LINEAR: 20, QUAD: 0.2 },
-      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1200, LINEAR: 40, QUAD: 0.4 },
-      { FROM_LEVEL: 100, OFFSET: 100, BASE: 2200, LINEAR: 90, QUAD: 1 }
+      { FROM_LEVEL: 25, OFFSET: 25, BASE: 260, LINEAR: 13, QUAD: 0 },
+      { FROM_LEVEL: 50, OFFSET: 50, BASE: 600, LINEAR: 15, QUAD: 0 },
+      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1000, LINEAR: 20, QUAD: 0 },
+      { FROM_LEVEL: 100, OFFSET: 100, BASE: 1600, LINEAR: 50, QUAD: 0 }
     ]
   },
 
@@ -576,9 +576,9 @@ export const GAME_CONFIG = {
     MAX_PASSIVES_PER_ROLL: 1
   },
 
-  // GĐ1 (§6.2, §6.3): Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + 0,3 × số Boss đã qua × ĐộKhóMàn / 2.
+  // GĐ1 (§6.2, §6.3): Trong 10s đầu ĐộKhóTrongTrận luôn là 0,5; sau đó = 1 + 0,2 × số Boss đã qua.
   RUN_DIFFICULTY: {
-    PER_BOSS_PASSED: 0.15,
+    PER_BOSS_PASSED: 0.2,
     EARLY_DURATION_MS: 10000,
     EARLY_MULTIPLIER: 0.5
   },
@@ -589,7 +589,8 @@ export const GAME_CONFIG = {
       circle: 440,
       triangle: 350,
       square: 320,
-      paperPlane: 250
+      paperPlane: 250,
+      rectangle: 750
     } satisfies Record<EnemyShape, number>,
     BOSS_BASE_HP: 6000,
     TIER_MUL: {
@@ -599,10 +600,13 @@ export const GAME_CONFIG = {
     } satisfies Record<Exclude<EnemyTier, "boss">, number>,
     STAGE_DIFFICULTY_BASE: 0.8,
     STAGE_DIFFICULTY_DIVISOR: 5,
-    TIME_GROWTH_BASE: 1.2,
-    TIME_GROWTH_STAGE_DIVISOR: 25,
-    LEVEL_STEP_BASE: 0.035,
-    LEVEL_STEP_STAGE_DIVISOR: 200,
+    TIME_LINEAR_COEFF: 0.25,
+    TIME_LINEAR_STAGE_BASE: 0.9,
+    TIME_LINEAR_STAGE_DIVISOR: 10,
+    TIME_GROWTH_BASE: 1.11,
+    TIME_GROWTH_STAGE_DIVISOR: 50,
+    LEVEL_STEP_BASE: 0.03,
+    LEVEL_STEP_STAGE_DIVISOR: 100,
     LEVEL_SCALE_CAP: 100,
     MAX_REDUCTION: 0.9,
     MS_PER_MINUTE: 60000
@@ -664,16 +668,20 @@ export const GAME_CONFIG = {
     // Giá trị tạm, chủ dự án chỉnh sau.
     BEHAVIOR: {
       // Quái nhắm (Tròn, Máy bay giấy) trượt xuống hàng chờ (y ngẫu nhiên trong [HOLD_Y_MIN, HOLD_Y_MAX]) rồi chờ.
-      // Tam giác và Vuông không có hàng chờ: đi xuống ngay từ lúc xuất hiện.
+      // Tam giác, Vuông, Chữ nhật không có hàng chờ: đi xuống ngay từ lúc xuất hiện.
+      // Chữ nhật dừng ở vùng giữa map [RECTANGLE_WALL_Y_MIN, RECTANGLE_WALL_Y_MAX] để làm tường chắn.
       ENTER_SPEED: 5,
       HOLD_Y_MIN: 120,
       HOLD_Y_MAX: 300,
-      // Tốc độ gốc: Tam giác, Vuông, Tròn là tốc độ lao; Máy bay giấy là tốc độ bám đuổi.
+      RECTANGLE_WALL_Y_MIN: 480,
+      RECTANGLE_WALL_Y_MAX: 620,
+      // Tốc độ gốc: Tam giác, Vuông, Tròn, Chữ nhật là tốc độ lao; Máy bay giấy là tốc độ bám đuổi.
       MOVE_SPEED: {
         triangle: 4.5,
         square: 4.5,
         circle: 7,
-        paperPlane: 3.8
+        paperPlane: 3.8,
+        rectangle: 3.5
       } satisfies Record<EnemyShape, number>,
       // Telegraph (chỉ quái nhắm): khựng, đổi màu và phát sáng viền (nhấp nháy giữa texture thường và texture cảnh báo).
       TELEGRAPH_MS: 800,
@@ -706,7 +714,8 @@ export const GAME_CONFIG = {
       circle: 3,
       triangle: 2,
       square: 1,
-      paperPlane: 1
+      paperPlane: 1,
+      rectangle: 1
     } satisfies Record<EnemyShape, number>,
     HIT_FLASH_MS: 70,
     // Độ đậm lớp trắng phủ lên quái khi nháy (0 = không nháy, 1 = trắng xóa). Phong cách Nova Drift chớp sáng rõ.
@@ -724,14 +733,16 @@ export const GAME_CONFIG = {
       triangle: Math.round(-9 * ENEMY_SCALE),
       square: 0,
       circle: 0,
-      paperPlane: Math.round(-6 * ENEMY_SCALE)
+      paperPlane: Math.round(-6 * ENEMY_SCALE),
+      rectangle: 0
     } satisfies Record<EnemyShape, number>,
-    // Kích cỡ gốc (60x56, 56x56, 64x64, 56x60) nhân với ENEMY_SCALE.
+    // Kích cỡ gốc (60x56, 56x56, 64x64, 56x60, 102x34) nhân với ENEMY_SCALE.
     SIZE: {
       triangle: scaledEnemySize(60, 56),
       square: scaledEnemySize(56, 56),
       circle: scaledEnemySize(64, 64),
-      paperPlane: scaledEnemySize(56, 60)
+      paperPlane: scaledEnemySize(56, 60),
+      rectangle: scaledEnemySize(102, 34)
     } satisfies Record<EnemyShape, { WIDTH: number; HEIGHT: number }>
   },
 

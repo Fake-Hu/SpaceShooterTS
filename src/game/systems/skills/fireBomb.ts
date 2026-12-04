@@ -8,7 +8,8 @@ import {
   SKILL_FIRE_BOMB_FW_PINK_KEY,
   SKILL_FIRE_BOMB_TEXTURE_KEY,
   SKILL_FIRE_BOMB_THERMO_KEY,
-  SKILL_GAS_CLOUD_TEXTURE_KEY
+  SKILL_GAS_CLOUD_TEXTURE_KEY,
+  SKILL_ZONE_WISP_KEY
 } from "../../textures";
 import type { ShipPose } from "../PlayerSystem";
 import {
@@ -46,13 +47,18 @@ interface BombSlot {
   isThermonuclear: boolean;
 }
 
+const GAS_CLOUD_WISP_TINTS = [0xd9f99d, 0x84cc16, 0x22c55e] as const;
+
 interface GasCloudSlot {
   obj: Phaser.GameObjects.Image;
+  wisps: Phaser.GameObjects.Image[];
   active: boolean;
   x: number;
   y: number;
   radius: number;
   baseScale: number;
+  wispBaseScale: number;
+  seed: number;
   pulseMs: number;
   elapsedMs: number;
   durationMs: number;
@@ -108,13 +114,27 @@ export class FireBombSkill implements SkillBehavior {
         .setDepth(3)
         .setBlendMode("ADD")
         .setVisible(false);
+      const wisps: Phaser.GameObjects.Image[] = [];
+      for (let w = 0; w < GAS_CLOUD_WISP_TINTS.length; w++) {
+        wisps.push(
+          rt.scene.add
+            .image(0, 0, SKILL_ZONE_WISP_KEY)
+            .setDepth(3)
+            .setBlendMode("ADD")
+            .setTint(GAS_CLOUD_WISP_TINTS[w])
+            .setVisible(false)
+        );
+      }
       this.clouds.push({
         obj,
+        wisps,
         active: false,
         x: 0,
         y: 0,
         radius: cfg.EXPLOSION_RADIUS_PX,
         baseScale: 1,
+        wispBaseScale: 1,
+        seed: 0,
         pulseMs: 0,
         elapsedMs: 0,
         durationMs: cfg.GAS_BASE_DURATION_MS,
@@ -133,6 +153,9 @@ export class FireBombSkill implements SkillBehavior {
       cloud.active = false;
       cloud.pulseMs = 0;
       cloud.obj.setVisible(false);
+      for (const wisp of cloud.wisps) {
+        wisp.setVisible(false);
+      }
     }
     if (this.hasDrawnTrails) {
       this.trailGraphics.clear();
@@ -366,6 +389,9 @@ export class FireBombSkill implements SkillBehavior {
       if (cloud.elapsedMs >= cloud.durationMs) {
         cloud.active = false;
         cloud.obj.setVisible(false);
+        for (const wisp of cloud.wisps) {
+          wisp.setVisible(false);
+        }
         continue;
       }
 
@@ -377,13 +403,27 @@ export class FireBombSkill implements SkillBehavior {
       }
       if (cloud.pulseMs > 0) {
         cloud.pulseMs = Math.max(0, cloud.pulseMs - dtMs);
-        cloud.obj.setScale(cloud.baseScale * (1 + 0.08 * (cloud.pulseMs / 180)));
       }
 
       const leftMs = cloud.durationMs - cloud.elapsedMs;
-      const pulse = 0.76 + 0.14 * Math.sin(cloud.elapsedMs * 0.012);
-      const alpha = leftMs < 400 ? Math.max(0, (leftMs / 400) * pulse) : pulse;
-      cloud.obj.setAlpha(alpha);
+      const fadeOut = leftMs < 400 ? Math.max(0, leftMs / 400) : 1;
+      const tickFlash = cloud.pulseMs > 0 ? 0.22 * (cloud.pulseMs / 180) : 0;
+      const shimmer = 0.64 + 0.14 * Math.sin(cloud.elapsedMs * 0.01 + cloud.seed) + tickFlash;
+      cloud.obj.setAlpha(Math.min(1, shimmer * fadeOut));
+
+      const t = cloud.elapsedMs * 0.001;
+      for (let w = 0; w < cloud.wisps.length; w++) {
+        const wisp = cloud.wisps[w];
+        const orbitAngle = cloud.seed + w * 2.0944 + t * (0.42 + w * 0.15);
+        const drift = cloud.radius * (0.2 + 0.08 * Math.sin(t * 1.3 + w * 1.9));
+        wisp.setPosition(
+          cloud.x + Math.cos(orbitAngle) * drift,
+          cloud.y + Math.sin(orbitAngle) * drift
+        );
+        wisp.setRotation(orbitAngle * 0.6 + t * (w % 2 === 0 ? 0.3 : -0.28));
+        const wispAlpha = (0.28 + 0.1 * Math.sin(t * 2.4 + w * 2.1) + tickFlash * 0.4) * fadeOut;
+        wisp.setAlpha(Math.min(0.65, Math.max(0, wispAlpha)));
+      }
     }
   }
 
@@ -462,6 +502,8 @@ export class FireBombSkill implements SkillBehavior {
     slot.y = y;
     slot.radius = radius;
     slot.baseScale = (radius * 2) / (cfg.CLOUD_TEXTURE_PX * 0.9);
+    slot.wispBaseScale = (radius * 0.56) / 46;
+    slot.seed = Math.random() * Math.PI * 2;
     slot.pulseMs = 0;
     slot.elapsedMs = 0;
     slot.durationMs = durationMs;
@@ -470,7 +512,18 @@ export class FireBombSkill implements SkillBehavior {
 
     slot.obj.setPosition(x, y);
     slot.obj.setScale(slot.baseScale);
-    slot.obj.setAlpha(0.9);
+    slot.obj.setAlpha(0.72);
     slot.obj.setVisible(true);
+
+    for (let w = 0; w < slot.wisps.length; w++) {
+      const wisp = slot.wisps[w];
+      const orbitAngle = slot.seed + w * 2.0944;
+      const drift = radius * 0.2;
+      wisp.setPosition(x + Math.cos(orbitAngle) * drift, y + Math.sin(orbitAngle) * drift);
+      wisp.setScale(slot.wispBaseScale);
+      wisp.setRotation(orbitAngle * 0.6);
+      wisp.setAlpha(0.32);
+      wisp.setVisible(true);
+    }
   }
 }

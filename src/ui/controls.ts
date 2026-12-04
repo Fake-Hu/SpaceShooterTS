@@ -5,7 +5,7 @@ import { DEFAULT_SHIP_ID, SHIPS, SHIP_IDS } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../data/skills";
 import { DEFAULT_STAGE_ID, STAGES, STAGE_IDS } from "../data/stages";
 import type { GameScene } from "../game/GameScene";
-import { formatRunClock } from "../game/formulas";
+import { cdrFromRaw, formatRunClock } from "../game/formulas";
 import { drawShipShape } from "../game/shipShape";
 import type { GameMode, RawStatField, ShipId, SkillId, StageId } from "../types";
 import { getOptionalElement, requireElement } from "./dom";
@@ -29,7 +29,7 @@ const RAW_STAT_BUTTONS: ReadonlyArray<{ label: string; field: RawStatField; delt
   { label: "Hiệu suất EXP +25%", field: "expEfficiency", delta: 0.25 },
   { label: "Giảm ST nhận +10%", field: "damageReduction", delta: 0.1 },
   { label: "Tỉ lệ né +10%", field: "dodgeChance", delta: 0.1 },
-  { label: "Điểm X chung +0.2", field: "sharedCdrRaw", delta: 0.2 }
+  { label: "Giảm hồi chiêu +20%", field: "sharedCdrRaw", delta: 0.2 }
 ];
 
 export function setupMenuControls(
@@ -380,8 +380,10 @@ export function setupMenuControls(
       devGodModeBtn.textContent = snap.devGodMode ? "Bất tử: BẬT" : "Bất tử: TẮT";
       devGodModeBtn.classList.toggle("active", snap.devGodMode);
     }
+    const cdrPct = Math.round(cdrFromRaw(snap.effectiveSharedCdrRaw) * 1000) / 10;
+    const cdrText = `${Number.isInteger(cdrPct) ? cdrPct.toFixed(0) : cdrPct.toFixed(1).replace(".", ",")}%`;
     setDevStatus(
-      `Lv ${snap.playerLevel} (chờ +${snap.levelUpQueue}) • HP ${snap.playerHp}/${snap.playerMaxHp} • Atk ${Math.round(snap.effectiveAtk)} • X ${snap.effectiveSharedCdrRaw.toFixed(2)}`
+      `Lv ${snap.playerLevel} (chờ +${snap.levelUpQueue}) • HP ${snap.playerHp}/${snap.playerMaxHp} • Atk ${Math.round(snap.effectiveAtk)} • Giảm hồi chiêu ${cdrText}`
     );
   }
 
@@ -870,6 +872,7 @@ export function setupMenuControls(
   musicModeRepeatBtn?.addEventListener("click", () => {
     sound.setPlaybackMode("repeat");
     syncPlaybackModeUI();
+    renderMusicLists();
     ui.showToast("🎵 Chế độ phát: Lặp lại");
     musicModeRepeatBtn.blur();
   });
@@ -877,6 +880,7 @@ export function setupMenuControls(
   musicModeSeqBtn?.addEventListener("click", () => {
     sound.setPlaybackMode("sequential");
     syncPlaybackModeUI();
+    renderMusicLists();
     ui.showToast("🎵 Chế độ phát: Theo trình tự");
     musicModeSeqBtn.blur();
   });
@@ -911,74 +915,43 @@ export function setupMenuControls(
 
   function renderMusicLists(): void {
     syncPlaybackModeUI();
-    const isMenuPinned = sound.isMenuMusicPinned();
-    const currentMenuTrackId = sound.getMenuTrack().id;
+    const playbackMode = sound.getPlaybackMode();
     const playingTrackId = sound.getCurrentTrackId();
 
     if (musicMenuList) {
       const menuTracks = sound.getMenuTracks();
       const nodes: HTMLElement[] = [];
 
-      const randomRow = document.createElement("div");
-      randomRow.className = !isMenuPinned ? "music-mode-bar is-current" : "music-mode-bar";
-      const randomLabel = document.createElement("span");
-      randomLabel.textContent = "Ngẫu nhiên mỗi khi mở game";
-      const randomBtn = document.createElement("button");
-      randomBtn.className = !isMenuPinned ? "btn-secondary btn-compact" : "btn-primary btn-compact";
-      randomBtn.type = "button";
-      randomBtn.textContent = !isMenuPinned ? "Đang bật" : "Bật ngẫu nhiên";
-      ui.bindDynamicButtonSound(randomBtn);
-      randomBtn.addEventListener("click", () => {
-        const track = sound.setRandomMenuTrackMode();
-        ui.showNowPlaying(track.title);
-        renderMusicLists();
-        randomBtn.blur();
-      });
-      randomRow.append(randomLabel, randomBtn);
-      nodes.push(randomRow);
-
       for (const t of menuTracks) {
-        const isMenuSelected = isMenuPinned && t.id === currentMenuTrackId;
         const isPlaying = t.id === playingTrackId;
         const row = document.createElement("div");
-        row.className = isMenuSelected || isPlaying ? "music-track-row is-current" : "music-track-row";
+        row.className = isPlaying ? "music-track-row is-current" : "music-track-row";
 
         const titleEl = document.createElement("span");
-        const tags: string[] = [];
-        if (isMenuSelected) tags.push("Cố định");
-        if (isPlaying) tags.push("Đang phát");
-        titleEl.textContent = tags.length > 0 ? `${t.title} (${tags.join(" • ")})` : t.title;
+        if (isPlaying) {
+          const modeLabel = playbackMode === "repeat" ? "Đang phát • Lặp lại" : "Đang phát";
+          titleEl.textContent = `${t.title} (${modeLabel})`;
+        } else {
+          titleEl.textContent = t.title;
+        }
 
         const actions = document.createElement("div");
         actions.className = "music-track-actions";
 
-        const previewBtn = document.createElement("button");
-        previewBtn.className = "btn-secondary btn-compact";
-        previewBtn.type = "button";
-        previewBtn.textContent = isPlaying ? "Đang phát" : "Nghe thử";
-        ui.bindDynamicButtonSound(previewBtn);
-        previewBtn.addEventListener("click", () => {
-          const track = sound.startMenuMusic(t.id);
+        const playBtn = document.createElement("button");
+        playBtn.className = isPlaying ? "btn-secondary btn-compact" : "btn-primary btn-compact";
+        playBtn.type = "button";
+        playBtn.textContent = isPlaying ? "Đang phát" : "Phát";
+        ui.bindDynamicButtonSound(playBtn);
+        playBtn.addEventListener("click", () => {
+          const track = sound.playMenuTrack(t.id);
+          ui.setSideTrackName(track.title);
           ui.showNowPlaying(track.title);
           renderMusicLists();
-          previewBtn.blur();
+          playBtn.blur();
         });
 
-        const setMenuBtn = document.createElement("button");
-        setMenuBtn.className = isMenuSelected ? "btn-secondary btn-compact" : "btn-primary btn-compact";
-        setMenuBtn.type = "button";
-        setMenuBtn.textContent = isMenuSelected ? "Đang chọn" : "Đặt làm nhạc menu";
-        ui.bindDynamicButtonSound(setMenuBtn);
-        setMenuBtn.addEventListener("click", () => {
-          sound.setMenuTrack(t.id);
-          const track = sound.startMenuMusic(t.id);
-          ui.setSideTrackName(track.title);
-          ui.showToast(`🎵 Đã đặt làm nhạc menu: ${track.title}`);
-          renderMusicLists();
-          setMenuBtn.blur();
-        });
-
-        actions.append(previewBtn, setMenuBtn);
+        actions.append(playBtn);
         row.append(titleEl, actions);
         nodes.push(row);
       }
@@ -1039,19 +1012,19 @@ export function setupMenuControls(
         const actions = document.createElement("div");
         actions.className = "music-track-actions";
 
-        const previewBtn = document.createElement("button");
-        previewBtn.className = "btn-secondary btn-compact";
-        previewBtn.type = "button";
-        previewBtn.textContent = isPlaying ? "Đang phát" : "Nghe thử";
-        ui.bindDynamicButtonSound(previewBtn);
-        previewBtn.addEventListener("click", () => {
+        const playBtn = document.createElement("button");
+        playBtn.className = isPlaying ? "btn-secondary btn-compact" : "btn-primary btn-compact";
+        playBtn.type = "button";
+        playBtn.textContent = isPlaying ? "Đang phát" : "Phát";
+        ui.bindDynamicButtonSound(playBtn);
+        playBtn.addEventListener("click", () => {
           const track = sound.previewGameTrack(t.id, previewBossVariant);
           if (track) ui.showNowPlaying(track.title);
           renderMusicLists();
-          previewBtn.blur();
+          playBtn.blur();
         });
 
-        actions.append(previewBtn);
+        actions.append(playBtn);
         row.append(titleEl, actions);
         nodes.push(row);
       }
@@ -1093,6 +1066,7 @@ export function setupMenuControls(
     gameScene.setSelectedShip(DEFAULT_SHIP_ID);
     gameScene.setSelectedStage(DEFAULT_STAGE_ID);
     gameScene.setGameMode("normal");
+    gameScene.resetMenuIdle();
 
     syncSettingsUI();
     syncPlaybackModeUI();

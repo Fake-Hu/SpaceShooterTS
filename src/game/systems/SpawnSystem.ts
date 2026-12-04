@@ -1,7 +1,11 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { STAGES } from "../../data/stages";
-import { ENEMY_BAGS, FORMAT_WAVES, getCachedStageBossWaves } from "../../data/waves";
+import {
+  getCachedStageBossWaves,
+  getStageEnemyBags,
+  getStageFormatWaves
+} from "../../data/waves";
 import type { BossWaveSpec, EnemyShape, EnemyTier, FormatWaveSpec } from "../../types";
 import { calculateSpawnInterval, clamp, expandBagEntries, pickBagStage } from "../formulas";
 import type { BossSystem } from "./BossSystem";
@@ -181,7 +185,7 @@ export class SpawnSystem {
     const interval = calculateSpawnInterval(active, GAME_CONFIG.SPAWN.BAG_SPAWN_TIERS);
     if (interval === null || c.runClockMs - this.lastBagSpawnAt < interval) return;
 
-    const stage = pickBagStage(c.runClockMs, ENEMY_BAGS);
+    const stage = pickBagStage(c.runClockMs, getStageEnemyBags(c.selectedStage));
     if (!stage) return;
 
     if (stage.id !== this.currentBagStageId || this.bagCursor >= this.bagQueue.length) {
@@ -200,14 +204,15 @@ export class SpawnSystem {
   }
 
   private startFormatWave(c: GameContext): void {
-    if (FORMAT_WAVES.length === 0) return;
+    const formatWaves = getStageFormatWaves(c.selectedStage);
+    if (formatWaves.length === 0) return;
 
-    let idx = Math.floor(Math.random() * FORMAT_WAVES.length);
-    if (FORMAT_WAVES.length > 1 && idx === this.lastFormatWaveIndex) {
-      idx = (idx + 1 + Math.floor(Math.random() * (FORMAT_WAVES.length - 1))) % FORMAT_WAVES.length;
+    let idx = Math.floor(Math.random() * formatWaves.length);
+    if (formatWaves.length > 1 && idx === this.lastFormatWaveIndex) {
+      idx = (idx + 1 + Math.floor(Math.random() * (formatWaves.length - 1))) % formatWaves.length;
     }
     this.lastFormatWaveIndex = idx;
-    const spec = FORMAT_WAVES[idx];
+    const spec = formatWaves[idx];
 
     let minDx = 0;
     let maxDx = 0;

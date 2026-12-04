@@ -204,12 +204,22 @@ export class EnemySystem {
         break;
       }
       case "dive": {
+        if (data.shape === "rectangle" && data.wrapEnabled && enemy.y >= data.holdY) {
+          this.beginPhase(enemy, data, "wall", playerX, playerY);
+          break;
+        }
         if (data.shape === "square" && c.simTime >= data.nextZigzagAt) {
           data.zigzagDir = data.zigzagDir < 0 ? 1 : -1;
           data.nextZigzagAt += beh.ZIGZAG_HALF_PERIOD_MS;
           this.applyVelocity(enemy, data);
         }
         this.handleExit(enemy, data, playerX, playerY);
+        break;
+      }
+      case "wall": {
+        if (!data.wrapEnabled) {
+          this.beginPhase(enemy, data, "dive", playerX, playerY);
+        }
         break;
       }
       case "chase": {
@@ -274,6 +284,9 @@ export class EnemySystem {
         data.heading = Math.atan2(playerY - enemy.y, playerX - enemy.x);
         enemy.setRotation(data.heading - Math.PI / 2);
         this.applyVelocity(enemy, data);
+        break;
+      case "wall":
+        body.setVelocity(0, 0);
         break;
       case "enter":
         body.setVelocity(0, beh.ENTER_SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE);
@@ -401,6 +414,8 @@ export class EnemySystem {
         if (!other.active || other === ignore) continue;
         const otherData = other.getData("enemy") as EnemyData | undefined;
         if (!otherData) continue;
+        // Hình chữ nhật cho phép quái khác xuyên qua; chỉ né chồng với Hình chữ nhật khác ngay mép sinh.
+        if ((shape === "rectangle") !== (otherData.shape === "rectangle")) continue;
         if (Math.hypot(other.x - x, other.y - y) < this.minDistance(shape, otherData.shape)) {
           free = false;
           break;
@@ -424,12 +439,12 @@ export class EnemySystem {
       const a = children[i] as Phaser.Physics.Arcade.Sprite;
       if (!a.active) continue;
       const dataA = a.getData("enemy") as EnemyData | undefined;
-      if (!dataA) continue;
+      if (!dataA || dataA.shape === "rectangle") continue;
       for (let j = i + 1; j < children.length; j++) {
         const b = children[j] as Phaser.Physics.Arcade.Sprite;
         if (!b.active) continue;
         const dataB = b.getData("enemy") as EnemyData | undefined;
-        if (!dataB) continue;
+        if (!dataB || dataB.shape === "rectangle") continue;
 
         let dx = b.x - a.x;
         let dy = b.y - a.y;
@@ -514,7 +529,11 @@ export class EnemySystem {
       phase: "enter",
       phaseStart: c.simTime,
       phaseMs: 0,
-      holdY: holdY ?? beh.HOLD_Y_MIN + Math.random() * (beh.HOLD_Y_MAX - beh.HOLD_Y_MIN),
+      holdY:
+        holdY ??
+        (shape === "rectangle"
+          ? beh.RECTANGLE_WALL_Y_MIN + Math.random() * (beh.RECTANGLE_WALL_Y_MAX - beh.RECTANGLE_WALL_Y_MIN)
+          : beh.HOLD_Y_MIN + Math.random() * (beh.HOLD_Y_MAX - beh.HOLD_Y_MIN)),
       misses: 0,
       dirX: 0,
       dirY: 1,

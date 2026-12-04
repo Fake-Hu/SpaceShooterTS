@@ -41,6 +41,10 @@ export class ScreenRouter {
     }, durationMs);
   }
 
+  isIntroActive(): boolean {
+    return this.introScreen?.classList.contains("active") ?? false;
+  }
+
   showScreen(state: ScreenState, inMatch?: boolean): void {
     this.startScreen.classList.remove("active");
     this.stageSelectScreen?.classList.remove("active");

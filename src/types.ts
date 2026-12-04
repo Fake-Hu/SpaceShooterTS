@@ -6,13 +6,13 @@ export interface MusicTrack {
 }
 
 // Hình dạng và bậc quái theo ROGUELITE_PLAN §6.
-export type EnemyShape = "triangle" | "square" | "circle" | "paperPlane";
+export type EnemyShape = "triangle" | "square" | "circle" | "paperPlane" | "rectangle";
 export type EnemyTier = "normal" | "elite" | "super" | "boss";
 
 // Pha hành vi của quái (§6.1): enter = quái nhắm trượt xuống hàng chờ phía trên, hover = Tròn bay lảng vảng,
-// hold = Máy bay giấy đứng yên, telegraph = khựng báo hiệu (chỉ quái nhắm), dive = lao xuống (Tam giác, Vuông đi
-// xuống ngay từ lúc xuất hiện), chase = Máy bay giấy bám đuổi người chơi.
-export type EnemyPhase = "enter" | "hover" | "hold" | "telegraph" | "dive" | "chase";
+// hold = Máy bay giấy đứng yên, telegraph = khựng báo hiệu (chỉ quái nhắm), dive = lao xuống (Tam giác, Vuông,
+// Chữ nhật đi xuống ngay từ lúc xuất hiện), chase = Máy bay giấy bám đuổi người chơi, wall = Chữ nhật đứng chắn giữa map.
+export type EnemyPhase = "enter" | "hover" | "hold" | "telegraph" | "dive" | "chase" | "wall";
 
 // Đầu vào công thức HP quái (§6.2). Tỉ lệ dùng phân số: 0.1 = 10%.
 export interface EnemyHpInput {
@@ -273,6 +273,7 @@ export interface AchievementStats {
 export interface AchievementRunState {
   level: number;
   runClockMs: number;
+  menuIdleMs: number;
   hit: boolean;
   bossKilled: boolean;
   victory: boolean;

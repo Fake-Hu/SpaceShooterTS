@@ -32,6 +32,7 @@ function createEmptyRunState(): AchievementRunState {
   return {
     level: 1,
     runClockMs: 0,
+    menuIdleMs: 0,
     hit: false,
     bossKilled: false,
     victory: false
@@ -42,6 +43,7 @@ export class AchievementManager {
   private onUnlock: (achievement: Achievement) => void;
   private saveTimer: number | null = null;
   private lastClockSec = -1;
+  private lastMenuIdleSec = -1;
   unlocked: Record<string, boolean>;
   stats: AchievementStats;
   run: AchievementRunState;
@@ -88,6 +90,7 @@ export class AchievementManager {
     this.stats = createEmptyStats();
     this.run = createEmptyRunState();
     this.lastClockSec = -1;
+    this.lastMenuIdleSec = -1;
   }
 
   private scheduleSave(): void {
@@ -109,6 +112,7 @@ export class AchievementManager {
       this.stats.games += 1;
       this.run = createEmptyRunState();
       this.lastClockSec = -1;
+      this.lastMenuIdleSec = -1;
     } else if (event === "kill") {
       this.stats.kills += 1;
     } else if (event === "boss_kill") {
@@ -140,6 +144,14 @@ export class AchievementManager {
     if (sec === this.lastClockSec) return;
     this.lastClockSec = sec;
     this.run.runClockMs = runClockMs;
+    this.evaluate(false);
+  }
+
+  syncMenuIdle(menuIdleMs: number): void {
+    const sec = Math.floor(menuIdleMs / 1000);
+    if (sec === this.lastMenuIdleSec) return;
+    this.lastMenuIdleSec = sec;
+    this.run.menuIdleMs = menuIdleMs;
     this.evaluate(false);
   }
 

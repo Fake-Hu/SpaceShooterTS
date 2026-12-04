@@ -90,6 +90,7 @@ export class GameScene extends Phaser.Scene {
       : getString(STORAGE_KEYS.BLOOM) !== "off";
   private bloomFilter: Phaser.Filters.ParallelFilters | null = null;
   private devMode = getString(STORAGE_KEYS.DEV_MODE) === "on";
+  private menuIdleMs = 0;
 
   constructor() {
     super({ key: "GameScene" });
@@ -274,8 +275,17 @@ export class GameScene extends Phaser.Scene {
 
   setSelectedStage(stageId: StageId): StageId {
     const next = stageId in STAGES ? stageId : DEFAULT_STAGE_ID;
-    if (this.ctx) this.ctx.selectedStage = next;
+    if (this.ctx) {
+      this.ctx.selectedStage = next;
+      if (this.ctx.gameState === "start") {
+        this.spaceBg?.reset(next);
+      }
+    }
     return next;
+  }
+
+  resetMenuIdle(): void {
+    this.menuIdleMs = 0;
   }
 
   getGameMode(): GameMode {
@@ -351,6 +361,7 @@ export class GameScene extends Phaser.Scene {
     this.collisionSystem.detachBoss();
     this.bossSystem.reset();
     this.spawnSystem.jumpToMinute(minutes);
+    this.soundMgr.setBossMusic(false);
     this.hud.invalidateBossHp();
     this.hud.syncDomHUD(true);
   }
@@ -501,7 +512,8 @@ export class GameScene extends Phaser.Scene {
     this.soundMgr.ensureContext();
 
     this.clearEntities();
-    this.spaceBg.reset();
+    this.menuIdleMs = 0;
+    this.spaceBg.reset(targetStage);
     c.stats.reset();
     c.devGodMode = false;
     c.runKills = 0;
@@ -563,6 +575,8 @@ export class GameScene extends Phaser.Scene {
     this.ui.hideNowPlaying(menuTrack.title);
 
     this.clearEntities();
+    this.menuIdleMs = 0;
+    this.spaceBg.reset(this.getSelectedStage());
     this.playerSystem.hide();
 
     c.playerHp = c.playerMaxHp;
@@ -624,6 +638,10 @@ export class GameScene extends Phaser.Scene {
     this.spaceBg.update(dtFactor, this.ctx.gameState === "playing");
 
     if (this.ctx.gameState !== "playing") {
+      if (this.ctx.gameState === "start" && !this.ui.isIntroActive()) {
+        this.menuIdleMs += clampedDelta;
+        this.ui.achievements.syncMenuIdle(this.menuIdleMs);
+      }
       return;
     }
 

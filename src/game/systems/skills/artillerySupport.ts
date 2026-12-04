@@ -5,7 +5,8 @@ import {
   SKILL_ARTILLERY_FIRE_ZONE_KEY,
   SKILL_ARTILLERY_MISSILE_KEY,
   SKILL_ARTILLERY_NAPALM_KEY,
-  SKILL_ARTILLERY_RETICLE_KEY
+  SKILL_ARTILLERY_RETICLE_KEY,
+  SKILL_ZONE_WISP_KEY
 } from "../../textures";
 import { applyAoeDamage, collectNearestTargets, createTargetBuffer } from "./skillTargets";
 import type { SkillBehavior, SkillRuntime } from "./types";
@@ -31,13 +32,18 @@ interface ArtilleryStrikeSlot {
   impactedOnSpawn: boolean;
 }
 
+const FIRE_ZONE_WISP_TINTS = [0xfde047, 0xfb923c, 0xef4444] as const;
+
 interface FireZoneSlot {
   obj: Phaser.GameObjects.Image;
+  wisps: Phaser.GameObjects.Image[];
   active: boolean;
   x: number;
   y: number;
   radius: number;
   baseScale: number;
+  wispBaseScale: number;
+  seed: number;
   pulseMs: number;
   elapsedMs: number;
   durationMs: number;
@@ -106,13 +112,27 @@ export class ArtillerySupportSkill implements SkillBehavior {
         .setDepth(3)
         .setBlendMode("ADD")
         .setVisible(false);
+      const wisps: Phaser.GameObjects.Image[] = [];
+      for (let w = 0; w < FIRE_ZONE_WISP_TINTS.length; w++) {
+        wisps.push(
+          rt.scene.add
+            .image(0, 0, SKILL_ZONE_WISP_KEY)
+            .setDepth(3)
+            .setBlendMode("ADD")
+            .setTint(FIRE_ZONE_WISP_TINTS[w])
+            .setVisible(false)
+        );
+      }
       this.fireZones.push({
         obj,
+        wisps,
         active: false,
         x: 0,
         y: 0,
         radius: cfg.EXPLOSION_RADIUS_PX,
         baseScale: 1,
+        wispBaseScale: 1,
+        seed: 0,
         pulseMs: 0,
         elapsedMs: 0,
         durationMs: cfg.FIRE_ZONE_DURATION_MS,
@@ -149,6 +169,9 @@ export class ArtillerySupportSkill implements SkillBehavior {
       zone.active = false;
       zone.pulseMs = 0;
       zone.obj.setVisible(false);
+      for (const wisp of zone.wisps) {
+        wisp.setVisible(false);
+      }
     }
     for (const item of this.pendingChain) {
       item.active = false;
@@ -308,6 +331,9 @@ export class ArtillerySupportSkill implements SkillBehavior {
       if (zone.elapsedMs >= zone.durationMs) {
         zone.active = false;
         zone.obj.setVisible(false);
+        for (const wisp of zone.wisps) {
+          wisp.setVisible(false);
+        }
         continue;
       }
 
@@ -319,13 +345,27 @@ export class ArtillerySupportSkill implements SkillBehavior {
       }
       if (zone.pulseMs > 0) {
         zone.pulseMs = Math.max(0, zone.pulseMs - dtMs);
-        zone.obj.setScale(zone.baseScale * (1 + 0.08 * (zone.pulseMs / 170)));
       }
 
       const leftMs = zone.durationMs - zone.elapsedMs;
-      const pulse = 0.75 + 0.16 * Math.sin(zone.elapsedMs * 0.014);
-      const alpha = leftMs < 400 ? Math.max(0, (leftMs / 400) * pulse) : pulse;
-      zone.obj.setAlpha(alpha);
+      const fadeOut = leftMs < 400 ? Math.max(0, leftMs / 400) : 1;
+      const tickFlash = zone.pulseMs > 0 ? 0.22 * (zone.pulseMs / 170) : 0;
+      const shimmer = 0.64 + 0.14 * Math.sin(zone.elapsedMs * 0.011 + zone.seed) + tickFlash;
+      zone.obj.setAlpha(Math.min(1, shimmer * fadeOut));
+
+      const t = zone.elapsedMs * 0.001;
+      for (let w = 0; w < zone.wisps.length; w++) {
+        const wisp = zone.wisps[w];
+        const orbitAngle = zone.seed + w * 2.0944 + t * (0.45 + w * 0.16);
+        const drift = zone.radius * (0.2 + 0.08 * Math.sin(t * 1.4 + w * 1.9));
+        wisp.setPosition(
+          zone.x + Math.cos(orbitAngle) * drift,
+          zone.y + Math.sin(orbitAngle) * drift
+        );
+        wisp.setRotation(orbitAngle * 0.6 + t * (w % 2 === 0 ? 0.35 : -0.3));
+        const wispAlpha = (0.28 + 0.1 * Math.sin(t * 2.6 + w * 2.1) + tickFlash * 0.4) * fadeOut;
+        wisp.setAlpha(Math.min(0.65, Math.max(0, wispAlpha)));
+      }
     }
   }
 
@@ -454,6 +494,8 @@ export class ArtillerySupportSkill implements SkillBehavior {
     slot.y = y;
     slot.radius = radius;
     slot.baseScale = (radius * 2) / (cfg.FIRE_ZONE_TEX_PX * 0.9);
+    slot.wispBaseScale = (radius * 0.56) / 46;
+    slot.seed = Math.random() * Math.PI * 2;
     slot.pulseMs = 0;
     slot.elapsedMs = 0;
     slot.durationMs = durationMs;
@@ -462,8 +504,19 @@ export class ArtillerySupportSkill implements SkillBehavior {
 
     slot.obj.setPosition(x, y);
     slot.obj.setScale(slot.baseScale);
-    slot.obj.setAlpha(0.9);
+    slot.obj.setAlpha(0.72);
     slot.obj.setVisible(true);
+
+    for (let w = 0; w < slot.wisps.length; w++) {
+      const wisp = slot.wisps[w];
+      const orbitAngle = slot.seed + w * 2.0944;
+      const drift = radius * 0.2;
+      wisp.setPosition(x + Math.cos(orbitAngle) * drift, y + Math.sin(orbitAngle) * drift);
+      wisp.setScale(slot.wispBaseScale);
+      wisp.setRotation(orbitAngle * 0.6);
+      wisp.setAlpha(0.32);
+      wisp.setVisible(true);
+    }
   }
 
   private queueChainStrike(

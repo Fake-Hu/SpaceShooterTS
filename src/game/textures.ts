@@ -48,6 +48,7 @@ export const SKILL_ARTILLERY_RETICLE_KEY = "skill_artillery_reticle";
 export const SKILL_ARTILLERY_MISSILE_KEY = "skill_artillery_missile";
 export const SKILL_ARTILLERY_NAPALM_KEY = "skill_artillery_napalm";
 export const SKILL_ARTILLERY_FIRE_ZONE_KEY = "skill_artillery_fire_zone";
+export const SKILL_ZONE_WISP_KEY = "skill_zone_wisp";
 export const SKILL_FLASH_STAR_KEY = "skill_flash_star";
 export const SKILL_FLASH_AURA_KEY = "skill_flash_aura";
 export const SKILL_FLASH_SPLATTER_KEY = "skill_flash_splatter";
@@ -712,6 +713,124 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.fill();
   });
 
+  // 11b. Texture nền riêng cho Màn 2: Ánh Sao Trôi (tinh vân vàng-ngọc, dải ánh sao dạt chéo, sao lấp lánh, hành tinh nhật thực/băng)
+  const s2NebulaPalettes: Array<[string, string]> = [
+    ["245, 158, 11", "120, 53, 15"],
+    ["20, 184, 166", "17, 94, 89"],
+    ["56, 189, 248", "12, 74, 110"],
+    ["99, 102, 241", "30, 58, 138"]
+  ];
+  s2NebulaPalettes.forEach(([c1, c2], idx) => {
+    createCanvasTexture(scene, `bg_nebula_s2_${idx}`, 256, 256, (ctx) => {
+      const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+      grad.addColorStop(0, `rgba(${c1}, 0.95)`);
+      grad.addColorStop(0.42, `rgba(${c2}, 0.5)`);
+      grad.addColorStop(1, "rgba(2, 6, 20, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+    });
+  });
+
+  const s2PlanetSpecs: PlanetSpec[] = [
+    { ringed: true, rim: "#fde68a", glow: "#f59e0b", ring: "rgba(251, 191, 36, 0.45)" },
+    { ringed: true, rim: "#67e8f9", glow: "#0ea5e9", ring: "rgba(103, 232, 249, 0.4)" },
+    { ringed: false, rim: "#5eead4", glow: "#0d9488", ring: "" },
+    { ringed: false, rim: "#fbbf24", glow: "#b45309", ring: "" }
+  ];
+  s2PlanetSpecs.forEach((style, idx) => {
+    const texSize = 200;
+    const radius = 50;
+    createCanvasTexture(scene, `bg_planet_s2_${idx}`, texSize, texSize, (ctx) => {
+      ctx.save();
+      ctx.translate(texSize / 2, texSize / 2);
+
+      if (style.ringed) {
+        ctx.strokeStyle = style.ring;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * 1.9, radius * 0.34, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.fillStyle = "#030712";
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+
+      const rimGrad = ctx.createRadialGradient(
+        radius * 0.42,
+        -radius * 0.42,
+        radius * 0.5,
+        radius * 0.08,
+        -radius * 0.08,
+        radius * 1.15
+      );
+      rimGrad.addColorStop(0, "rgba(3, 7, 18, 0)");
+      rimGrad.addColorStop(0.7, style.glow + "66");
+      rimGrad.addColorStop(0.94, style.rim);
+      rimGrad.addColorStop(1, "#ffffff");
+      ctx.fillStyle = rimGrad;
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = style.rim;
+      ctx.shadowColor = style.glow;
+      ctx.shadowBlur = 9;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, -Math.PI * 0.65, Math.PI * 0.12);
+      ctx.stroke();
+      ctx.restore();
+
+      if (style.ringed) {
+        ctx.strokeStyle = style.ring;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * 1.9, radius * 0.34, 0, 0, Math.PI);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    });
+  });
+
+  createCanvasTexture(scene, "bg_starlight_streak", 160, 20, (ctx) => {
+    const grad = ctx.createLinearGradient(0, 10, 160, 10);
+    grad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    grad.addColorStop(0.45, "rgba(255, 255, 255, 0.7)");
+    grad.addColorStop(0.8, "rgba(255, 255, 255, 0.95)");
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(80, 10, 76, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  createCanvasTexture(scene, "bg_starlight_mote", 16, 16, (ctx) => {
+    const glow = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+    glow.addColorStop(0, "rgba(255, 255, 255, 1)");
+    glow.addColorStop(0.35, "rgba(255, 255, 255, 0.45)");
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(8, 2);
+    ctx.lineTo(9.5, 6.5);
+    ctx.lineTo(14, 8);
+    ctx.lineTo(9.5, 9.5);
+    ctx.lineTo(8, 14);
+    ctx.lineTo(6.5, 9.5);
+    ctx.lineTo(2, 8);
+    ctx.lineTo(6.5, 6.5);
+    ctx.closePath();
+    ctx.fill();
+  });
+
   // 12. Hạt EXP dịu nhẹ (lõi và hào quang làm nhạt hơn ở Juice-2 để không chói bloom)
   // Small: chấm sáng cyan dịu (#22d3ee)
   createCanvasTexture(scene, expOrbTextureKey("small"), 24, 24, (ctx) => {
@@ -1125,6 +1244,29 @@ export function generateGameTextures(scene: Phaser.Scene): void {
     ctx.beginPath();
     ctx.arc(fzC, fzC, fzC * 0.9, 0, Math.PI * 2);
     ctx.stroke();
+  });
+
+  // Đám khói/mây mềm chuyển động nhẹ bên trong vùng lửa / vùng khí độc (tô màu bằng setTint).
+  const wispPx = 96;
+  const wispC = wispPx / 2;
+  createCanvasTexture(scene, SKILL_ZONE_WISP_KEY, wispPx, wispPx, (ctx) => {
+    const puffs: ReadonlyArray<{ dx: number; dy: number; r: number; a: number }> = [
+      { dx: 0, dy: 0, r: 24, a: 0.34 },
+      { dx: -10, dy: -6, r: 19, a: 0.28 },
+      { dx: 10, dy: -4, r: 18, a: 0.26 },
+      { dx: -5, dy: 9, r: 18, a: 0.24 },
+      { dx: 7, dy: 7, r: 16, a: 0.22 }
+    ];
+    for (const p of puffs) {
+      const px = wispC + p.dx;
+      const py = wispC + p.dy;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, p.r);
+      g.addColorStop(0, `rgba(255, 255, 255, ${p.a})`);
+      g.addColorStop(0.55, `rgba(255, 255, 255, ${(p.a * 0.45).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, wispPx, wispPx);
+    }
   });
 
   const flashCfg = GAME_CONFIG.SKILLS.FLASH_SHOCK;

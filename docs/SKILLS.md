@@ -2,7 +2,7 @@
 
 Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi của 8 kỹ năng đang dùng (`src/data/skills.ts`, `src/game/systems/skills/`, `GAME_CONFIG.SKILLS`). Quyết định liên quan ở `docs/DESIGN.md` §2 (mục 4, 5, 15, 20, 21, 22).
 
-## 9. Kỹ năng đang dùng (8 phép). W.I.P: từ Blizzard trở đi **không dùng**
+## 9. Kỹ năng đang dùng (8 phép)
 
 **Quy ước đọc:**
 - "Sát thương gốc" là bội số gốc (% Atk). "Sát thương +X%" tách thành 2 biến cộng dồn riêng: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân `(1 + upgradeDamageBonus) × (1 + attrDamageBonus)` (§2 mục 4). "Sát thương xN" nhân tiếp vào bội số thực tế.
@@ -125,7 +125,7 @@ Thuộc tính Lv7:
 3. **Khai Phá**: phạm vi nổ x2.5; hợp toàn bộ đạn thành một, gây **nửa sát thương** cho địch ngoài tâm nổ; phạm vi nổ +20% mỗi số lượng; Sát thương **x5**; Hồi chiêu gốc +2s.
 
 ### 9.7 Pháo yểm trợ (Lv7)
-- Gốc: sát thương **450%**, phạm vi nổ **176px × sizeMul**, số lượng **1**, hồi chiêu gốc **4,5s**. Cơ chế: nhắm mục tiêu ngẫu nhiên trên màn hình, khóa hồng tâm **0,5s** rồi gọi tên lửa từ không gian giáng thẳng xuống nổ AoE.
+- Gốc: sát thương **450%**, phạm vi nổ **140px × sizeMul**, số lượng **1**, hồi chiêu gốc **4,5s**. Cơ chế: nhắm mục tiêu ngẫu nhiên trên màn hình, khóa hồng tâm **0,5s** rồi gọi tên lửa từ không gian giáng thẳng xuống nổ AoE.
 
 | Cấp | Nâng cấp |
 |---|---|
@@ -158,5 +158,3 @@ Thuộc tính Lv7:
 2. **Xoá Sổ**: Phóng liên tiếp các tia sáng từ hướng ngẫu nhiên; Số lượng +5, Kích cỡ +10%, Hồi chiêu +100% (`cooldownSlow = 1`).
 3. **Đoạ Thiên**: Độ dài **620px**; khóa kẻ địch ngẫu nhiên và chém từ hướng ngẫu nhiên; Số lượng **+1 mỗi lần dùng** (đặt lại sau 4 lần sử dụng `[+0,+1,+2,+3]`); Hồi chiêu −40%, Sát thương +25%, Kích cỡ −50%.
 
-### 9.9 Các kỹ năng chưa dùng (W.I.P, không cài)
-Blizzard, Tsunami, Frost Nova, Incineration, Arcane Ray, Satellite, Electric Zone, Cyclone, Lava Zone, và nhóm hỗ trợ (Overclock, Shield, Magic Circle...). Bảng chi tiết nằm trong file `Bảng Kĩ Năng Cơ Bản - Nhánh Nâng Cấp Chi Tiết.docx` của người dùng; khi nào người dùng nói hết W.I.P thì mới làm.

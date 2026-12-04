@@ -1,7 +1,13 @@
 import type { EnemyShape } from "../types";
 
-// Thứ tự cố định để duyệt 4 hình (tạo texture, bốc ngẫu nhiên theo trọng số).
-export const ENEMY_SHAPES: readonly EnemyShape[] = ["triangle", "square", "circle", "paperPlane"];
+// Thứ tự cố định để duyệt 5 hình (tạo texture, bốc ngẫu nhiên theo trọng số).
+export const ENEMY_SHAPES: readonly EnemyShape[] = [
+  "triangle",
+  "square",
+  "circle",
+  "paperPlane",
+  "rectangle"
+];
 
 interface EnemySpec {
   // Màu viền neon và mảnh vỡ khi quái chết.
@@ -16,5 +22,6 @@ export const ENEMY_SPECS: Record<EnemyShape, EnemySpec> = {
   triangle: { color: "#fb7185", aimed: false, damageMul: 1 },
   square: { color: "#facc15", aimed: false, damageMul: 1 },
   circle: { color: "#c084fc", aimed: true, damageMul: 1 },
-  paperPlane: { color: "#4ade80", aimed: true, damageMul: 1 }
+  paperPlane: { color: "#4ade80", aimed: true, damageMul: 1 },
+  rectangle: { color: "#22d3ee", aimed: false, damageMul: 1 }
 };

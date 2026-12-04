@@ -244,6 +244,10 @@ export class GameUI {
     this.router.playIntroSplash(durationMs);
   }
 
+  isIntroActive(): boolean {
+    return this.router.isIntroActive();
+  }
+
   setSideTrackName(trackTitle: string): void {
     if (this.sideTrackName) {
       this.sideTrackName.textContent = trackTitle ? trackTitle.toUpperCase() : "CHỜ KHỞI HÀNH";
@@ -444,10 +448,7 @@ export class GameUI {
     addRow("% giảm sát thương nhận", formatPct(clamp(st.damageReduction, 0, GAME_CONFIG.STATS.MAX_DAMAGE_REDUCTION)));
     addRow("% né", formatPct(clamp(st.dodgeChance, 0, GAME_CONFIG.STATS.MAX_DODGE_CHANCE)));
 
-    addRow(
-      "Hồi chiêu chung (X)",
-      `${snapshot.effectiveSharedCdrRaw.toFixed(2)} (CDR ${formatPct(cdrFromRaw(snapshot.effectiveSharedCdrRaw))})`
-    );
+    addRow("Giảm hồi chiêu", formatPct(cdrFromRaw(snapshot.effectiveSharedCdrRaw)));
     addRow(
       "Màn chơi",
       `${STAGES[snapshot.stageId].name} (${formatModeLabel(snapshot.gameMode, snapshot.endlessCycle)})`

@@ -51,6 +51,7 @@ export class SoundManager {
   private musicActive = false;
   private musicPaused = false;
   private isBossMusic = false;
+  private isInGameRun = false;
   private musicBlend = 0; // 0 = underscore, 1 = normal
   private lastMusicTick = 0;
   private lastSyncCheck = 0;
@@ -93,9 +94,20 @@ export class SoundManager {
   setPlaybackMode(mode: "repeat" | "sequential"): void {
     this.playbackMode = mode;
     setString(STORAGE_KEYS.MUSIC_PLAYBACK_MODE, mode);
-    const isLoop = mode === "repeat";
+    const isLoop = this.isInGameRun || mode === "repeat";
     if (this.normalAudio) this.normalAudio.loop = isLoop;
     if (this.underscoreAudio) this.underscoreAudio.loop = isLoop;
+    if (!this.isInGameRun) {
+      const currentId = this.currentTrack?.id;
+      const isMenuTrack = Boolean(
+        currentId && GAME_CONFIG.MUSIC.MENU_TRACKS.some((t) => t.id === currentId)
+      );
+      if (mode === "repeat" && currentId && isMenuTrack) {
+        this.setMenuTrack(currentId);
+      } else if (mode === "sequential") {
+        setString(STORAGE_KEYS.MENU_MUSIC_PINNED, "0");
+      }
+    }
   }
 
   setOnTrackChange(callback: ((track: MusicTrack) => void) | null): void {
@@ -103,6 +115,7 @@ export class SoundManager {
   }
 
   private handleTrackEnded(): void {
+    if (this.isInGameRun) return;
     const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
     const isMenuTrack = menuTracks.some((t) => t.id === this.currentTrack?.id);
 
@@ -146,7 +159,7 @@ export class SoundManager {
 
   private createMusicTrack(src: string): HTMLAudioElement {
     const audio = new Audio(src);
-    audio.loop = this.playbackMode === "repeat";
+    audio.loop = this.isInGameRun || this.playbackMode === "repeat";
     audio.preload = "auto";
     audio.volume = 0;
     audio.muted = this.muted;
@@ -172,12 +185,16 @@ export class SoundManager {
     audio.addEventListener("ended", () => {
       if (audio !== this.normalAudio) return;
       if (!this.musicActive || this.musicPaused) return;
-      if (this.playbackMode === "sequential") {
+      if (!this.isInGameRun && this.playbackMode === "sequential") {
         this.handleTrackEnded();
       } else {
         try {
           audio.currentTime = 0;
           audio.play().catch(() => {});
+          if (!this.isSingleStem && this.underscoreAudio) {
+            this.underscoreAudio.currentTime = 0;
+            if (this.underscoreAudio.paused) this.underscoreAudio.play().catch(() => {});
+          }
         } catch {
           // Bỏ qua lỗi phát lại
         }
@@ -252,7 +269,7 @@ export class SoundManager {
     return this.tracks;
   }
 
-  isMenuMusicPinned(): boolean {
+  private isMenuMusicPinned(): boolean {
     return getString(STORAGE_KEYS.MENU_MUSIC_PINNED) === "1";
   }
 
@@ -313,13 +330,33 @@ export class SoundManager {
     return this.musicActive && this.currentTrack ? this.currentTrack.id : null;
   }
 
+  playMenuTrack(trackId: string): MusicTrack {
+    if (this.playbackMode === "repeat") {
+      this.setMenuTrack(trackId);
+    } else {
+      setString(STORAGE_KEYS.MENU_MUSIC_PINNED, "0");
+    }
+    return this.startMenuMusic(trackId);
+  }
+
   startMenuMusic(trackId?: string): MusicTrack {
-    const track = trackId
-      ? GAME_CONFIG.MUSIC.MENU_TRACKS.find((t) => t.id === trackId) || this.getMenuTrack()
-      : this.getMenuTrack();
+    this.isInGameRun = false;
+    this.runPlaylist = [];
+    this.runPlaylistIndex = 0;
+    const explicit = trackId
+      ? GAME_CONFIG.MUSIC.MENU_TRACKS.find((t) => t.id === trackId) ?? null
+      : null;
+    const track = explicit || this.getMenuTrack();
+    if (explicit) {
+      this.sessionMenuTrack = explicit;
+      setString(STORAGE_KEYS.MENU_MUSIC_ID, explicit.id);
+    }
 
     // Nhạc thông minh: bài đang chọn đã/đang phát thì không nạp lại hay tua về đầu
     if (this.musicActive && this.currentTrack?.id === track.id && this.normalAudio) {
+      const shouldLoop = this.playbackMode === "repeat";
+      this.normalAudio.loop = shouldLoop;
+      if (this.underscoreAudio) this.underscoreAudio.loop = shouldLoop;
       this.musicPaused = false;
       this.isBossMusic = false;
       this.musicBlend = 1;
@@ -366,7 +403,14 @@ export class SoundManager {
     const track = this.getTrackById(trackId);
     if (!track) return null;
 
+    this.isInGameRun = false;
+    this.runPlaylist = [];
+    this.runPlaylistIndex = 0;
+
     if (this.musicActive && this.currentTrack?.id === track.id && this.normalAudio) {
+      const shouldLoop = this.playbackMode === "repeat";
+      this.normalAudio.loop = shouldLoop;
+      if (this.underscoreAudio) this.underscoreAudio.loop = shouldLoop;
       this.musicPaused = false;
       this.setBossMusic(isBossVariant);
       this.applyMusicVolumes();
@@ -391,6 +435,7 @@ export class SoundManager {
     isBossActive = false
   ): MusicTrack {
     this.menuResumeState = null;
+    this.isInGameRun = true;
     this.runPlaylist = pickRunTracks(this.tracks, trackCount, this.lastTrackId);
     this.runPlaylistIndex = 0;
     const first = this.runPlaylist[0];
@@ -398,12 +443,26 @@ export class SoundManager {
   }
 
   advanceRunTrack(): MusicTrack | null {
-    if (this.runPlaylistIndex + 1 >= this.runPlaylist.length) {
+    if (!this.isInGameRun || this.tracks.length === 0) {
       this.setBossMusic(false);
       return null;
     }
-    this.runPlaylistIndex += 1;
-    const nextTrack = this.runPlaylist[this.runPlaylistIndex];
+    if (this.runPlaylistIndex + 1 < this.runPlaylist.length) {
+      this.runPlaylistIndex += 1;
+      const nextTrack = this.runPlaylist[this.runPlaylistIndex];
+      return this.startMusic(false, nextTrack.id);
+    }
+    this.runPlaylist = pickRunTracks(
+      this.tracks,
+      GAME_CONFIG.MUSIC.RUN_TRACK_COUNT,
+      this.currentTrack?.id ?? this.lastTrackId
+    );
+    this.runPlaylistIndex = 0;
+    const nextTrack = this.runPlaylist[0];
+    if (!nextTrack) {
+      this.setBossMusic(false);
+      return null;
+    }
     return this.startMusic(false, nextTrack.id);
   }
 
@@ -576,6 +635,7 @@ export class SoundManager {
   stopMusic(): void {
     this.musicActive = false;
     this.musicPaused = false;
+    this.isInGameRun = false;
     this.pendingSeekSec = 0;
     this.runPlaylist = [];
     this.runPlaylistIndex = 0;

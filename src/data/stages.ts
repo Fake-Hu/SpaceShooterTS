@@ -19,8 +19,8 @@ export const STAGES: Record<StageId, StageSpec> = {
     id: "drifting_starlight",
     name: "Màn 2: Ánh Sao Trôi",
     subtitle: "Dải ngân hà dạt trôi • Giới hạn 12:00",
-    desc: "Độ khó ×1,2 • Boss xuất hiện mỗi 4 phút (04:00, 08:00, 12:00). Hạ Boss phút 12 để chiến thắng.",
-    difficulty: 1.2,
+    desc: "Độ khó ×1,5 • Boss xuất hiện mỗi 4 phút (04:00, 08:00, 12:00). Hạ Boss phút 12 để chiến thắng.",
+    difficulty: 1.5,
     durationMs: 720000,
     bossIntervalMs: 240000
   }

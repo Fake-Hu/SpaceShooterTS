@@ -17,7 +17,7 @@
 | # | Quyết định |
 |---|---|
 | 1 | Thay hẳn lõi cũ bằng lõi roguelite. |
-| 2 | **Bỏ**: bảng xếp hạng, điểm số, selector độ khó, 4 thành tựu cũ và `dodge_master`. **Mở lại**: chọn 8 chiến cơ tại menu chính (Lv2 + ×1,1 ST) và màn chọn màn (Màn 1: Biển Ngân Hà, Màn 2: Ánh Sao Trôi, kèm kỷ lục + chế độ Vô tận). **Giữ**: 11 thành tựu roguelite (§10). Không đổi key `localStorage` đã có. |
+| 2 | Không dùng bảng xếp hạng, điểm số, selector độ khó. Chọn 8 chiến cơ tại menu chính (Lv2 + ×1,1 ST) và màn chọn màn (Màn 1: Biển Ngân Hà, Màn 2: Ánh Sao Trôi, kèm kỷ lục + chế độ Vô tận). Giữ 11 thành tựu roguelite (§10) và giữ nguyên các key `localStorage` đã có. |
 | 3 | Mỗi chiến cơ khởi đầu với **Lv2** của kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó (mặc định Xung Kích → Đạn Năng Lượng Lv2). Ở **cấp 1**, người chơi nhận thêm **+300% hiệu suất EXP** (`EXP.LEVEL_1_EFFICIENCY_BONUS`). Không giới hạn số kỹ năng cầm cùng lúc. |
 | 4 | "%sát thương" tách thành **2 biến riêng**: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân nhau: `Bội số gốc × (1 + upgradeDamageBonus) × (1 + attrDamageBonus)`. Các dòng "xN lần" **nhân tiếp** theo §4. |
 | 5 | Hồi chiêu: mỗi kỹ năng có **điểm hồi chiêu thô X riêng** (nâng cấp giảm hồi chiêu của nó + nguồn chung, luôn ≥ 0 và qua soft lock, §5). Dòng kiểu "Hồi chiêu gốc −0.075s" hoặc "Hồi chiêu gốc +1.5s" là chỉnh trực tiếp thời gian gốc, không qua X. |
@@ -27,22 +27,22 @@
 | 9 | Đủ cấp mở thuộc tính: thẻ **nổi bật**; chọn sẽ mở bảng **3 tab thuộc tính** phía trên + khung chi tiết phía dưới (buff xanh lá, debuff đỏ) và nút **Xác nhận**. |
 | 10 | Màn 1 (9 phút, ×1,0): Boss mỗi **3 phút** (**3p, 6p, 9p**). Màn 2: Ánh Sao Trôi (12 phút, ×1,2): Boss mỗi **4 phút** (**4p, 8p, 12p**), mở khóa khi thắng Màn 1 hoặc bật Dev Mode (khi khóa vẫn xem được chi tiết). Thắng Boss cuối → **Chiến thắng** và mở **Vô tận** cho màn đó. |
 | 11 | Màn chơi **tự đặt hệ số độ khó**; không có selector độ khó. |
-| 12 | Base HP: **Tròn 440, Tam giác 350, Vuông 320, Máy bay giấy 250**. Boss dùng **Base HP riêng = 6.000** và không nhân bậc. Đã xóa `BASE_HP_GLOBAL_MUL`. |
+| 12 | Base HP: **Tròn 440, Tam giác 350, Vuông 320, Máy bay giấy 250**. Boss dùng **Base HP riêng = 6.000** và không nhân bậc. |
 | 13 | Chế độ **Vô tận** đã mở sau lần thắng đầu của màn (§6.2). Overlevel (Lv100+), Chúc phúc, Di vật làm **sau cùng**. |
 | 14 | Hạt năng lượng: màu vàng, **thời lượng 0,75s** (mờ dần 0,1s khi tắt), xuyên địch (mỗi mục tiêu 1 lần), bắn theo chuỗi ngắt nhịp 0,1s (hết chuỗi mới hồi chiêu). |
 | 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: **8 phép** (6 phép GĐ5 + **Pháo Yểm Trợ** + **Ánh Chớp**). Các phép từ Blizzard trở đi vẫn W.I.P, chưa cài. |
 | 16 | Số lượng kỹ năng thật có thể thay đổi (W.I.P): thiết kế `data/skills.ts` để thêm kỹ năng mới không phải sửa lõi. |
 | 17 | Có **Dev Mode** bật trong Cài đặt (xem §11). |
-| 18 | Power-up cũ bỏ; có 3 power-up mới, **xuất hiện hiếm** (§8). |
+| 18 | Có 3 power-up **xuất hiện hiếm** (§8). |
 | 19 | Menu tạm dừng ghi **tất cả chỉ số** và có mục xem **đã nâng cấp gì**. |
 | 20 | **Đạn Năng Lượng Lv6 và Lv7** mỗi cấp là **chọn 1 trong 2**: "Số lượng +1" hoặc "Sát thương +100%" (không nhận cả hai). |
 | 21 | Thuộc tính ghi "Hồi chiêu +N%" (làm chậm, vd +50%, +500%) **tách riêng khỏi điểm hồi chiêu thô X**: cộng dồn vào hệ số làm chậm rồi nhân `(1 + tổng làm chậm)`, không triệt tiêu với X dương và không qua soft lock (§5). |
 | 22 | **Mỗi "xN lần sát thương" trong một nâng cấp chỉ là MỘT thừa số duy nhất** trong Bội số thực tế, không nhân dồn lũy thừa. Với dạng "×1,15 mỗi số lượng" (Bom nhiệt hạch) thì thừa số = `1 + 0,15 × n` (tuyến tính), không phải `1,15^n`. Áp dụng cho mọi nâng cấp có "x lần sát thương". |
-| 23 | **Font chữ** (thay quyết định cũ Bebas Neue/ExcelsiorSans/Mikodacs, chủ dự án đổi 2026-12-01 để theo phong cách Honkai Star Rail): **D-DIN** (Regular, Bold, Condensed Bold) **chỉ cho số** (số sát thương, HP trên khối, HP/chỉ số trong HUD); **Barlow** (Medium, SemiBold, Bold) cho mọi chữ còn lại, vì D-DIN không có dấu tiếng Việt (xem §11b). Cả hai giấy phép OFL, file ở `public/fonts/`. |
-| 24 | **Thêm bước "Juice" (cảm giác đã tay)**, chia hai đợt: **Juice-1 sau GĐ2c** (hiệu ứng lúc bắn trúng, lúc quái chết, tàu và đạn) và **Juice-2 sau GĐ5** (bloom/glow, âm thanh, tinh chỉnh theo kỹ năng thật). Chủ dự án duyệt 2026-12-01. Các hiệu ứng nằm sẵn trong GĐ2b và GĐ4 (telegraph, hạt EXP, âm "tink"...) không đưa vào Juice. |
-| 25 | **Kỹ năng bị động & Boss Wave**: 6 bị động (Tăng tấn công, Tăng chí mạng, Tăng máu, Tăng ST chí mạng, Tăng né, Giảm hồi chiêu); thẻ mới màu trắng xanh dương, nâng cấp màu trắng xanh lá. Cận vệ Boss Wave đều là Tinh Anh và không biến mất. Bỏ hoàn toàn hệ số Endless trong HP. |
+| 23 | **Font chữ** (phong cách Honkai Star Rail): **D-DIN** (Regular, Bold, Condensed Bold) **chỉ cho số** (số sát thương, HP trên khối, HP/chỉ số trong HUD); **Barlow** (Medium, SemiBold, Bold) cho mọi chữ còn lại, vì D-DIN không có dấu tiếng Việt (xem §11b). Cả hai giấy phép OFL, file ở `public/fonts/`. |
+| 24 | **Hiệu ứng Juice (cảm giác đã tay)** gồm hai đợt: **Juice-1** (hiệu ứng lúc bắn trúng, lúc quái chết, tàu và đạn) và **Juice-2** (bloom/glow, âm thanh, tinh chỉnh theo kỹ năng thật). |
+| 25 | **Kỹ năng bị động & Boss Wave**: 6 bị động (Tăng tấn công, Tăng chí mạng, Tăng máu, Tăng ST chí mạng, Tăng né, Giảm hồi chiêu); thẻ mới màu trắng xanh dương, nâng cấp màu trắng xanh lá. Cận vệ Boss Wave đều là Tinh Anh và không biến mất. HP quái và Boss không nhân hệ số Endless. |
 
-**Quyết định bổ sung** (chủ dự án chốt khi làm GĐ1–Juice-1, đã test):
+**Quyết định bổ sung** (đã chốt):
 - Trần né 70%, trần giảm sát thương nhận 80% (`STATS.MAX_*`). Né dùng cộng thô + trần (không soft lock). Sát thương nhận và sát thương gây ra đều làm tròn, tối thiểu 1.
 - Né thành công cho bất tử nhấp nháy 600 ms (`PLAYER.DODGE_INVINCIBLE_MS`); quái va chạm khi người chơi đang bất tử hoặc vừa né thì không chết.
 - Kích cỡ: người chơi ×1,15, quái ×1,6, Boss ×1,3 (đầu `config.ts`).
@@ -53,7 +53,7 @@
 - Base HP riêng của Boss: **6.000** (không còn hệ số nhân bậc Boss).
 - Tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
 - Thời gian bất tử sau khi bị đánh (1200 ms): tạm giữ.
-- **Tỉ lệ phép bị động (tối đa 1 phép bị động mỗi lần nâng cấp, trừ khi thiếu bài):** thay thế cơ chế giảm tỉ lệ tạm thời cũ.
+- **Tỉ lệ phép bị động:** tối đa 1 phép bị động mỗi lần nâng cấp (trừ khi thiếu bài mới thêm vào).
 
 ## 3. Chỉ số cơ bản
 
@@ -122,8 +122,8 @@ HP = BaseHP × Bậc × (0,8 + ĐộKhóMàn / 5) × Thời gian × Level
    × ĐộKhóTrongTrận × ĐộKhóBoss × (1 − %GiảmHP)
 ```
 
-- Quái dùng BaseHP theo hình, Boss dùng **BaseHP riêng = 6.000** (không có hệ số bậc). Bậc: Thường ×1, Tinh anh ×2,5, Siêu cấp ×5. Đã xóa `BASE_HP_GLOBAL_MUL`. ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà), 1,2 (Màn 2: Ánh Sao Trôi); hệ số màn trong HP = `0,8 + ĐộKhóMàn / 5`.
-- Thời gian = `(1,2 + ĐộKhóMàn / 25) ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + (0,035 + ĐộKhóMàn / 200) × min(Lv, 100)`. ĐộKhóTrongTrận: trong **10s đầu** luôn là **0,5**; sau đó = `1 + 0,3 × số Boss đã qua × ĐộKhóMàn / 2`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Đã loại bỏ hoàn toàn hệ số Endless trong HP. %GiảmHP cap 90%.
+- Quái dùng BaseHP theo hình, Boss dùng **BaseHP riêng = 6.000** (không có hệ số bậc). Bậc: Thường ×1, Tinh anh ×2,5, Siêu cấp ×5. ĐộKhóMàn = 1,0 (Màn 1: Biển Ngân Hà), 1,2 (Màn 2: Ánh Sao Trôi); hệ số màn trong HP = `0,8 + ĐộKhóMàn / 5`.
+- Thời gian = `(1,2 + ĐộKhóMàn / 25) ^ số phút đã chơi` (liên tục, đồng hồ trận dừng trong Boss Wave). Level = `1 + (0,035 + ĐộKhóMàn / 200) × min(Lv, 100)`. ĐộKhóTrongTrận: trong **10s đầu** luôn là **0,5**; sau đó = `1 + 0,3 × số Boss đã qua × ĐộKhóMàn / 2`. ĐộKhóBoss = 1,0 (chỉ trong Boss Wave, áp cho cả quái và Boss). Không nhân hệ số Endless vào HP. %GiảmHP cap 90%.
 - `Math.round`, tối thiểu 1. Ví dụ Tròn thường (Màn 1): phút 0 Lv1 = 229; phút 3 Lv12 = 1.242; phút 6 Lv22 sau 1 Boss = 3.458; phút 9 Lv32 sau 2 Boss = 9.039. Boss phút 3 Lv12 = 16.931.
 
 ### 6.3 Sát thương quái gây ra
@@ -172,7 +172,7 @@ Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts` và `data/stages.ts`.
 - **Mốc kiểm** (unit test): 1→2 = 30; 10→11 = 120; 24→25 = 260; 25→26 = 260; 40→41 = 507; 50→51 = 640; 65→66 = 985; 75→76 = 1200; 99→100 = 2390; 100→101 = 2200; 110→111 = 3200; 120→121 = 4400.
 - Lv 1–99: mỗi cấp chọn 1/3 thẻ kỹ năng/bị động/nâng cấp chính. Lv 100+ (làm sau): mỗi cấp chọn 1/3 **buff bị động nhỏ** cộng dồn vô hạn. Chạm `LEVEL_CAP_TEMP` (70): ngừng lên cấp (thanh EXP không tiếp tục).
 
-### 8.3 Power-up mới (hiếm hơn hẳn; tỉ lệ rơi tạm đặt trong `config.ts`)
+### 8.3 Power-up (hiếm; tỉ lệ rơi tạm đặt trong `config.ts`)
 | Loại | Hiệu ứng |
 |---|---|
 | Hồi máu | Hồi **30 HP** |
@@ -185,7 +185,7 @@ Mọi thời lượng dùng `ctx.simTime`.
 Xem `docs/SKILLS.md` (chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng).
 
 ## 10. Thành tựu
-- Giữ key `STORAGE_KEYS.ACHIEVEMENTS` và `STORAGE_KEYS.ACH_STATS`; xóa 4 thành tựu cũ (`score_500`, `untouchable`, `shield_master`, `hard_300`) và `dodge_master`, giữ `first_kill`, `kills_100`, `boss_slayer`, `collector` cùng 7 thành tựu roguelite (`kills_1000`, `level_10`, `level_25`, `milestone_master`, `survivor_4m`, `no_hit_boss`, `victory_first`) — tổng **11 thành tựu**.
+- Giữ key `STORAGE_KEYS.ACHIEVEMENTS` và `STORAGE_KEYS.ACH_STATS`; gồm **11 thành tựu** roguelite (`first_kill`, `kills_100`, `kills_1000`, `boss_slayer`, `collector`, `level_10`, `level_25`, `milestone_master`, `survivor_4m`, `no_hit_boss`, `victory_first`).
 
 ## 11. Dev Mode (bật trong Cài đặt)
 Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp chỉ định**, **nhảy tới phút N**, **gọi Boss**, **cộng điểm hồi chiêu thô** (và các chỉ số thô khác). Chỉ số không-thô (như `damageBonus`) không cộng được. Lưu cờ bật/tắt qua `src/core/storage.ts` (key mới, không đụng key cũ).
@@ -204,5 +204,5 @@ Trạng thái và checklist nằm ở `docs/STATE.md`. Mỗi giai đoạn một 
 ## 13. Rủi ro chung
 - `GameScene.ts` dễ phình: chỉ điều phối, logic vào system.
 - Hiệu năng: nhiều đạn, hạt, số nhảy cùng lúc, bắt buộc pool, không tạo tween theo từng va chạm.
-- Scale sát thương: 450% × Atk 100 so với Tròn 400 HP, cần chốt scale trước khi cân bằng HP; mọi con số ở `config.ts`.
+- Cân bằng sát thương và HP quái/Boss qua các hằng số trong `config.ts`.
 - Không bao giờ đổi tên key `localStorage` đã có (mất thành tựu của người chơi).

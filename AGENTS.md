@@ -43,10 +43,10 @@ Quota có thể hết bất cứ lúc nào, nên:
 - **Antigravity** chạy: `npm run typecheck && npm run lint && npm run knip`, rồi `npm run build`. Không tự chạy `npm test` hay `npm run check` trừ khi chủ dự án yêu cầu. Sau đó chơi thử một ván: bắt đầu, tới Boss Wave, tạm dừng/tiếp tục, về menu, không có lỗi console mới.
 - **Claude** chỉ đọc và sửa file qua Filesystem, không chạy được npm, git hay game; **chủ dự án tự test**. Không bao giờ nói "đã pass": ghi "chưa chạy kiểm tra". Cuối mỗi lượt báo: file đã đổi và lý do; lệnh chủ dự án nên chạy; bước test tay cụ thể. Khi chủ dự án dán lỗi hay output console thì sửa trong đúng phạm vi cũ.
 
-## 6. Kiến trúc (cập nhật theo code, trạng thái tới GĐ6)
+## 6. Kiến trúc (cập nhật theo code)
 
 - **`src/main.ts`**: chỉ nối module (SoundManager, GameUI, BootScene, GameScene, `setDependencies`) và mount `Phaser.Game` vào `#gameMount` (720×1280, `Scale.FIT`, `CENTER_BOTH`, Arcade Physics). Giữ nhỏ. Phím ở `src/input/keyboard.ts` (có fallback Unikey), toàn màn hình ở `src/input/fullscreen.ts`.
-- **Dữ liệu chung**: `src/config.ts` (`GAME_CONFIG`, gồm `SKILLS`, `POWERUPS`, `DEV_GRANT_SKILLS` mặc định `[]`); `src/types.ts` (kiểu dùng chung); `src/data/` (`achievements`, `enemies`, `ships`, `skills`, `stages`, `waves`; chỉ dữ liệu).
+- **Dữ liệu chung**: `src/config.ts` (`GAME_CONFIG`, gồm `SKILLS`, `POWERUPS`, `DEV_GRANT_SKILLS` mặc định `[]`); `src/types.ts` (kiểu dùng chung); `src/data/` (`achievements`, `enemies`, `passives`, `ships`, `skills`, `stages`, `waves`; chỉ dữ liệu).
 - **`src/core/storage.ts`**: nơi **duy nhất** chạm `localStorage`; mọi key ở `STORAGE_KEYS`. **Không bao giờ đổi tên key đã có** (mất điểm và thành tựu của người chơi). `SHIP`, `DEV_MODE`, `STAGE_RECORDS` được dùng; key điểm cao, bảng xếp hạng, tên cuối giữ nguyên không dùng.
 - **`src/game/`**:
   - `BootScene.ts`: chờ font (`@font-face` trong `style.css`, timeout `GAME_CONFIG.FONT.LOAD_TIMEOUT_MS`), gọi `generateGameTextures`, vào `GameScene`.
@@ -56,7 +56,7 @@ Quota có thể hết bất cứ lúc nào, nên:
   - `systems/` (một việc mỗi file, đều có `reset()`): `GameContext` (`selectedShip`, `selectedStage`, `gameMode`, `runKills`, `atkBoostUntil`, `powerupInvincibleUntil`, `devGodMode`, `ownedSkills`, ...), `PlayerSystem` (texture theo tàu, hào quang bất tử, `handleHit`), `EnemySystem`, `BossSystem` (xoay đạn nổi bật), `SpawnSystem` (Spawner 3 tầng theo `getCachedStageBossWaves` + Endless + `jumpToMinute`/`forceBossWave`), `CollisionSystem` (va chạm gốc 20, đạn gốc 15), `DamageSystem`, `SkillSystem` (×1,1 ST kỹ năng tàu, `sharedCdrRaw`, 8 chiêu ở `systems/skills/`), `EffectsSystem`, `HudOverlay` (`updateBuffHUD` gồm badge Vô tận), `StatsSystem`, `CardSystem`, `ExpOrbSystem`, `PowerUpSystem`, `LevelUpSystem`.
   - Bất biến: `EnemySystem.damage()`/`release()` là cách duy nhất làm quái bị thương/thu hồi; `DamageSystem.hitEnemy()`/`hitBoss()` là nơi duy nhất gây sát thương; `PlayerSystem.handleHit` trả `"damaged" | "dodged" | "ignored"`; quái chỉ chết khi va chạm nếu trả `"damaged"`. Khi chọn thẻ game ở `paused` (`pauseForLevelUp`), `resumeGame` bị chặn bởi `LevelUpSystem.isOpen()`.
 - **`src/ui/`**: `GameUI` (HUD, Buff HUD, Pause 2 tab, bấm `Atk` xem `+N Atk cộng thêm`, tóm tắt thắng/thua + nút Chơi Vô tận, `resetAllProgress`), `screens.ts` (toggle `.is-in-match`, `stageSelect`), `controls.ts` (Hangar 8 tàu, Danh sách tàu, thanh bài đang phát, menu góc `☰` cho Cài đặt/Nhạc/Hướng dẫn/Reset tiến độ, Chọn Màn 1/2 có khóa + kỷ lục + Vô tận, Cài đặt, Dev Tools), `achievementsPanel.ts`, `AchievementManager.ts`, `dom.ts`.
-- **`src/audio/sound.ts`**: `SoundManager`: nhạc 1-stem (menu, phát thông minh) & 2-stem `normal`/`underscore` crossfade, chế độ phát `repeat`/`sequential`, tự mở khóa autoplay + SFX (gồm `playPowerUp`).
+- **`src/audio/sound.ts`**: `SoundManager`: nhạc 1-stem (8 bài menu trong `public/audio/menu/`, phát thông minh) & 2-stem `normal`/`underscore` crossfade (`public/audio/tracks/`), chế độ phát `repeat`/`sequential`, tự mở khóa autoplay + SFX (gồm `playPowerUp`).
 - **Input**: kéo chuột/cảm ứng tương đối (1 pointer); giữ pointer = bắn; tự bắn bật/tắt ở Cài đặt. Bàn phím: WASD/mũi tên, Space bắn, `F` tự bắn, `M` tiếng, `P`/`Esc` tạm dừng.
 
 ## 7. Quy ước code

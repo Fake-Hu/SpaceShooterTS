@@ -9,7 +9,7 @@ File này **chỉ để bạn đọc**, agent (Claude, Antigravity) không cần
 | `AGENTS.md` | Quy tắc làm việc và kiến trúc code. Cả hai agent đọc đầu tiên. |
 | `docs/STATE.md` | Trạng thái từng giai đoạn và các việc đang mở (kế hoạch chờ duyệt, việc dở). |
 | `docs/DESIGN.md` | Thiết kế game: quyết định đã chốt, công thức, quái, spawner, EXP. |
-| `docs/SKILLS.md` | Bảng kỹ năng (chỉ đọc khi làm GĐ5). |
+| `docs/SKILLS.md` | Bảng kỹ năng (8 phép đang dùng; đọc khi sửa kỹ năng). |
 | `docs/archive/decisions.md` | Quyết định thiết kế đã bị thay (bản cũ hơn xem lịch sử git). |
 
 ## Việc thường làm

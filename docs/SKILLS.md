@@ -91,7 +91,7 @@ Thuộc tính Lv7:
 3. **Hạt tích điện**: hạt gây sát thương mỗi 0,4s và giật điện một kẻ địch gần nhất trong lúc tồn tại; Thời lượng +2s, Kích cỡ +30%, Tốc độ bay −40%, Sát thương −25%.
 
 ### 9.5 Sốc Điện (Lv7)
-- Gốc: sát thương **150%**, kích cỡ x1, độ dài gốc **520 px**, số lượng **2**, hồi chiêu gốc **2s**. Cơ chế: phóng tia sét răng cưa ra trong **0,2s** (thay vì xuất hiện tức thì), xuyên mọi kẻ địch (không giật lan khi chưa nâng cấp).
+- Gốc: sát thương **150%**, kích cỡ x1, độ dài gốc **520 px**, số lượng **2**, hồi chiêu gốc **2s**. Cơ chế: phóng tia sét răng cưa ra trong **0,2s**, xuyên mọi kẻ địch (không giật lan khi chưa nâng cấp).
 
 | Cấp | Nâng cấp |
 |---|---|
@@ -125,7 +125,7 @@ Thuộc tính Lv7:
 3. **Khai Phá**: phạm vi nổ x2.5; hợp toàn bộ đạn thành một, gây **nửa sát thương** cho địch ngoài tâm nổ; phạm vi nổ +20% mỗi số lượng; Sát thương **x5**; Hồi chiêu gốc +2s.
 
 ### 9.7 Pháo yểm trợ (Lv7)
-- Gốc: sát thương **450%**, phạm vi nổ **176px × sizeMul** (đã giảm 20% từ mức cũ 220px), số lượng **1**, hồi chiêu gốc **4,5s**. Cơ chế: nhắm mục tiêu ngẫu nhiên trên màn hình, khóa hồng tâm **0,5s** rồi gọi tên lửa từ không gian giáng thẳng xuống nổ AoE.
+- Gốc: sát thương **450%**, phạm vi nổ **176px × sizeMul**, số lượng **1**, hồi chiêu gốc **4,5s**. Cơ chế: nhắm mục tiêu ngẫu nhiên trên màn hình, khóa hồng tâm **0,5s** rồi gọi tên lửa từ không gian giáng thẳng xuống nổ AoE.
 
 | Cấp | Nâng cấp |
 |---|---|

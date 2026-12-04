@@ -74,11 +74,11 @@ src/
       CardSystem.ts        # Rút thẻ kỹ năng, khởi đầu Lv 2 kỹ năng theo tàu đã chọn, hỗ trợ Dev Mode
 ```
 
-`public/fonts/` chứa font (D-DIN chỉ cho số, Barlow cho mọi chữ còn lại, giấy phép OFL kèm theo); `@font-face` nằm trong `src/style.css`, chuỗi font và danh sách nạp trước ở `GAME_CONFIG.FONT`.
+`public/fonts/` chứa font (D-DIN chỉ cho số, Barlow cho mọi chữ còn lại, giấy phép OFL kèm theo); `@font-face` nằm trong `src/style.css`, chuỗi font và danh sách nạp trước ở `GAME_CONFIG.FONT`. `public/audio/menu/` chứa 8 bài nhạc menu (1-stem), `public/audio/tracks/` chứa 9 bài nhạc trận (2-stem `normal`/`underscore`).
 
 ## Ghi chú kiến trúc
 
 - **Zero per-frame allocation**: Đạn, địch, vật phẩm, hạt nổ và chữ bay dùng object pool (`Group.get()` / `enableBody()` / `disableBody(true, true)`).
 - **Thời gian mô phỏng (`simTime`)**: Mọi cooldown, buff, cảnh báo và nhấp nháy chạy theo `simTime` (chỉ tăng khi `gameState === "playing"`), đảm bảo tạm dừng (`paused`) không làm trôi bộ đếm.
 - **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi máu, đồng hồ, cấp/EXP hoặc buff thay đổi; HUD thời gian/HP/EXP tự ẩn ngoài trận đấu.
-- **Lõi roguelite (đến GĐ6 + Màn 2 & 8 chiến cơ)**: hỗ trợ Chọn màn (Màn 1: Biển Ngân Hà 9p; Màn 2: Ánh Sao Trôi 12p ×1,2 mở khi thắng Màn 1 hoặc bật Dev Mode, lưu kỷ lục & mở khóa Vô tận), 8 chiến cơ (Lv 2 + ×1,1 ST), 8 kỹ năng chủ động + 6 kỹ năng bị động, +300% hiệu suất EXP ở Lv 1, 3 power-up hiếm, Pause 2 tab, Dev Mode và 11 thành tựu roguelite. Quy tắc làm việc ở `AGENTS.md`, trạng thái ở `docs/STATE.md`, thiết kế ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`.
+- **Lõi roguelite**: hỗ trợ Chọn màn (Màn 1: Biển Ngân Hà 9p; Màn 2: Ánh Sao Trôi 12p ×1,2 mở khi thắng Màn 1 hoặc bật Dev Mode, lưu kỷ lục & mở khóa Vô tận), 8 chiến cơ (Lv 2 + ×1,1 ST), 8 kỹ năng chủ động + 6 kỹ năng bị động, +300% hiệu suất EXP ở Lv 1, 3 power-up hiếm, Pause 2 tab, Dev Mode và 11 thành tựu roguelite. Quy tắc làm việc ở `AGENTS.md`, trạng thái ở `docs/STATE.md`, thiết kế ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`.

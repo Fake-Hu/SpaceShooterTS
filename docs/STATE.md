@@ -20,11 +20,20 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
 | Màn 2: Ánh Sao Trôi, Pháo Yểm Trợ, Ánh Chớp & 2 Chiến cơ mới | XONG |
 | Công thức HP chính thức, VFX Ánh Chớp 0,4s, cân bằng kỹ năng, rút gọn thẻ & gom nhạc menu | XONG |
 | Sửa nhạc trận, hiển thị giảm hồi chiêu, Màn 2 ×1,5, công thức EXP/HP, Pháo Yểm Trợ 140px & hiệu ứng vùng cố định | XONG |
-| Thành tựu Thư giãn, kho nhạc menu 1 nút Phát, nền Màn 2, quái Hình chữ nhật & bộ quái Màn 2 | CHỜ TEST |
+| Thành tựu Thư giãn, kho nhạc menu 1 nút Phát, nền Màn 2, quái Hình chữ nhật & bộ quái Màn 2 | XONG |
+| Cân bằng Màn 2, công thức EXP & HP, HP Hình chữ nhật, Ghi công | CHỜ TEST |
 | Sau cùng (Overlevel, Chúc phúc, Di vật, thêm màn mới) | CHƯA LÀM |
 
 ## Việc đang mở
 
-### Thành tựu Thư giãn, kho nhạc menu 1 nút Phát, nền Màn 2, quái Hình chữ nhật & bộ quái Màn 2 — CHỜ TEST
-- **Mục tiêu:** Thêm thành tựu `relax_menu` (180s ở menu không vào trận); kho nhạc menu chỉ còn nút `Phát` gắn theo chế độ phát; làm nền riêng độc đáo cho Màn 2 (`Ánh Sao Trôi`); thêm quái `Hình chữ nhật` (750 HP, tốc độ 3,5, dừng giữa map làm tường chắn, xuyên quái khác); tạo bộ quái riêng cho Màn 2 không có Vuông và thả Hình chữ nhật từ phút 4.
-- **Kiểm tra:** `npm run typecheck && npm run lint && npm run knip && npm run build` và `npm run test` (chủ dự án xác nhận), test tay: nghe nhạc menu 180s mở khóa "Thư giãn", nút `Phát` ở Kho Nhạc Menu đổi bài theo chế độ Lặp lại / Theo trình tự, nền Màn 2 và nhịp spawn Hình chữ nhật từ phút 4 (kể cả qua Dev Mode nhảy phút).
+### Cân bằng Màn 2, công thức EXP & HP, HP Hình chữ nhật, Ghi công — CHỜ TEST
+- **Bước tiếp theo:** Chủ dự án test tay: kiểm tra màn hình Ghi công (Hoàng, Hiệp, Linh), kiểm tra nhịp lên cấp theo EXP mới, và chơi Màn 2 (HP quái, quái Hình chữ nhật 900 HP, nhịp quái Tinh anh/Siêu cấp).
+- **Mục tiêu:** Giảm mạnh tỉ lệ quái tinh anh/siêu cấp Màn 2; đổi công thức EXP theo 4 chặng mới; tăng HP cơ bản Hình chữ nhật lên 900; điều chỉnh công thức tăng HP theo thời gian (`0,23` và `1,09`); cập nhật vai trò Ghi công của Hoàng, Hiệp, Linh.
+- **Danh sách bước:**
+  - [x] Bước 1: Cập nhật `src/config.ts` (EXP stages, rectangle HP = 900, TIME_LINEAR_COEFF = 0.23, TIME_GROWTH_BASE = 1.09)
+  - [x] Bước 2: Cập nhật `src/data/waves.ts` (giảm mạnh tỉ lệ elite/super trong ENEMY_BAGS_STAGE_2)
+  - [x] Bước 3: Cập nhật `index.html` (vai trò Ghi công)
+  - [x] Bước 4: Cập nhật `src/game/formulas.test.ts` khớp số liệu mới
+  - [x] Bước 5: Cập nhật `docs/DESIGN.md` và `docs/STATE.md` (chuyển sang CHỜ TEST)
+- **Kiểm tra:** `npm run typecheck && npm run lint && npm run knip && npm run test && npm run build`, test tay: mở Ghi công, test EXP lên cấp, nhịp quái Màn 2.
+- **Điều kiện xong:** Build và test passed, không có lỗi console mới.

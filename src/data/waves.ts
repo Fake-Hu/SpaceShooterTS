@@ -81,7 +81,7 @@ export const ENEMY_BAGS_STAGE_2: readonly EnemyBagStage[] = [
     entries: [
       { shape: "circle", tier: "normal", count: 5 },
       { shape: "triangle", tier: "normal", count: 4 },
-      { shape: "paperPlane", tier: "normal", count: 1 }
+      { shape: "paperPlane", tier: "normal", count: 2 }
     ]
   },
   {
@@ -89,10 +89,9 @@ export const ENEMY_BAGS_STAGE_2: readonly EnemyBagStage[] = [
     label: "2–4 phút",
     fromMs: 120000,
     entries: [
-      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "circle", tier: "normal", count: 6 },
       { shape: "triangle", tier: "normal", count: 4 },
-      { shape: "paperPlane", tier: "normal", count: 3 },
-      { shape: "circle", tier: "elite", count: 1 }
+      { shape: "paperPlane", tier: "normal", count: 3 }
     ]
   },
   {
@@ -100,12 +99,11 @@ export const ENEMY_BAGS_STAGE_2: readonly EnemyBagStage[] = [
     label: "4–6 phút",
     fromMs: 240000,
     entries: [
-      { shape: "circle", tier: "normal", count: 4 },
-      { shape: "triangle", tier: "normal", count: 3 },
+      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "triangle", tier: "normal", count: 4 },
       { shape: "paperPlane", tier: "normal", count: 3 },
       { shape: "rectangle", tier: "normal", count: 2 },
-      { shape: "circle", tier: "elite", count: 1 },
-      { shape: "triangle", tier: "elite", count: 1 }
+      { shape: "circle", tier: "elite", count: 1 }
     ]
   },
   {
@@ -113,14 +111,12 @@ export const ENEMY_BAGS_STAGE_2: readonly EnemyBagStage[] = [
     label: "6–8 phút",
     fromMs: 360000,
     entries: [
-      { shape: "circle", tier: "normal", count: 4 },
-      { shape: "triangle", tier: "normal", count: 3 },
+      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "triangle", tier: "normal", count: 4 },
       { shape: "paperPlane", tier: "normal", count: 3 },
       { shape: "rectangle", tier: "normal", count: 2 },
       { shape: "circle", tier: "elite", count: 1 },
-      { shape: "paperPlane", tier: "elite", count: 1 },
-      { shape: "rectangle", tier: "elite", count: 1 },
-      { shape: "triangle", tier: "super", count: 1 }
+      { shape: "rectangle", tier: "elite", count: 1 }
     ]
   },
   {
@@ -128,14 +124,12 @@ export const ENEMY_BAGS_STAGE_2: readonly EnemyBagStage[] = [
     label: "8–10 phút",
     fromMs: 480000,
     entries: [
-      { shape: "circle", tier: "normal", count: 3 },
-      { shape: "triangle", tier: "normal", count: 3 },
+      { shape: "circle", tier: "normal", count: 5 },
+      { shape: "triangle", tier: "normal", count: 4 },
       { shape: "paperPlane", tier: "normal", count: 3 },
       { shape: "rectangle", tier: "normal", count: 2 },
-      { shape: "circle", tier: "elite", count: 2 },
+      { shape: "circle", tier: "elite", count: 1 },
       { shape: "paperPlane", tier: "elite", count: 1 },
-      { shape: "rectangle", tier: "elite", count: 1 },
-      { shape: "circle", tier: "super", count: 1 },
       { shape: "triangle", tier: "super", count: 1 }
     ]
   },
@@ -144,17 +138,14 @@ export const ENEMY_BAGS_STAGE_2: readonly EnemyBagStage[] = [
     label: "10–12 phút",
     fromMs: 600000,
     entries: [
-      { shape: "circle", tier: "normal", count: 3 },
-      { shape: "triangle", tier: "normal", count: 2 },
+      { shape: "circle", tier: "normal", count: 4 },
+      { shape: "triangle", tier: "normal", count: 4 },
       { shape: "paperPlane", tier: "normal", count: 3 },
       { shape: "rectangle", tier: "normal", count: 2 },
-      { shape: "circle", tier: "elite", count: 2 },
+      { shape: "circle", tier: "elite", count: 1 },
       { shape: "triangle", tier: "elite", count: 1 },
-      { shape: "paperPlane", tier: "elite", count: 2 },
       { shape: "rectangle", tier: "elite", count: 1 },
-      { shape: "circle", tier: "super", count: 1 },
-      { shape: "triangle", tier: "super", count: 1 },
-      { shape: "rectangle", tier: "super", count: 1 }
+      { shape: "triangle", tier: "super", count: 1 }
     ]
   }
 ];

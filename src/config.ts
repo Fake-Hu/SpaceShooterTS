@@ -499,11 +499,11 @@ export const GAME_CONFIG = {
     // Ở cấp 1 nhận thêm +300% hiệu suất EXP (tổng ×4 EXP gốc).
     LEVEL_1_EFFICIENCY_BONUS: 3,
     STAGES: [
-      { FROM_LEVEL: 1, OFFSET: 0, BASE: 20, LINEAR: 10, QUAD: 0 },
-      { FROM_LEVEL: 25, OFFSET: 25, BASE: 260, LINEAR: 13, QUAD: 0 },
-      { FROM_LEVEL: 50, OFFSET: 50, BASE: 600, LINEAR: 15, QUAD: 0 },
-      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1000, LINEAR: 20, QUAD: 0 },
-      { FROM_LEVEL: 100, OFFSET: 100, BASE: 1600, LINEAR: 50, QUAD: 0 }
+      { FROM_LEVEL: 1, OFFSET: 0, BASE: 10, LINEAR: 14, QUAD: 0 },
+      { FROM_LEVEL: 25, OFFSET: 25, BASE: 360, LINEAR: 16, QUAD: 0 },
+      { FROM_LEVEL: 50, OFFSET: 50, BASE: 760, LINEAR: 18, QUAD: 0 },
+      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1200, LINEAR: 19, QUAD: 0 },
+      { FROM_LEVEL: 100, OFFSET: 100, BASE: 1675, LINEAR: 50, QUAD: 0 }
     ]
   },
 
@@ -590,7 +590,7 @@ export const GAME_CONFIG = {
       triangle: 350,
       square: 320,
       paperPlane: 250,
-      rectangle: 750
+      rectangle: 900
     } satisfies Record<EnemyShape, number>,
     BOSS_BASE_HP: 6000,
     TIER_MUL: {
@@ -600,10 +600,10 @@ export const GAME_CONFIG = {
     } satisfies Record<Exclude<EnemyTier, "boss">, number>,
     STAGE_DIFFICULTY_BASE: 0.8,
     STAGE_DIFFICULTY_DIVISOR: 5,
-    TIME_LINEAR_COEFF: 0.25,
+    TIME_LINEAR_COEFF: 0.23,
     TIME_LINEAR_STAGE_BASE: 0.9,
     TIME_LINEAR_STAGE_DIVISOR: 10,
-    TIME_GROWTH_BASE: 1.11,
+    TIME_GROWTH_BASE: 1.09,
     TIME_GROWTH_STAGE_DIVISOR: 50,
     LEVEL_STEP_BASE: 0.03,
     LEVEL_STEP_STAGE_DIVISOR: 100,

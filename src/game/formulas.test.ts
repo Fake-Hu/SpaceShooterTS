@@ -117,18 +117,18 @@ describe("calculateCooldown", () => {
 
 describe("expToNextLevel (§8.2)", () => {
   const milestones: Array<[number, number]> = [
-    [1, 30],
-    [10, 120],
-    [24, 260],
-    [25, 260],
-    [40, 455],
-    [50, 600],
-    [65, 825],
-    [75, 1000],
-    [99, 1480],
-    [100, 1600],
-    [110, 2100],
-    [120, 2600]
+    [1, 24],
+    [10, 150],
+    [24, 346],
+    [25, 360],
+    [40, 600],
+    [50, 760],
+    [65, 1030],
+    [75, 1200],
+    [99, 1656],
+    [100, 1675],
+    [110, 2175],
+    [120, 2675]
   ];
 
   it.each(milestones)("level %s needs %s EXP", (level, exp) => {
@@ -136,23 +136,23 @@ describe("expToNextLevel (§8.2)", () => {
   });
 
   it("treats levels below 1 as level 1", () => {
-    expect(expToNextLevel(0)).toBe(30);
+    expect(expToNextLevel(0)).toBe(24);
   });
 });
 
 describe("applyExpGain (§8.2)", () => {
   it("adds EXP without levelling up below the threshold", () => {
-    expect(applyExpGain(1, 0, 29, 35)).toEqual({ level: 1, exp: 29, levelsGained: 0 });
+    expect(applyExpGain(1, 0, 23, 35)).toEqual({ level: 1, exp: 23, levelsGained: 0 });
   });
 
   it("levels up and carries the remainder to the new bar", () => {
-    // Lv1 -> Lv2 cần 30 EXP.
-    expect(applyExpGain(1, 20, 15, 35)).toEqual({ level: 2, exp: 5, levelsGained: 1 });
+    // Lv1 -> Lv2 cần 24 EXP. Đang có 20, nhận 10 -> lên Lv2 dư 6.
+    expect(applyExpGain(1, 20, 10, 35)).toEqual({ level: 2, exp: 6, levelsGained: 1 });
   });
 
   it("can gain several levels at once", () => {
-    // Lv1 cần 30, Lv2 cần 40 (20 + 10*2): 75 EXP lên Lv3, dư 5.
-    expect(applyExpGain(1, 0, 75, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
+    // Lv1 cần 24, Lv2 cần 38 (10 + 14*2): 67 EXP lên Lv3, dư 5.
+    expect(applyExpGain(1, 0, 67, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
   });
 
   it("stops at the level cap and drops the leftover EXP", () => {
@@ -209,30 +209,30 @@ describe("calculateEndlessCycle & calculateEndlessMultiplier", () => {
 describe("calculateEnemyHp (§6.2)", () => {
   const circle = { shape: "circle", tier: "normal", hpReduction: 0 } as const;
 
-  it("matches the official scaling (0.8 + diff/5, 0.25*(0.9+diff/10)*min + (1.11+diff/50)^min, 1 + (0.03+diff/100)*Lv, 1+0.2*boss) for a normal circle", () => {
+  it("matches the official scaling (0.8 + diff/5, 0.23*(0.9+diff/10)*min + (1.09+diff/50)^min, 1 + (0.03+diff/100)*Lv, 1+0.2*boss) for a normal circle", () => {
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 0, playerLevel: 1, bossesPassed: 0 })
     ).toBe(229);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 3, playerLevel: 12, bossesPassed: 0 })
-    ).toBe(1428);
+    ).toBe(1340);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 6, playerLevel: 22, bossesPassed: 1 })
-    ).toBe(3555);
+    ).toBe(3226);
     expect(
       calculateEnemyHp({ ...circle, minutesPlayed: 9, playerLevel: 32, bossesPassed: 2 })
-    ).toBe(7378);
+    ).toBe(6500);
   });
 
-  it("scales with shape (440/350/320/250/750) and tier (1/2.5/5)", () => {
+  it("scales with shape (440/350/320/250/900) and tier (1/2.5/5)", () => {
     const base = { minutesPlayed: 0, playerLevel: 1, bossesPassed: 0, hpReduction: 0 };
     expect(calculateEnemyHp({ ...base, shape: "triangle", tier: "elite" })).toBe(455);
     expect(calculateEnemyHp({ ...base, shape: "square", tier: "normal" })).toBe(166);
     expect(calculateEnemyHp({ ...base, shape: "paperPlane", tier: "super" })).toBe(650);
-    expect(calculateEnemyHp({ ...base, shape: "rectangle", tier: "normal" })).toBe(390);
+    expect(calculateEnemyHp({ ...base, shape: "rectangle", tier: "normal" })).toBe(468);
   });
 
-  it("uses boss base HP 6,000 without tier multiplier (19,473 HP at minute 3, Lv 12)", () => {
+  it("uses boss base HP 6,000 without tier multiplier (18,272 HP at minute 3, Lv 12)", () => {
     const hp = calculateEnemyHp({
       ...circle,
       tier: "boss",
@@ -240,7 +240,7 @@ describe("calculateEnemyHp (§6.2)", () => {
       playerLevel: 12,
       bossesPassed: 0
     });
-    expect(hp).toBe(19473);
+    expect(hp).toBe(18272);
   });
 
   it("caps the level factor at level 100 and the HP reduction at 90%", () => {
@@ -284,7 +284,7 @@ describe("calculateEnemyHp (§6.2)", () => {
         bossesPassed: 1,
         stageDifficulty: 2
       })
-    ).toBe(948);
+    ).toBe(920);
   });
 });
 
@@ -881,7 +881,7 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
   });
 
   it("configures rectangle enemy stats and Stage 2 waves without squares (rectangle from 4m)", () => {
-    expect(GAME_CONFIG.ENEMY_HP.BASE_HP.rectangle).toBe(750);
+    expect(GAME_CONFIG.ENEMY_HP.BASE_HP.rectangle).toBe(900);
     expect(GAME_CONFIG.ENEMY.BEHAVIOR.MOVE_SPEED.rectangle).toBe(3.5);
 
     const stage2Bags = getStageEnemyBags("drifting_starlight");

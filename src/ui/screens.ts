@@ -16,15 +16,17 @@ export class ScreenRouter {
   readonly creditsScreen = getOptionalElement<HTMLElement>("creditsScreen");
   readonly musicScreen = getOptionalElement<HTMLElement>("musicScreen");
   readonly shipListScreen = getOptionalElement<HTMLElement>("shipListScreen");
+  readonly changelogScreen = getOptionalElement<HTMLElement>("changelogScreen");
 
   readonly pauseMenuBtn = getOptionalElement<HTMLButtonElement>("pauseMenuBtn");
   readonly canvasContainer = document.querySelector<HTMLElement>(".canvas-container");
 
   constructor() {}
 
-  playIntroSplash(durationMs = 1800): void {
+  playIntroSplash(durationMs = 1800, onDone?: () => void): void {
     if (!this.introScreen) {
       this.showScreen("start", false);
+      onDone?.();
       return;
     }
     this.canvasContainer?.classList.remove("is-in-match", "is-playing");
@@ -35,6 +37,7 @@ export class ScreenRouter {
     window.setTimeout(() => {
       this.introScreen?.classList.add("fade-out");
       this.showScreen("start", false);
+      onDone?.();
       window.setTimeout(() => {
         this.introScreen?.classList.remove("active", "fade-out");
       }, 450);
@@ -59,6 +62,7 @@ export class ScreenRouter {
     this.creditsScreen?.classList.remove("active");
     this.musicScreen?.classList.remove("active");
     this.shipListScreen?.classList.remove("active");
+    this.changelogScreen?.classList.remove("active");
 
     const resolvedInMatch =
       state === "playing" ||
@@ -93,6 +97,8 @@ export class ScreenRouter {
       this.musicScreen?.classList.add("active");
     } else if (state === "shipList") {
       this.shipListScreen?.classList.add("active");
+    } else if (state === "changelog") {
+      this.changelogScreen?.classList.add("active");
     } else if (state === "achievements") {
       this.achScreen.classList.add("active");
     } else if (state === "paused") {

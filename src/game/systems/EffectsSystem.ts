@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import type { EnemyTier } from "../../types";
-import { formatCompactNumber } from "../formulas";
+import { calculateDamageNumberDuration, formatCompactNumber } from "../formulas";
 import {
   FX_FIREBALL_TEXTURE_KEY,
   FX_RING_TEXTURE_KEY,
@@ -536,10 +536,11 @@ export class EffectsSystem {
   // Bật to rồi thu về (bình phương, nhanh rồi chậm), bay lên giảm tốc, chỉ mờ ở đoạn cuối.
   private stepDamageNumbers(deltaMs: number): void {
     const dn = GAME_CONFIG.DAMAGE_NUMBER;
+    const durationMs = calculateDamageNumberDuration(dn.DURATION_MS, this.ctx.playerLevel);
     for (const item of this.damageNumberPool) {
       if (!item.active) continue;
       item.elapsed += deltaMs;
-      const t = item.elapsed / dn.DURATION_MS;
+      const t = item.elapsed / durationMs;
       if (t >= 1) {
         item.active = false;
         item.obj.setVisible(false);

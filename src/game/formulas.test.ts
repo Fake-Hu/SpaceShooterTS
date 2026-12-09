@@ -17,6 +17,7 @@ import {
   applyExpGain,
   calculateCooldown,
   calculateDamage,
+  calculateDamageNumberDuration,
   calculateEffectiveAtk,
   calculateEndlessCycle,
   calculateEndlessMultiplier,
@@ -117,18 +118,18 @@ describe("calculateCooldown", () => {
 
 describe("expToNextLevel (§8.2)", () => {
   const milestones: Array<[number, number]> = [
-    [1, 24],
-    [10, 150],
-    [24, 346],
-    [25, 360],
-    [40, 600],
-    [50, 760],
-    [65, 1030],
-    [75, 1200],
-    [99, 1656],
-    [100, 1675],
-    [110, 2175],
-    [120, 2675]
+    [1, 35],
+    [10, 170],
+    [24, 380],
+    [25, 395],
+    [40, 665],
+    [50, 845],
+    [65, 1130],
+    [75, 1320],
+    [99, 1824],
+    [100, 2000],
+    [110, 2500],
+    [120, 3000]
   ];
 
   it.each(milestones)("level %s needs %s EXP", (level, exp) => {
@@ -136,23 +137,23 @@ describe("expToNextLevel (§8.2)", () => {
   });
 
   it("treats levels below 1 as level 1", () => {
-    expect(expToNextLevel(0)).toBe(24);
+    expect(expToNextLevel(0)).toBe(35);
   });
 });
 
 describe("applyExpGain (§8.2)", () => {
   it("adds EXP without levelling up below the threshold", () => {
-    expect(applyExpGain(1, 0, 23, 35)).toEqual({ level: 1, exp: 23, levelsGained: 0 });
+    expect(applyExpGain(1, 0, 34, 35)).toEqual({ level: 1, exp: 34, levelsGained: 0 });
   });
 
   it("levels up and carries the remainder to the new bar", () => {
-    // Lv1 -> Lv2 cần 24 EXP. Đang có 20, nhận 10 -> lên Lv2 dư 6.
-    expect(applyExpGain(1, 20, 10, 35)).toEqual({ level: 2, exp: 6, levelsGained: 1 });
+    // Lv1 -> Lv2 cần 35 EXP. Đang có 30, nhận 15 -> lên Lv2 dư 10.
+    expect(applyExpGain(1, 30, 15, 35)).toEqual({ level: 2, exp: 10, levelsGained: 1 });
   });
 
   it("can gain several levels at once", () => {
-    // Lv1 cần 24, Lv2 cần 38 (10 + 14*2): 67 EXP lên Lv3, dư 5.
-    expect(applyExpGain(1, 0, 67, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
+    // Lv1 cần 35, Lv2 cần 50 (20 + 15*2): 90 EXP lên Lv3, dư 5.
+    expect(applyExpGain(1, 0, 90, 35)).toEqual({ level: 3, exp: 5, levelsGained: 2 });
   });
 
   it("stops at the level cap and drops the leftover EXP", () => {
@@ -907,5 +908,23 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
       expect(bossWave.guardShapes).not.toContain("square");
       expect(bossWave.guardShapes).toContain("rectangle");
     }
+  });
+
+  describe("calculateDamageNumberDuration", () => {
+    it("keeps full duration at level 1", () => {
+      expect(calculateDamageNumberDuration(600, 1)).toBe(600);
+    });
+
+    it("reduces 1% per 2 levels", () => {
+      expect(calculateDamageNumberDuration(600, 2)).toBe(594);
+      expect(calculateDamageNumberDuration(600, 3)).toBe(594);
+      expect(calculateDamageNumberDuration(600, 4)).toBe(588);
+      expect(calculateDamageNumberDuration(600, 20)).toBe(540);
+    });
+
+    it("caps reduction at 30%", () => {
+      expect(calculateDamageNumberDuration(600, 60)).toBe(420);
+      expect(calculateDamageNumberDuration(600, 100)).toBe(420);
+    });
   });
 });

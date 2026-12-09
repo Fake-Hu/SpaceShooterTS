@@ -76,13 +76,15 @@ describe("StatsSystem", () => {
     expect(system.stats.dodgeChance).toBe(0.05);
   });
 
-  it("grants +300% EXP efficiency at level 1 and reverts to raw stat from level 2 onward", () => {
+  it("grants +200% EXP efficiency for first 4 levels and reverts to raw stat from level 5 onward", () => {
     const system = new StatsSystem();
-    expect(system.getEffectiveExpEfficiency(1)).toBeCloseTo(3, 6);
-    expect(system.getEffectiveExpEfficiency(2)).toBeCloseTo(0, 6);
+    expect(system.getEffectiveExpEfficiency(1)).toBeCloseTo(2, 6);
+    expect(system.getEffectiveExpEfficiency(4)).toBeCloseTo(2, 6);
+    expect(system.getEffectiveExpEfficiency(5)).toBeCloseTo(0, 6);
 
     system.stats.expEfficiency = 0.25;
-    expect(system.getEffectiveExpEfficiency(1)).toBeCloseTo(3.25, 6);
-    expect(system.getEffectiveExpEfficiency(2)).toBeCloseTo(0.25, 6);
+    expect(system.getEffectiveExpEfficiency(1)).toBeCloseTo(2.25, 6);
+    expect(system.getEffectiveExpEfficiency(4)).toBeCloseTo(2.25, 6);
+    expect(system.getEffectiveExpEfficiency(5)).toBeCloseTo(0.25, 6);
   });
 });

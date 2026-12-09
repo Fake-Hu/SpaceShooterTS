@@ -1,0 +1,43 @@
+v0.7.3:
+Thêm mục Change log vào game cùng pop up cập nhật
+Thêm số phiên bản vào game
+
+EXP cần để lên cấp được tăng tổng thể, tăng mạnh ở các cấp độ đầu.
+HP cơ bản hình chữ nhặt tăng từ 750 -> 900
+Giảm mạnh tỉ lệ quái siêu cấp và tinh anh trong bộ quái của màn 2
+Tăng HP quái theo thời gian giảm mức tăng ở đầu game, giảm mức tăng ở các độ khó thấp.
+Tăng HP quái theo Lv giảm mức tăng ở các độ khó thấp.
+
+
+v0.7.2:
+Công thức HP đặt thành chính thức:
+Hệ số Độ Khó Màn trong công thức HP được thay đổi như sau: (0,8+ (Độ khó màn/5))
+Hệ số tăng HP theo thời gian: (1,2 + ĐộKhóMàn/25) ^ số phút đã chơi
+Độ khó trong trận: 1 + 0,3 × số Boss đã qua × ĐộKhóMàn/2
+Hệ số tăng HP theo lv: 1 + ( 0,035 + ĐộKhóMàn/200) × Lv
+
+Hiệu ứng hình ảnh Ánh Chớp sửa: Sẽ là một tia sáng xoẹt qua trong 0,4s (Không đột ngột biến mất mà để lại những tàn nét đứt đoạn ở đuôi vệt sáng) , áp dụng cho tất cả thuộc tính của nó
+
+Cân bằng:
+Độ dài của thuộc tính Đoạ thiên tăng lên 620px. Chiều rộng gốc của Ánh chớp thành 310px, Sát thương gốc Ánh chớp tăng 550 -> 580%
+Thuộc tính Bom Nalpal tăng Kích cỡ +50% -> +60%
+Thuộc tính Xoá Sổ: Hồi chiêu +85% -> +100%; Kích cỡ -15% -> +10%
+Thuộc tính Rải Bom: Phạm vi nổ x1 -> x1,25
+Thuộc tính Công suất lớn: Hồi chiêu -15% -> -25%
+Thuộc tính Hạt tích điện: Gây sát thương mỗi 0,5 -> 0,4s; Thời lượng +2,5 -> +2s; Tốc độ bay -50% -> -40%
+Thuộc tính Hợp thể loại bỏ dòng chuỗi 0,05s (Sử dụng chuỗi gốc là 0,1s). Số lượng +7 mỗi trợ thủ -> +8 mỗi trợ thủ
+Thuộc tính Khí ăn mòn: gây 100% -> 90% sát thương bom lửa mỗi giây
+
+Sửa lại thông tinh ghi trên nâng cấp/skill Ánh Chớp và Pháo yểm trợ cho đồng nhất với các skill còn lại
+Sửa lại thông tin ghi trên thẻ các kĩ năng bị động cho hợp lí và không bị lặp ý
+Thêm 3 bài nhạc menu mới
+
+
+v0.7.1:
+Thêm 2 kĩ năng mới: Ánh Chớp, Pháo Yểm Trợ
+Thêm 2 tàu mới
+Thêm màn mới (beta)
+
+
+v0.7.0: 
+Hoàn thiện cơ bản

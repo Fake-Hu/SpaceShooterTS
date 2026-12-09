@@ -84,7 +84,8 @@ export type ScreenState =
   | "victory"
   | "credits"
   | "music"
-  | "shipList";
+  | "shipList"
+  | "changelog";
 
 export type ShipId =
   | "vanguard"

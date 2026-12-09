@@ -496,14 +496,16 @@ export const GAME_CONFIG = {
 
   // GĐ1 (§8.2): EXP cần để lên cấp = BASE + LINEAR*d + floor(QUAD*d^2), d = Lv - OFFSET.
   EXP: {
-    // Ở cấp 1 nhận thêm +300% hiệu suất EXP (tổng ×4 EXP gốc).
-    LEVEL_1_EFFICIENCY_BONUS: 3,
+    // 4 lv đầu nhận thêm +200% hiệu suất EXP (tổng ×3 EXP gốc).
+    EARLY_LEVELS_BONUS: 2,
+    EARLY_LEVELS_MAX: 4,
+    LEVEL_1_EFFICIENCY_BONUS: 2,
     STAGES: [
-      { FROM_LEVEL: 1, OFFSET: 0, BASE: 10, LINEAR: 14, QUAD: 0 },
-      { FROM_LEVEL: 25, OFFSET: 25, BASE: 360, LINEAR: 16, QUAD: 0 },
-      { FROM_LEVEL: 50, OFFSET: 50, BASE: 760, LINEAR: 18, QUAD: 0 },
-      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1200, LINEAR: 19, QUAD: 0 },
-      { FROM_LEVEL: 100, OFFSET: 100, BASE: 1675, LINEAR: 50, QUAD: 0 }
+      { FROM_LEVEL: 1, OFFSET: 0, BASE: 20, LINEAR: 15, QUAD: 0 },
+      { FROM_LEVEL: 25, OFFSET: 25, BASE: 395, LINEAR: 18, QUAD: 0 },
+      { FROM_LEVEL: 50, OFFSET: 50, BASE: 845, LINEAR: 19, QUAD: 0 },
+      { FROM_LEVEL: 75, OFFSET: 75, BASE: 1320, LINEAR: 21, QUAD: 0 },
+      { FROM_LEVEL: 100, OFFSET: 100, BASE: 2000, LINEAR: 50, QUAD: 0 }
     ]
   },
 
@@ -792,6 +794,9 @@ export const GAME_CONFIG = {
     POOL_SIZE: 24,
     FONT_PX: 34,
     DURATION_MS: 600,
+    // Cứ mỗi 2 lv của người chơi giảm 1% thời lượng hiển thị, tối đa giảm 30%.
+    LEVEL_REDUCTION_PER_TWO_LEVELS: 0.01,
+    MAX_LEVEL_REDUCTION: 0.3,
     RISE_PX: 50,
     JITTER_X: 24,
     CRIT_JITTER_X: 44,

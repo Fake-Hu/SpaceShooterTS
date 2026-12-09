@@ -18,7 +18,7 @@
 |---|---|
 | 1 | Thay hẳn lõi cũ bằng lõi roguelite. |
 | 2 | Không dùng bảng xếp hạng, điểm số, selector độ khó. Chọn 8 chiến cơ tại menu chính (Lv2 + ×1,1 ST) và màn chọn màn (Màn 1: Biển Ngân Hà, Màn 2: Ánh Sao Trôi, kèm kỷ lục + chế độ Vô tận). Giữ 12 thành tựu roguelite (§10) và giữ nguyên các key `localStorage` đã có. |
-| 3 | Mỗi chiến cơ khởi đầu với **Lv2** của kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó (mặc định Xung Kích → Đạn Năng Lượng Lv2). Ở **cấp 1**, người chơi nhận thêm **+300% hiệu suất EXP** (`EXP.LEVEL_1_EFFICIENCY_BONUS`). Không giới hạn số kỹ năng cầm cùng lúc. |
+| 3 | Mỗi chiến cơ khởi đầu với **Lv2** của kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó (mặc định Xung Kích → Đạn Năng Lượng Lv2). Ở **4 cấp đầu (Lv 1–4)**, người chơi nhận thêm **+200% hiệu suất EXP** (`EXP.EARLY_LEVELS_BONUS`). Không giới hạn số kỹ năng cầm cùng lúc. |
 | 4 | "%sát thương" tách thành **2 biến riêng**: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân nhau: `Bội số gốc × (1 + upgradeDamageBonus) × (1 + attrDamageBonus)`. Các dòng "xN lần" **nhân tiếp** theo §4. |
 | 5 | Hồi chiêu: mỗi kỹ năng có **điểm hồi chiêu thô X riêng** (nâng cấp giảm hồi chiêu của nó + nguồn chung, luôn ≥ 0 và qua soft lock, §5). Dòng kiểu "Hồi chiêu gốc −0.075s" hoặc "Hồi chiêu gốc +1.5s" là chỉnh trực tiếp thời gian gốc, không qua X. |
 | 6 | Va chạm: quái chỉ **tự chết nếu thực sự gây sát thương** cho người chơi (né/bất tử/bị chặn thì không chết). |
@@ -87,7 +87,7 @@ Atk thực tế    = Atk cơ bản × (1 + %tăng Atk)
 ```
 
 - Ví dụ: Trợ thủ gốc 170%, nâng cấp +100% (`upgradeDamageBonus = 1`) và Bầy Đàn (×2.5) → 170% × 2 × 2,5 = 850%; hoặc Đạn Năng Lượng Lv5 (+20% nâng cấp, Volfram +80%) → 100% × 1,2 × 1,8 = 216%.
-- Số sát thương nhảy lên và HP trên khối quái hiển thị **tối đa 4 ký tự**, dấu phẩy thập phân: `850`, `4k`, `8,5k`, `12k`, `1M`.
+- Số sát thương nhảy lên và HP trên khối quái hiển thị **tối đa 4 ký tự**, dấu phẩy thập phân: `850`, `4k`, `8,5k`, `12k`, `1M`. Thời lượng tồn tại của số sát thương gốc 600ms, cứ mỗi 2 Lv của người chơi giảm 1% (tối đa giảm 30%, tức còn 420ms ở Lv 60+).
 
 ## 5. Giảm hồi chiêu (CDR) và soft lock
 
@@ -158,19 +158,19 @@ Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts` và `data/stages.ts`.
 - Quỹ đạo **2 nhịp**: 0,25s đầu văng ngẫu nhiên và giảm tốc; sau đó uốn cong, tăng tốc dần lao vào tàu, có vệt đuôi mờ ngắn.
 - **Giới hạn 50 hạt** hiển thị cùng lúc; vượt thì EXP mới cộng dồn vào hạt gần nhất (hạt đó sáng và lớn hơn một chút).
 - Nhặt hạt: viền tàu nháy (micro-pulse); âm "tink" tăng cao độ theo chuỗi nhặt liên tiếp ngắn hạn.
-- Lên cấp: đóng băng toàn bộ hạt, hiện bảng 3 thẻ; EXP dư cộng sang thanh mới. `% hiệu suất EXP` nhân vào EXP nhận (ở **Lv 1** cộng thêm **+300% hiệu suất EXP**, tổng ×4).
+- Lên cấp: đóng băng toàn bộ hạt, hiện bảng 3 thẻ; EXP dư cộng sang thanh mới. `% hiệu suất EXP` nhân vào EXP nhận (ở **4 cấp đầu Lv 1–4** cộng thêm **+200% hiệu suất EXP**, tổng ×3).
 
 ### 8.2 EXP cần để lên cấp (Lv → Lv+1)
 
 | Chặng | Phạm vi Lv | Công thức |
 |---|---|---|
-| 1 | 1 → 24 | `10 + 14·Lv` |
-| 2 | 25 → 49 | `360 + 16·(Lv−25)` |
-| 3 | 50 → 74 | `760 + 18·(Lv−50)` |
-| 4 | 75 → 99 | `1200 + 19·(Lv−75)` |
-| 5 | 100+ | `1675 + 50·(Lv−100)` |
+| 1 | 1 → 24 | `20 + 15·Lv` |
+| 2 | 25 → 49 | `395 + 18·(Lv−25)` |
+| 3 | 50 → 74 | `845 + 19·(Lv−50)` |
+| 4 | 75 → 99 | `1320 + 21·(Lv−75)` |
+| 5 | 100+ | `2000 + 50·(Lv−100)` |
 
-- **Mốc kiểm** (unit test): 1→2 = 24; 10→11 = 150; 24→25 = 346; 25→26 = 360; 40→41 = 600; 50→51 = 760; 65→66 = 1.030; 75→76 = 1.200; 99→100 = 1.656; 100→101 = 1.675; 110→111 = 2.175; 120→121 = 2.675.
+- **Mốc kiểm** (unit test): 1→2 = 35; 10→11 = 170; 24→25 = 380; 25→26 = 395; 40→41 = 665; 50→51 = 845; 65→66 = 1.130; 75→76 = 1.320; 99→100 = 1.824; 100→101 = 2.000; 110→111 = 2.500; 120→121 = 3.000.
 - Lv 1–99: mỗi cấp chọn 1/3 thẻ kỹ năng/bị động/nâng cấp chính. Lv 100+ (làm sau): mỗi cấp chọn 1/3 **buff bị động nhỏ** cộng dồn vô hạn. Chạm `LEVEL_CAP_TEMP` (70): ngừng lên cấp (thanh EXP không tiếp tục).
 
 ### 8.3 Power-up (hiếm; tỉ lệ rơi tạm đặt trong `config.ts`)

@@ -7,6 +7,7 @@ import { cdrFromRaw, clamp, formatRunClock } from "../game/formulas";
 import type { RunSnapshot, ScreenState, SkillAttrDetailLine, StageRecord } from "../types";
 import { AchievementManager } from "./AchievementManager";
 import { AchievementsPanel } from "./achievementsPanel";
+import { ChangelogManager } from "./changelogPanel";
 import { getOptionalElement, requireElement } from "./dom";
 import { ScreenRouter } from "./screens";
 
@@ -82,6 +83,7 @@ export class GameUI {
 
   readonly achievements: AchievementManager;
   private readonly achPanel: AchievementsPanel;
+  readonly changelog: ChangelogManager;
   private readonly router: ScreenRouter;
   readonly shakeEnabled: boolean;
 
@@ -91,6 +93,7 @@ export class GameUI {
     this.achievements = new AchievementManager((a) => this.achPanel.queueToast(a));
     this.achPanel = new AchievementsPanel(this.achievements);
     this.router = new ScreenRouter();
+    this.changelog = new ChangelogManager((state, inMatch) => this.showScreen(state, inMatch));
 
     this.bindModalButtons();
     this.bindPauseTabs();
@@ -230,6 +233,7 @@ export class GameUI {
     remove(STORAGE_KEYS.MENU_MUSIC_ID);
     remove(STORAGE_KEYS.MENU_MUSIC_PINNED);
     remove(STORAGE_KEYS.MUSIC_PLAYBACK_MODE);
+    remove(STORAGE_KEYS.CHANGELOG_SEEN_VERSION);
 
     this.achievements.reset();
     this.achPanel.clearQueue();
@@ -241,7 +245,9 @@ export class GameUI {
   }
 
   playIntroSplash(durationMs = 1800): void {
-    this.router.playIntroSplash(durationMs);
+    this.router.playIntroSplash(durationMs, () => {
+      this.changelog.checkAndShowUpdatePopup();
+    });
   }
 
   isIntroActive(): boolean {
@@ -441,8 +447,8 @@ export class GameUI {
     addRow("% sát thương chí mạng", `+${formatPct(st.critDamage)}`);
     addRow("% giảm HP kẻ địch", formatPct(clamp(st.enemyHpReduction, 0, GAME_CONFIG.ENEMY_HP.MAX_REDUCTION)));
     const expEffText =
-      snapshot.playerLevel <= 1
-        ? `+${formatPct(snapshot.effectiveExpEfficiency)} (gồm +${formatPct(GAME_CONFIG.EXP.LEVEL_1_EFFICIENCY_BONUS)} Lv 1)`
+      snapshot.playerLevel <= GAME_CONFIG.EXP.EARLY_LEVELS_MAX
+        ? `+${formatPct(snapshot.effectiveExpEfficiency)} (gồm +${formatPct(GAME_CONFIG.EXP.EARLY_LEVELS_BONUS)} 4 Lv đầu)`
         : `+${formatPct(snapshot.effectiveExpEfficiency)}`;
     addRow("% hiệu suất EXP", expEffText);
     addRow("% giảm sát thương nhận", formatPct(clamp(st.damageReduction, 0, GAME_CONFIG.STATS.MAX_DAMAGE_REDUCTION)));

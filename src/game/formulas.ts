@@ -530,3 +530,18 @@ export function isStageUnlocked(
   return isStage1Cleared;
 }
 
+/**
+ * Tính thời lượng hiển thị của số sát thương theo Lv người chơi:
+ * Cứ mỗi 2 Lv của người chơi sẽ khiến thời lượng tồn tại của các số hiển thị sát thương giảm 1% (tối đa 30%).
+ */
+export function calculateDamageNumberDuration(
+  baseDurationMs: number,
+  playerLevel: number,
+  reductionPerTwoLevels = GAME_CONFIG.DAMAGE_NUMBER.LEVEL_REDUCTION_PER_TWO_LEVELS,
+  maxReduction = GAME_CONFIG.DAMAGE_NUMBER.MAX_LEVEL_REDUCTION
+): number {
+  const lv = Math.max(1, Math.floor(playerLevel));
+  const reduction = Math.min(maxReduction, Math.floor(lv / 2) * reductionPerTwoLevels);
+  return Math.max(50, Math.round(baseDurationMs * (1 - reduction)));
+}
+

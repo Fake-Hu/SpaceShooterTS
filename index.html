@@ -105,6 +105,7 @@
             <div id="startCornerDropdown" class="corner-menu-dropdown sci-panel" role="menu" hidden>
               <button id="startSettingsBtn" class="corner-menu-item" type="button" role="menuitem">Cài đặt</button>
               <button id="musicOpenBtn" class="corner-menu-item" type="button" role="menuitem">Nhạc</button>
+              <button id="changelogOpenBtn" class="corner-menu-item" type="button" role="menuitem">Change log</button>
               <button id="guideOpenBtn" class="corner-menu-item" type="button" role="menuitem">Hướng dẫn</button>
               <button id="resetProgressBtn" class="corner-menu-item is-danger" type="button" role="menuitem">Reset tiến độ</button>
             </div>
@@ -196,11 +197,11 @@
             </div>
             <div class="credit-row">
               <span class="credit-name">Phạm Việt Đức</span>
-              <span class="credit-role">UI/UX, Bố cục, Hiệu ứng</span>
+              <span class="credit-role">Publisher</span>
             </div>
             <div class="credit-row">
               <span class="credit-name">Phan Văn Đình Thắng</span>
-              <span class="credit-role">Tester, cân bằng chỉ số</span>
+              <span class="credit-role">Tổng hợp báo cáo</span>
             </div>
           </div>
           <button id="creditsCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
@@ -256,7 +257,7 @@
             <p><strong>Di chuyển:</strong> Kéo tay trên màn hình / Chuột / W A S D / Mũi tên</p>
             <p><strong>Bắn &amp; Tiếng:</strong> Tự bắn (<code>F</code>), Âm thanh (<code>M</code>), Tạm dừng (<code>P</code>)</p>
             <p><strong>Chiến cơ:</strong> Chọn 1 trong 8 chiến cơ tại Menu chính để vào trận với <strong>Lv 2</strong> kỹ năng đặc trưng và <strong>&times;1,1</strong> sát thương kỹ năng đó.</p>
-            <p><strong>Cấp 1 tăng tốc:</strong> Khi ở <code>Lv 1</code>, nhận thêm <code>+300% hiệu suất EXP</code> để nhanh chóng mở nâng cấp đầu tiên.</p>
+            <p><strong>Tăng tốc đầu trận:</strong> 4 cấp đầu nhận thêm <code>+200% hiệu suất EXP</code> để nhanh chóng mở nâng cấp đầu tiên.</p>
             <p><strong>Vật phẩm hiếm:</strong> Hồi <code>+30 HP</code>, Tăng công (<code>+40% Atk</code> &amp; <code>−15% hồi chiêu</code> trong <code>10s</code>), và <code>Bất tử 10s</code>.</p>
             <p><strong>Cơ chế sát thương:</strong> % ST từ <em>Nâng cấp</em> và <em>Thuộc tính</em> tách thành 2 biến riêng nhân nhau; hệ số <code>×N</code> giữ nguyên.</p>
           </div>
@@ -439,6 +440,37 @@
             <button id="mainMenuFromVictoryBtn" class="btn-secondary" type="button">MÀN HÌNH CHÍNH</button>
           </div>
         </div>
+
+        <!-- Màn hình Change Log (Lịch sử cập nhật) -->
+        <div id="changelogScreen" class="overlay changelog-overlay">
+          <h2 class="ach-title">CHANGE LOG</h2>
+          <p class="subtitle changelog-subtitle">Lịch sử cập nhật &amp; Thay đổi hệ thống</p>
+          <div class="changelog-layout">
+            <nav class="changelog-toc-bar sci-box" aria-label="Mục lục phiên bản">
+              <div id="changelogSidebarList" class="changelog-toc-list" role="tablist"></div>
+            </nav>
+            <div id="changelogList" class="changelog-panel sci-box"></div>
+          </div>
+          <button id="changelogCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
+        </div>
+
+        <!-- Pop up thông báo cập nhật mới (Hiện 1 lần khi có bản mới) -->
+        <div id="updatePopup" class="update-popup-backdrop" hidden>
+          <div class="update-popup-card sci-panel">
+            <div class="update-popup-header">
+              <span class="update-tag">BẢN CẬP NHẬT MỚI</span>
+              <h3 id="updatePopupVersion" class="update-title">v0.7.3</h3>
+            </div>
+            <div id="updatePopupBody" class="update-popup-body sci-box"></div>
+            <div class="update-popup-actions">
+              <button id="updatePopupAcknowledgeBtn" class="btn-primary" type="button">ĐÃ HIỂU</button>
+              <button id="updatePopupViewAllBtn" class="btn-secondary" type="button">XEM TẤT CẢ CHANGE LOG</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Số phiên bản mờ ở góc -->
+        <div id="appVersionWatermark" class="app-version-watermark">v0.7.3</div>
       </main>
 
       <!-- Bảng trạng thái bên phải (chỉ hiện trên màn hình PC rộng) -->

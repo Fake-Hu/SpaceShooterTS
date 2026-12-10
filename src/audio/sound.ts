@@ -58,6 +58,12 @@ export class SoundManager {
   private rafId: number | null = null;
   private playbackMode: "repeat" | "sequential" = "repeat";
   private onTrackChangeCallback: ((track: MusicTrack) => void) | null = null;
+  private warmedRunPlaylist: MusicTrack[] = [];
+  private readonly preloadedTracks = new Map<
+    string,
+    { normal: HTMLAudioElement; underscore: HTMLAudioElement | null }
+  >();
+  private readonly retriedAudio = new WeakSet<HTMLAudioElement>();
 
   constructor() {
     this.muted = this.loadMutedState();
@@ -77,7 +83,10 @@ export class SoundManager {
         this.ensureContext();
         this.resumeActiveAudioIfNeeded();
       };
+      // Lắng nghe cả click & touchend vì Safari/iOS và một số trình duyệt mobile không mở khóa HTMLAudio bằng pointerdown.
       window.addEventListener("pointerdown", unlockOnGesture, { capture: true, passive: true });
+      window.addEventListener("click", unlockOnGesture, { capture: true, passive: true });
+      window.addEventListener("touchend", unlockOnGesture, { capture: true, passive: true });
       window.addEventListener("keydown", unlockOnGesture, { capture: true, passive: true });
     }
   }
@@ -157,12 +166,12 @@ export class SoundManager {
     return Number.isFinite(val) ? Math.max(0, Math.min(1, val)) : 1;
   }
 
-  private createMusicTrack(src: string): HTMLAudioElement {
-    const audio = new Audio(src);
+  private configureActiveAudio(audio: HTMLAudioElement): HTMLAudioElement {
     audio.loop = this.isInGameRun || this.playbackMode === "repeat";
     audio.preload = "auto";
     audio.volume = 0;
     audio.muted = this.muted;
+
     audio.addEventListener("loadedmetadata", () => {
       if (audio !== this.normalAudio && audio !== this.underscoreAudio) return;
       if (this.pendingSeekSec > 0 && audio === this.normalAudio) {
@@ -182,6 +191,36 @@ export class SoundManager {
         this.syncTracks(true);
       }
     });
+
+    audio.addEventListener("canplay", () => {
+      if (audio !== this.normalAudio && audio !== this.underscoreAudio) return;
+      if (!this.musicActive || this.musicPaused) return;
+      if (audio.paused) {
+        audio.play().catch(() => {});
+      }
+      if (!this.isSingleStem) {
+        this.syncTracks(true);
+      }
+    });
+
+    audio.addEventListener("error", () => {
+      if (audio !== this.normalAudio && audio !== this.underscoreAudio) return;
+      if (!this.musicActive || this.musicPaused) return;
+      if (this.retriedAudio.has(audio)) return;
+      this.retriedAudio.add(audio);
+      window.setTimeout(() => {
+        if ((audio !== this.normalAudio && audio !== this.underscoreAudio) || !this.musicActive || this.musicPaused) {
+          return;
+        }
+        try {
+          audio.load();
+          audio.play().catch(() => {});
+        } catch {
+          // Bỏ qua nếu không thể nạp lại
+        }
+      }, 600);
+    });
+
     audio.addEventListener("ended", () => {
       if (audio !== this.normalAudio) return;
       if (!this.musicActive || this.musicPaused) return;
@@ -200,16 +239,73 @@ export class SoundManager {
         }
       }
     });
+
     return audio;
   }
 
-  private disposeAudioPair(): void {
-    for (const audio of [this.normalAudio, this.underscoreAudio]) {
-      if (!audio) continue;
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
+  private createMusicTrack(src: string): HTMLAudioElement {
+    return this.configureActiveAudio(new Audio(src));
+  }
+
+  private createPreloadAudio(src: string): HTMLAudioElement {
+    const audio = new Audio(src);
+    audio.preload = "auto";
+    audio.volume = 0;
+    audio.muted = true;
+    return audio;
+  }
+
+  private releaseAudioElement(audio: HTMLAudioElement | null): void {
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }
+
+  private preloadTrack(track: MusicTrack | null | undefined): void {
+    if (!track || typeof Audio === "undefined") return;
+    if (this.currentTrack?.id === track.id || this.preloadedTracks.has(track.id)) return;
+
+    while (this.preloadedTracks.size >= 2) {
+      const oldestKey = this.preloadedTracks.keys().next().value;
+      if (!oldestKey) break;
+      const oldPair = this.preloadedTracks.get(oldestKey);
+      this.preloadedTracks.delete(oldestKey);
+      if (oldPair) {
+        this.releaseAudioElement(oldPair.normal);
+        this.releaseAudioElement(oldPair.underscore);
+      }
     }
+
+    const singleStem = track.normalSrc === track.underscoreSrc;
+    this.preloadedTracks.set(track.id, {
+      normal: this.createPreloadAudio(track.normalSrc),
+      underscore: singleStem ? null : this.createPreloadAudio(track.underscoreSrc)
+    });
+  }
+
+  warmRunMusic(): void {
+    if (this.tracks.length === 0) return;
+    const avoidId = this.currentTrack?.id ?? this.lastTrackId;
+    if (
+      this.warmedRunPlaylist.length === 0 ||
+      (avoidId && this.warmedRunPlaylist[0]?.id === avoidId && this.tracks.length > 1)
+    ) {
+      this.warmedRunPlaylist = pickRunTracks(
+        this.tracks,
+        GAME_CONFIG.MUSIC.RUN_TRACK_COUNT,
+        avoidId
+      );
+    }
+    const first = this.warmedRunPlaylist[0];
+    if (first) {
+      this.preloadTrack(first);
+    }
+  }
+
+  private disposeAudioPair(): void {
+    this.releaseAudioElement(this.normalAudio);
+    this.releaseAudioElement(this.underscoreAudio);
     this.normalAudio = null;
     this.underscoreAudio = null;
   }
@@ -220,6 +316,32 @@ export class SoundManager {
     this.lastTrackId = track.id;
     this.isSingleStem = track.normalSrc === track.underscoreSrc;
     this.pendingSeekSec = resumeTimeSec > 0 ? resumeTimeSec : 0;
+
+    const preloaded = this.preloadedTracks.get(track.id);
+    if (preloaded) {
+      this.preloadedTracks.delete(track.id);
+      this.normalAudio = this.configureActiveAudio(preloaded.normal);
+      this.underscoreAudio = this.isSingleStem
+        ? null
+        : this.configureActiveAudio(
+            preloaded.underscore ?? new Audio(track.underscoreSrc)
+          );
+      if (this.pendingSeekSec > 0 && this.normalAudio.readyState >= 1) {
+        const targetSec = this.pendingSeekSec;
+        this.pendingSeekSec = 0;
+        try {
+          const maxSec =
+            Number.isFinite(this.normalAudio.duration) && this.normalAudio.duration > 0.2
+              ? this.normalAudio.duration - 0.1
+              : targetSec;
+          this.normalAudio.currentTime = Math.max(0, Math.min(targetSec, maxSec));
+        } catch {
+          // Bỏ qua nếu không thể tua
+        }
+      }
+      return;
+    }
+
     this.normalAudio = this.createMusicTrack(track.normalSrc);
     this.underscoreAudio = this.isSingleStem ? null : this.createMusicTrack(track.underscoreSrc);
   }
@@ -237,6 +359,7 @@ export class SoundManager {
 
   private resumeActiveAudioIfNeeded(): void {
     if (!this.musicActive || this.musicPaused || !this.normalAudio) return;
+    this.applyMusicVolumes();
     if (this.isSingleStem || !this.underscoreAudio) {
       if (this.normalAudio.paused) {
         this.normalAudio.play().catch(() => {});
@@ -396,6 +519,14 @@ export class SoundManager {
       this.underscoreAudio?.play().catch(() => {});
     }
     this.stopMusicLoop();
+
+    if (this.playbackMode === "sequential") {
+      const menuTracks = GAME_CONFIG.MUSIC.MENU_TRACKS;
+      const idx = menuTracks.findIndex((t) => t.id === track.id);
+      if (idx >= 0 && menuTracks.length > 1) {
+        this.preloadTrack(menuTracks[(idx + 1) % menuTracks.length]);
+      }
+    }
     return track;
   }
 
@@ -436,10 +567,20 @@ export class SoundManager {
   ): MusicTrack {
     this.menuResumeState = null;
     this.isInGameRun = true;
-    this.runPlaylist = pickRunTracks(this.tracks, trackCount, this.lastTrackId);
+    if (this.warmedRunPlaylist.length > 0 && trackCount === GAME_CONFIG.MUSIC.RUN_TRACK_COUNT) {
+      this.runPlaylist = this.warmedRunPlaylist;
+      this.warmedRunPlaylist = [];
+    } else {
+      this.warmedRunPlaylist = [];
+      this.runPlaylist = pickRunTracks(this.tracks, trackCount, this.lastTrackId);
+    }
     this.runPlaylistIndex = 0;
     const first = this.runPlaylist[0];
-    return this.startMusic(isBossActive, first ? first.id : null);
+    const started = this.startMusic(isBossActive, first ? first.id : null);
+    if (this.runPlaylist.length > 1) {
+      this.preloadTrack(this.runPlaylist[1]);
+    }
+    return started;
   }
 
   advanceRunTrack(): MusicTrack | null {
@@ -450,7 +591,11 @@ export class SoundManager {
     if (this.runPlaylistIndex + 1 < this.runPlaylist.length) {
       this.runPlaylistIndex += 1;
       const nextTrack = this.runPlaylist[this.runPlaylistIndex];
-      return this.startMusic(false, nextTrack.id);
+      const started = this.startMusic(false, nextTrack.id);
+      if (this.runPlaylistIndex + 1 < this.runPlaylist.length) {
+        this.preloadTrack(this.runPlaylist[this.runPlaylistIndex + 1]);
+      }
+      return started;
     }
     this.runPlaylist = pickRunTracks(
       this.tracks,
@@ -463,7 +608,11 @@ export class SoundManager {
       this.setBossMusic(false);
       return null;
     }
-    return this.startMusic(false, nextTrack.id);
+    const started = this.startMusic(false, nextTrack.id);
+    if (this.runPlaylist.length > 1) {
+      this.preloadTrack(this.runPlaylist[1]);
+    }
+    return started;
   }
 
   getCurrentTrackTitle(): string {
@@ -511,7 +660,9 @@ export class SoundManager {
     const active = this.isBossMusic ? this.normalAudio : this.underscoreAudio;
     const inactive = this.isBossMusic ? this.underscoreAudio : this.normalAudio;
 
-    if (active.readyState < 1 || inactive.readyState < 1) return;
+    // Chỉ đồng bộ khi cả hai stem đã nạp đủ buffer để phát (HAVE_FUTURE_DATA) và đang chạy, tránh ép Range request lại gây trễ.
+    if (active.readyState < 3 || inactive.readyState < 3) return;
+    if (active.paused || inactive.paused) return;
 
     const drift = Math.abs(active.currentTime - inactive.currentTime);
     if (drift > this.syncThresholdSec) {
@@ -552,6 +703,12 @@ export class SoundManager {
 
       if (now - this.lastSyncCheck >= 500) {
         this.lastSyncCheck = now;
+        if (this.normalAudio?.paused && this.normalAudio.readyState >= 3) {
+          this.normalAudio.play().catch(() => {});
+        }
+        if (this.underscoreAudio?.paused && this.underscoreAudio.readyState >= 3) {
+          this.underscoreAudio.play().catch(() => {});
+        }
         this.syncTracks(true);
       }
 

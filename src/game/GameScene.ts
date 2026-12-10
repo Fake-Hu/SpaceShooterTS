@@ -554,8 +554,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   resumeGame(): void {
-    // Lúc đang chọn thẻ lên cấp, game cũng ở trạng thái paused nhưng chỉ chọn thẻ mới được chạy tiếp.
-    if (this.ctx.gameState !== "paused" || this.levelUpSystem.isOpen()) return;
+    // Lúc đang chọn thẻ lên cấp hoặc đang mở Cài đặt / Công cụ Dev, không resume trực tiếp.
+    const activeScreen = this.ui.getActiveScreen();
+    if (
+      this.ctx.gameState !== "paused" ||
+      this.levelUpSystem.isOpen() ||
+      activeScreen === "settings" ||
+      activeScreen === "devTools"
+    ) {
+      return;
+    }
     this.clearInputs();
     this.setGameState("playing");
     this.physics.world.resume();
@@ -638,7 +646,7 @@ export class GameScene extends Phaser.Scene {
     this.spaceBg.update(dtFactor, this.ctx.gameState === "playing");
 
     if (this.ctx.gameState !== "playing") {
-      if (this.ctx.gameState === "start" && !this.ui.isIntroActive()) {
+      if (this.ctx.gameState === "start" && this.ui.isMainMenuIdleReady()) {
         this.menuIdleMs += clampedDelta;
         this.ui.achievements.syncMenuIdle(this.menuIdleMs);
       }
@@ -732,7 +740,7 @@ export class GameScene extends Phaser.Scene {
       playerLevel: snapshot.playerLevel,
       endlessCycle: 0
     });
-    this.setGameState("gameover");
+    this.setGameState("victory");
     this.clearInputs();
     this.resetHitStop();
     this.physics.world.resume();

@@ -1,6 +1,6 @@
 import type { SoundManager } from "../audio/sound";
 import { GAME_CONFIG } from "../config";
-import { STORAGE_KEYS, getString, remove } from "../core/storage";
+import { STORAGE_KEYS, getString, remove, setString } from "../core/storage";
 import { SHIPS } from "../data/ships";
 import { STAGES } from "../data/stages";
 import { cdrFromRaw, clamp, formatRunClock } from "../game/formulas";
@@ -85,11 +85,11 @@ export class GameUI {
   private readonly achPanel: AchievementsPanel;
   readonly changelog: ChangelogManager;
   private readonly router: ScreenRouter;
-  readonly shakeEnabled: boolean;
+  private shakeEnabledState: boolean;
 
   constructor(sound?: SoundManager) {
     this.sound = sound;
-    this.shakeEnabled = getString(STORAGE_KEYS.SHAKE) !== "off";
+    this.shakeEnabledState = getString(STORAGE_KEYS.SHAKE) !== "off";
     this.achievements = new AchievementManager((a) => this.achPanel.queueToast(a));
     this.achPanel = new AchievementsPanel(this.achievements);
     this.router = new ScreenRouter();
@@ -197,9 +197,23 @@ export class GameUI {
     });
   }
 
+  get shakeEnabled(): boolean {
+    return this.shakeEnabledState;
+  }
+
+  setShakeEnabled(value: boolean): boolean {
+    this.shakeEnabledState = value;
+    setString(STORAGE_KEYS.SHAKE, value ? "on" : "off");
+    return this.shakeEnabledState;
+  }
+
+  toggleShake(): boolean {
+    return this.setShakeEnabled(!this.shakeEnabledState);
+  }
+
   shake(intensity = 6, durationMs = 300): void {
     const container = this.router.canvasContainer;
-    if (!this.shakeEnabled || !container || !container.animate) return;
+    if (!this.shakeEnabledState || !container || !container.animate) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const steps = 9;
     const frames: Keyframe[] = [];
@@ -235,6 +249,7 @@ export class GameUI {
     remove(STORAGE_KEYS.MUSIC_PLAYBACK_MODE);
     remove(STORAGE_KEYS.CHANGELOG_SEEN_VERSION);
 
+    this.shakeEnabledState = true;
     this.achievements.reset();
     this.achPanel.clearQueue();
     this.achPanel.updateButtonLabel();
@@ -252,6 +267,26 @@ export class GameUI {
 
   isIntroActive(): boolean {
     return this.router.isIntroActive();
+  }
+
+  getActiveScreen(): ScreenState {
+    return this.router.getActiveScreen();
+  }
+
+  isUpdatePopupOpen(): boolean {
+    return this.changelog.isUpdatePopupOpen();
+  }
+
+  closeUpdatePopup(): void {
+    this.changelog.closeUpdatePopup();
+  }
+
+  isMainMenuIdleReady(): boolean {
+    return (
+      this.router.getActiveScreen() === "start" &&
+      !this.isIntroActive() &&
+      !this.changelog.isUpdatePopupOpen()
+    );
   }
 
   setSideTrackName(trackTitle: string): void {

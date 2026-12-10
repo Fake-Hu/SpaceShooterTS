@@ -32,7 +32,7 @@ export interface KeyboardCallbacks {
   gameScene: GameScene;
   onToggleAutoFire: () => void;
   onToggleSound: () => void;
-  onTogglePause: () => void;
+  onPauseOrEscape: (isEscape: boolean) => void;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -44,7 +44,7 @@ export function setupKeyboardInput({
   gameScene,
   onToggleAutoFire,
   onToggleSound,
-  onTogglePause
+  onPauseOrEscape
 }: KeyboardCallbacks): void {
   // Khóa chuột phải ngoài ô nhập liệu
   window.addEventListener("contextmenu", (e) => {
@@ -56,6 +56,17 @@ export function setupKeyboardInput({
     "keydown",
     (e) => {
       if (isEditableTarget(e.target)) return;
+
+      const isEscape = e.code === "Escape";
+      if (isEscape || e.code === "KeyP") {
+        e.preventDefault();
+        onPauseOrEscape(isEscape);
+        return;
+      }
+
+      if (gameScene.getGameState() !== "playing") {
+        return;
+      }
 
       const action = resolveDirectionFromEvent(e);
       if (action) {
@@ -69,13 +80,6 @@ export function setupKeyboardInput({
 
       if (e.code === "KeyM" || (e.key || "").toLowerCase() === "m") {
         onToggleSound();
-      }
-
-      if (e.code === "KeyP" || e.code === "Escape") {
-        const state = gameScene.getGameState();
-        if (state === "playing" || state === "paused") {
-          onTogglePause();
-        }
       }
     },
     { capture: true }

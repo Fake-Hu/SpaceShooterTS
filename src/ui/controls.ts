@@ -15,7 +15,7 @@ export interface MenuControlsHandle {
   syncSettingsUI: () => void;
   toggleAutoFire: () => void;
   toggleSound: () => void;
-  togglePause: () => void;
+  handlePauseOrEscape: (isEscape: boolean) => void;
 }
 
 const RAW_STAT_BUTTONS: ReadonlyArray<{ label: string; field: RawStatField; delta: number }> = [
@@ -56,6 +56,7 @@ export function setupMenuControls(
   const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
   const settingsAutoFireBtn = getOptionalElement<HTMLButtonElement>("settingsAutoFireBtn");
   const settingsBloomBtn = getOptionalElement<HTMLButtonElement>("settingsBloomBtn");
+  const settingsShakeBtn = getOptionalElement<HTMLButtonElement>("settingsShakeBtn");
   const settingsDevModeBtn = getOptionalElement<HTMLButtonElement>("settingsDevModeBtn");
   const settingsBackBtn = requireElement<HTMLButtonElement>("settingsBackBtn");
 
@@ -361,6 +362,11 @@ export function setupMenuControls(
       settingsBloomBtn.textContent = bloom ? "BẬT" : "TẮT";
       settingsBloomBtn.classList.toggle("active", bloom);
     }
+    if (settingsShakeBtn) {
+      const shake = ui.shakeEnabled;
+      settingsShakeBtn.textContent = shake ? "BẬT" : "TẮT";
+      settingsShakeBtn.classList.toggle("active", shake);
+    }
     if (settingsDevModeBtn) {
       const devMode = gameScene.isDevMode();
       settingsDevModeBtn.textContent = devMode ? "BẬT" : "TẮT";
@@ -565,12 +571,75 @@ export function setupMenuControls(
     syncSettingsUI();
   }
 
-  function togglePause(): void {
+  function closeSettingsToPrevious(): void {
+    if (settingsReturnTo === "paused") {
+      ui.renderPauseInspection(gameScene.getRunSnapshot(), gameScene.isDevMode());
+      ui.showScreen("paused", true);
+    } else {
+      ui.showScreen("start", false);
+    }
+  }
+
+  function handlePauseOrEscape(isEscape: boolean): void {
+    if (isEscape && ui.isUpdatePopupOpen()) {
+      ui.closeUpdatePopup();
+      sound.playUIBack();
+      return;
+    }
+
+    if (isEscape && startCornerDropdown && !startCornerDropdown.hidden) {
+      setCornerMenuOpen(false);
+      sound.playUIBack();
+      return;
+    }
+
     const state = gameScene.getGameState();
+    const activeScreen = ui.getActiveScreen();
+
     if (state === "playing") {
       gameScene.pauseGame();
-    } else if (state === "paused") {
-      gameScene.resumeGame();
+      return;
+    }
+
+    if (state === "paused") {
+      if (ui.isLevelUpOpen()) return;
+      if (activeScreen === "settings") {
+        closeSettingsToPrevious();
+        sound.playUIBack();
+        return;
+      }
+      if (activeScreen === "devTools") {
+        ui.renderPauseInspection(gameScene.getRunSnapshot(), gameScene.isDevMode());
+        ui.showScreen("paused", true);
+        sound.playUIBack();
+        return;
+      }
+      if (activeScreen === "paused") {
+        gameScene.resumeGame();
+      }
+      return;
+    }
+
+    if (!isEscape) return;
+
+    if (activeScreen === "settings") {
+      closeSettingsToPrevious();
+      sound.playUIBack();
+    } else if (activeScreen === "music") {
+      ui.showScreen("start", false);
+      const track = sound.startMenuMusic();
+      ui.setSideTrackName(track.title);
+      sound.playUIBack();
+    } else if (
+      activeScreen === "changelog" ||
+      activeScreen === "guide" ||
+      activeScreen === "credits" ||
+      activeScreen === "achievements" ||
+      activeScreen === "shipList" ||
+      activeScreen === "stageSelect"
+    ) {
+      ui.showScreen("start", false);
+      sound.playUIBack();
     }
   }
 
@@ -585,6 +654,7 @@ export function setupMenuControls(
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
+    sound.warmRunMusic();
     renderStageSelect();
     ui.showScreen("stageSelect", false);
   }
@@ -621,16 +691,12 @@ export function setupMenuControls(
     }
   });
 
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && startCornerDropdown && !startCornerDropdown.hidden) {
-      setCornerMenuOpen(false);
-    }
-  });
-
   pauseMenuBtn.addEventListener("click", () => {
     const state = gameScene.getGameState();
-    if (state === "playing" || state === "paused") {
-      togglePause();
+    if (state === "playing") {
+      gameScene.pauseGame();
+    } else if (state === "paused") {
+      handlePauseOrEscape(false);
     }
     pauseMenuBtn.blur();
   });
@@ -651,12 +717,7 @@ export function setupMenuControls(
   });
 
   settingsBackBtn.addEventListener("click", () => {
-    if (settingsReturnTo === "paused") {
-      ui.renderPauseInspection(gameScene.getRunSnapshot(), gameScene.isDevMode());
-      ui.showScreen("paused", true);
-    } else {
-      ui.showScreen("start", false);
-    }
+    closeSettingsToPrevious();
     settingsBackBtn.blur();
   });
 
@@ -708,6 +769,11 @@ export function setupMenuControls(
     syncSettingsUI();
     settingsBloomBtn.blur();
   });
+  settingsShakeBtn?.addEventListener("click", () => {
+    ui.toggleShake();
+    syncSettingsUI();
+    settingsShakeBtn.blur();
+  });
   settingsDevModeBtn?.addEventListener("click", () => {
     gameScene.toggleDevMode();
     syncSettingsUI();
@@ -738,7 +804,9 @@ export function setupMenuControls(
     ui.showScreen("start", false);
     stageSelectBackBtn.blur();
   });
-  document.getElementById("resumeBtn")?.addEventListener("click", togglePause);
+  document.getElementById("resumeBtn")?.addEventListener("click", () => {
+    gameScene.resumeGame();
+  });
   document.getElementById("restartBtn")?.addEventListener("click", () => {
     if (!gameScene.isStageUnlocked()) {
       openStageSelect();
@@ -1081,6 +1149,6 @@ export function setupMenuControls(
     syncSettingsUI,
     toggleAutoFire,
     toggleSound,
-    togglePause
+    handlePauseOrEscape
   };
 }

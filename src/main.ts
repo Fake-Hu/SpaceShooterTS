@@ -60,7 +60,7 @@ setupKeyboardInput({
   gameScene,
   onToggleAutoFire: controls.toggleAutoFire,
   onToggleSound: controls.toggleSound,
-  onTogglePause: controls.togglePause
+  onPauseOrEscape: controls.handlePauseOrEscape
 });
 
 // Đăng ký Service Worker cho PWA (khi chạy qua HTTP/HTTPS)

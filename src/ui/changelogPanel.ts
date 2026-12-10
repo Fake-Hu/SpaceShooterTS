@@ -17,6 +17,10 @@ export class ChangelogManager {
   private readonly showScreen: (state: ScreenState, inMatch?: boolean) => void;
   private rendered = false;
   private tocButtons: Map<string, HTMLButtonElement> = new Map();
+  private entryCards: Array<{ version: string; el: HTMLElement }> = [];
+  private activeVersion = "";
+  private scrollRafId: number | null = null;
+  private suppressScrollSyncUntil = 0;
 
   constructor(showScreen: (state: ScreenState, inMatch?: boolean) => void) {
     this.showScreen = showScreen;
@@ -46,9 +50,18 @@ export class ChangelogManager {
       this.updatePopupViewAllBtn?.blur();
     });
 
-    this.list?.addEventListener("scroll", () => {
-      this.syncActiveTocOnScroll();
-    });
+    this.list?.addEventListener(
+      "scroll",
+      () => {
+        if (performance.now() < this.suppressScrollSyncUntil) return;
+        if (this.scrollRafId !== null) return;
+        this.scrollRafId = requestAnimationFrame(() => {
+          this.scrollRafId = null;
+          this.syncActiveTocOnScroll();
+        });
+      },
+      { passive: true }
+    );
 
     this.sidebarList?.addEventListener(
       "wheel",
@@ -84,53 +97,80 @@ export class ChangelogManager {
     this.updatePopup.hidden = false;
   }
 
-  selectVersion(version: string, scroll = false): void {
+  isUpdatePopupOpen(): boolean {
+    return Boolean(this.updatePopup && !this.updatePopup.hidden);
+  }
+
+  closeUpdatePopup(): void {
+    if (!this.isUpdatePopupOpen()) return;
+    this.acknowledgeLatest();
+    if (this.updatePopup) this.updatePopup.hidden = true;
+  }
+
+  private scrollTocButtonIntoView(btn: HTMLButtonElement, smooth: boolean): void {
+    const bar = this.sidebarList;
+    if (!bar) return;
+    const targetLeft = btn.offsetLeft - (bar.clientWidth - btn.offsetWidth) / 2;
+    const maxLeft = Math.max(0, bar.scrollWidth - bar.clientWidth);
+    const clamped = Math.max(0, Math.min(maxLeft, targetLeft));
+    bar.scrollTo({ left: clamped, behavior: smooth ? "smooth" : "auto" });
+  }
+
+  private setActiveTocButton(version: string, smooth: boolean): void {
+    if (this.activeVersion === version) return;
+    this.activeVersion = version;
     for (const [v, btn] of this.tocButtons) {
       const active = v === version;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", active ? "true" : "false");
       if (active) {
-        btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        this.scrollTocButtonIntoView(btn, smooth);
       }
     }
+  }
+
+  selectVersion(version: string, scroll = false): void {
+    this.setActiveTocButton(version, scroll);
 
     if (scroll && this.list) {
-      const card = document.getElementById(`changelog-entry-${version}`);
+      const card = this.entryCards.find((item) => item.version === version)?.el;
       if (card) {
-        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        this.suppressScrollSyncUntil = performance.now() + 450;
+        const targetTop = Math.max(
+          0,
+          this.list.scrollTop + (card.getBoundingClientRect().top - this.list.getBoundingClientRect().top) - 10
+        );
+        this.list.scrollTo({ top: targetTop, behavior: "smooth" });
       }
     }
   }
 
   private syncActiveTocOnScroll(): void {
-    if (!this.list) return;
-    const listTop = this.list.getBoundingClientRect().top;
+    if (!this.list || this.entryCards.length === 0) return;
+    if (performance.now() < this.suppressScrollSyncUntil) return;
 
-    let currentVersion = CHANGELOG_ENTRIES[0].version;
-    for (const entry of CHANGELOG_ENTRIES) {
-      const card = document.getElementById(`changelog-entry-${entry.version}`);
-      if (!card) continue;
-      const rect = card.getBoundingClientRect();
-      if (rect.top - listTop <= 60) {
-        currentVersion = entry.version;
+    let currentVersion = this.entryCards[0].version;
+    const atBottom = this.list.scrollTop + this.list.clientHeight >= this.list.scrollHeight - 4;
+    if (atBottom) {
+      currentVersion = this.entryCards[this.entryCards.length - 1].version;
+    } else {
+      const listTop = this.list.getBoundingClientRect().top;
+      for (const item of this.entryCards) {
+        const rect = item.el.getBoundingClientRect();
+        if (rect.top - listTop <= 60) {
+          currentVersion = item.version;
+        }
       }
     }
 
-    for (const [v, btn] of this.tocButtons) {
-      const active = v === currentVersion;
-      const wasActive = btn.classList.contains("is-active");
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-selected", active ? "true" : "false");
-      if (active && !wasActive) {
-        btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-      }
-    }
+    this.setActiveTocButton(currentVersion, true);
   }
 
   render(force = false): void {
     if (!this.list) return;
     if (this.rendered && !force) return;
     this.rendered = true;
+    this.activeVersion = "";
 
     while (this.list.firstChild) {
       this.list.removeChild(this.list.firstChild);
@@ -141,6 +181,7 @@ export class ChangelogManager {
       }
     }
     this.tocButtons.clear();
+    this.entryCards = [];
 
     for (const entry of CHANGELOG_ENTRIES) {
       // 1. Tạo mục trên thanh bên mục lục
@@ -209,6 +250,7 @@ export class ChangelogManager {
 
       card.append(header, content);
       this.list.appendChild(card);
+      this.entryCards.push({ version: entry.version, el: card });
     }
 
     if (CHANGELOG_ENTRIES.length > 0) {

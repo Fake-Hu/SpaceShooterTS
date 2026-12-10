@@ -38,7 +38,7 @@ export const GAME_CONFIG = {
     TEXTURE_PAD: 10,
     SPEED: 7.5,
     MAX_HP: 100,
-    INVINCIBLE_MS: 1200,
+    INVINCIBLE_MS: 800,
     // Né thành công (GĐ2): dùng chung `invincibleUntil` (nhấp nháy như khi bị đánh) nhưng ngắn hơn INVINCIBLE_MS.
     DODGE_INVINCIBLE_MS: 600,
     // GĐ4 (§8.1): bán kính nhặt hạt EXP quanh tâm tàu và nháy phình nhẹ (micro-pulse) khi nhặt.
@@ -499,7 +499,6 @@ export const GAME_CONFIG = {
     // 4 lv đầu nhận thêm +200% hiệu suất EXP (tổng ×3 EXP gốc).
     EARLY_LEVELS_BONUS: 2,
     EARLY_LEVELS_MAX: 4,
-    LEVEL_1_EFFICIENCY_BONUS: 2,
     STAGES: [
       { FROM_LEVEL: 1, OFFSET: 0, BASE: 20, LINEAR: 15, QUAD: 0 },
       { FROM_LEVEL: 25, OFFSET: 25, BASE: 395, LINEAR: 18, QUAD: 0 },

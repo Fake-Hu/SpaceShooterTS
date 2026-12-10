@@ -47,7 +47,7 @@ export interface PlayerStats {
   dodgeChance: number;
 }
 
-export type GameState = "start" | "playing" | "paused" | "gameover";
+export type GameState = "start" | "playing" | "paused" | "gameover" | "victory";
 export type StageId = "galaxy_sea" | "drifting_starlight";
 export type GameMode = "normal" | "endless";
 

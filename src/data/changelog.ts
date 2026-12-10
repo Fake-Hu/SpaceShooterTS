@@ -77,7 +77,7 @@ Giao diện Chọn Màn chơi (Màn 1: Biển Ngân Hà) kèm lưu kỷ lục ca
   {
     version: "v0.5.0",
     title: "GĐ5: Hệ thống kỹ năng hoàn chỉnh & Cảm giác chiến đấu",
-    content: `Triển khai đầy đủ hệ thống 8 kỹ năng chiến đấu: Đạn Năng Lượng, Tia Laze, Sốc Điện, Đạn Bắn Tỉa, Hạt Năng Lượng, Bom Lửa, Vệ Tinh Trợ Thủ.
+    content: `Triển khai đầy đủ hệ thống 6 kỹ năng chiến đấu: Đạn Năng Lượng, Đạn Bắn Tỉa, Sốc Điện, Bom Lửa, Vệ Tinh Trợ Thủ, Cầu Năng Lượng.
 Mỗi kỹ năng sở hữu nhánh tiến hóa và thuộc tính đặc trưng (sát thương, kích cỡ, phạm vi, hồi chiêu).
 Hiệu ứng âm thanh SFX chiến đấu, nổ hạt năng lượng và va chạm sống động.`
   },

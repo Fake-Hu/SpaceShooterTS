@@ -20,8 +20,13 @@ export class ScreenRouter {
 
   readonly pauseMenuBtn = getOptionalElement<HTMLButtonElement>("pauseMenuBtn");
   readonly canvasContainer = document.querySelector<HTMLElement>(".canvas-container");
+  private activeScreen: ScreenState = "intro";
 
   constructor() {}
+
+  getActiveScreen(): ScreenState {
+    return this.activeScreen;
+  }
 
   playIntroSplash(durationMs = 1800, onDone?: () => void): void {
     if (!this.introScreen) {
@@ -33,6 +38,7 @@ export class ScreenRouter {
     if (this.pauseMenuBtn) this.pauseMenuBtn.style.display = "none";
     this.introScreen.classList.remove("fade-out");
     this.introScreen.classList.add("active");
+    this.activeScreen = "intro";
 
     window.setTimeout(() => {
       this.introScreen?.classList.add("fade-out");
@@ -49,6 +55,7 @@ export class ScreenRouter {
   }
 
   showScreen(state: ScreenState, inMatch?: boolean): void {
+    this.activeScreen = state;
     this.startScreen.classList.remove("active");
     this.stageSelectScreen?.classList.remove("active");
     this.pauseScreen.classList.remove("active");

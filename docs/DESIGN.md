@@ -52,7 +52,7 @@
 **Chưa chốt (giá trị tạm, chủ dự án chỉnh sau):**
 - Base HP riêng của Boss: **6.000** (không còn hệ số nhân bậc Boss).
 - Tỉ lệ rơi power-up, tốc độ quái, nhịp sinh quái, nội dung các "Bộ" quái ngoài Bộ 1.
-- Thời gian bất tử sau khi bị đánh: 800 ms.
+- Thời gian bất tử sau khi bị đánh: 1200 ms.
 - **Tỉ lệ phép bị động:** tối đa 1 phép bị động mỗi lần nâng cấp (trừ khi thiếu bài mới thêm vào).
 
 ## 3. Chỉ số cơ bản
@@ -137,7 +137,7 @@ Sau đó chặn tối đa 49% HP tối đa người chơi cho một đòn.
 
 - Hệ số riêng từng hình quái đặt trong `data/enemies.ts`. Đạn quái/Boss gốc = 15 và không ×2 khi Boss Wave.
 - `%né`: nếu né thì không nhận sát thương và quái **không** chết khi va chạm.
-- Bất tử sau khi bị đánh: 800 ms (`ctx.simTime`).
+- Bất tử sau khi bị đánh: 1200 ms (`ctx.simTime`).
 
 ## 7. Spawner 3 tầng (đồng hồ trận chạy liên tục)
 

@@ -1837,7 +1837,8 @@ body {
 }
 
 .pause-actions #resumeBtn,
-.pause-actions #mainMenuFromPauseBtn {
+.pause-actions #mainMenuFromPauseBtn,
+.pause-actions:not(.has-dev-tools) #openSettingsBtn {
   grid-column: 1 / -1;
 }
 

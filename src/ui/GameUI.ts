@@ -66,6 +66,7 @@ export class GameUI {
   private readonly pauseTabSkillsBtn = getOptionalElement<HTMLButtonElement>("pauseTabSkillsBtn");
   private readonly pauseStatsPanel = getOptionalElement<HTMLElement>("pauseStatsPanel");
   private readonly pauseSkillsPanel = getOptionalElement<HTMLElement>("pauseSkillsPanel");
+  private readonly pauseActions = document.querySelector<HTMLElement>(".pause-actions");
   private readonly openDevToolsBtn = getOptionalElement<HTMLButtonElement>("openDevToolsBtn");
   private readonly gameOverSummaryBox = getOptionalElement<HTMLElement>("gameOverSummaryBox");
   private readonly victorySummaryBox = getOptionalElement<HTMLElement>("victorySummaryBox");
@@ -415,6 +416,7 @@ export class GameUI {
     if (this.openDevToolsBtn) {
       this.openDevToolsBtn.hidden = !devModeEnabled;
     }
+    this.pauseActions?.classList.toggle("has-dev-tools", devModeEnabled);
     const isStats = this.pauseTab === "stats";
     this.pauseTabStatsBtn?.classList.toggle("is-active", isStats);
     this.pauseTabStatsBtn?.setAttribute("aria-selected", isStats ? "true" : "false");

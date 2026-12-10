@@ -554,7 +554,7 @@ export function setupMenuControls(
     });
 
     devResumeGameBtn?.addEventListener("click", () => {
-      gameScene.resumeGame();
+      gameScene.resumeGame(true);
       devResumeGameBtn.blur();
     });
   }

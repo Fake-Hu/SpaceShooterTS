@@ -553,14 +553,14 @@ export class GameScene extends Phaser.Scene {
     this.ui.showPause(this.getRunSnapshot(), this.devMode);
   }
 
-  resumeGame(): void {
-    // Lúc đang chọn thẻ lên cấp hoặc đang mở Cài đặt / Công cụ Dev, không resume trực tiếp.
+  resumeGame(fromDevTools = false): void {
+    // Lúc đang chọn thẻ lên cấp hoặc đang mở Cài đặt / Công cụ Dev (trừ nút Tiếp tục trong Dev Tools), không resume trực tiếp.
     const activeScreen = this.ui.getActiveScreen();
     if (
       this.ctx.gameState !== "paused" ||
       this.levelUpSystem.isOpen() ||
       activeScreen === "settings" ||
-      activeScreen === "devTools"
+      (activeScreen === "devTools" && !fromDevTools)
     ) {
       return;
     }

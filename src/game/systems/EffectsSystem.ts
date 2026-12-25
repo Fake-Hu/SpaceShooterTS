@@ -3,6 +3,7 @@ import { GAME_CONFIG } from "../../config";
 import type { EnemyTier } from "../../types";
 import { calculateDamageNumberDuration, formatCompactNumber } from "../formulas";
 import {
+  BITMAP_FONT_DAMAGE_KEY,
   FX_FIREBALL_TEXTURE_KEY,
   FX_RING_TEXTURE_KEY,
   FX_SCREEN_FLASH_TEXTURE_KEY,
@@ -65,10 +66,15 @@ interface FloatingTextItem {
   startY: number;
 }
 
-interface DamageNumberItem extends FloatingTextItem {
+interface DamageNumberItem {
+  obj: Phaser.GameObjects.BitmapText;
+  active: boolean;
+  elapsed: number;
+  startY: number;
   // Cỡ chữ cuối cùng và cỡ lúc vừa bật ra (pop), đặt lại mỗi lần dùng slot.
   baseScale: number;
   peakScale: number;
+  tint: number;
 }
 
 export class EffectsSystem {
@@ -120,22 +126,25 @@ export class EffectsSystem {
       this.floatingTextPool.push({ obj, active: false, elapsed: 0, startY: 0 });
     }
 
-    // Pool số sát thương nhảy lên (tách riêng để không tranh slot với chữ nổi)
+    // Pool số sát thương nhảy lên (BitmapText dùng chung atlas font số: đổi chữ/màu 0 vẽ lại Canvas 2D)
     const dn = GAME_CONFIG.DAMAGE_NUMBER;
+    const normalTint = colorToNumber(dn.COLOR);
     for (let i = 0; i < dn.POOL_SIZE; i++) {
       const obj = scene.add
-        .text(0, 0, "", {
-          fontFamily: GAME_CONFIG.FONT.NUMBER,
-          fontSize: `${dn.FONT_PX}px`,
-          fontStyle: "bold",
-          color: dn.COLOR,
-          stroke: "#020617",
-          strokeThickness: dn.STROKE_PX
-        })
+        .bitmapText(0, 0, BITMAP_FONT_DAMAGE_KEY, "", dn.FONT_PX)
         .setOrigin(0.5)
         .setDepth(16)
+        .setTint(normalTint)
         .setVisible(false);
-      this.damageNumberPool.push({ obj, active: false, elapsed: 0, startY: 0, baseScale: 1, peakScale: 1 });
+      this.damageNumberPool.push({
+        obj,
+        active: false,
+        elapsed: 0,
+        startY: 0,
+        baseScale: 1,
+        peakScale: 1,
+        tint: normalTint
+      });
     }
 
     // Hiệu ứng nổ & trúng đạn (Juice-1): tàn lửa, tro xám, pool cầu lửa/vòng sóng, hàng chờ nổ lệch, chớp trắng toàn màn.
@@ -508,16 +517,17 @@ export class EffectsSystem {
     }
 
     const startX = x + (Math.random() - 0.5) * (isCrit ? dn.CRIT_JITTER_X : dn.JITTER_X);
-    const color = isCrit ? dn.CRIT_COLOR : dn.COLOR;
-    const stroke = (isCrit ? dn.CRIT_STROKE_PX : dn.STROKE_PX) + tier.STROKE_BONUS;
+    const tint = colorToNumber(isCrit ? dn.CRIT_COLOR : dn.COLOR);
     slot.active = true;
     slot.elapsed = 0;
     slot.startY = y;
     slot.baseScale = tier.SCALE * (isCrit ? dn.CRIT_SCALE : 1);
     slot.peakScale = slot.baseScale * (isCrit ? dn.CRIT_POP_SCALE : dn.POP_SCALE);
     slot.obj.setText(formatCompactNumber(damage));
-    if (slot.obj.style.color !== color) slot.obj.setColor(color);
-    if (slot.obj.style.strokeThickness !== stroke) slot.obj.setStroke("#020617", stroke);
+    if (slot.tint !== tint) {
+      slot.tint = tint;
+      slot.obj.setTint(tint);
+    }
     slot.obj.setScale(slot.peakScale);
     slot.obj.setPosition(startX, y);
     slot.obj.setAlpha(1);

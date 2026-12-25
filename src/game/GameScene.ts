@@ -196,6 +196,13 @@ export class GameScene extends Phaser.Scene {
     // Nền camera đục (BG_COLOR) để FBO của filter Bloom không bị alpha=0 làm tối đen các hiệu ứng cộng sáng (ADD).
     this.cameras.main.setBackgroundColor(GAME_CONFIG.JUICE.BG_COLOR);
     this.setupBloom();
+    // Dời khởi chạy nhạc menu sang sau frame dựng đầu tiên để không tranh chấp CPU/I/O lúc mới vào game.
+    window.requestAnimationFrame(() => {
+      if (this.ctx.gameState === "start") {
+        const track = this.soundMgr.startMenuMusic();
+        this.ui.setSideTrackName(track.title);
+      }
+    });
   }
 
   private setupBloom(): void {

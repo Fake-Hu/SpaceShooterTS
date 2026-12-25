@@ -1,6 +1,6 @@
 # HUONG_DAN: hướng dẫn cho chủ dự án
 
-File này **chỉ để bạn đọc**, agent (Claude, Antigravity) không cần đọc.
+File này **chỉ để bạn đọc**, agent (Antigravity, Google AI Studio) không cần đọc.
 
 ## Tài liệu nằm ở đâu
 
@@ -25,6 +25,6 @@ File này **chỉ để bạn đọc**, agent (Claude, Antigravity) không cần
 - `npm run build`: kiểm tra kiểu và build bản production.
 - Rồi chơi thử một ván: bắt đầu, tới Boss Wave, tạm dừng/tiếp tục, về menu, không có lỗi console mới.
 
-## Project Claude (claude.ai)
+## Google AI Studio & Antigravity
 
-File `claude-game-instructions.md` trong Project phải khớp với `AGENTS.md`. Nếu hai bên mâu thuẫn thì `AGENTS.md` thắng; hãy cập nhật file trong Project cho khớp.
+Cả hai agent dùng chung `AGENTS.md` và `docs/STATE.md` làm nguồn sự thật duy nhất về quy tắc, kiến trúc và tiến độ.

@@ -70,7 +70,6 @@ export interface StageRecord {
 }
 
 export type ScreenState =
-  | "intro"
   | "start"
   | "stageSelect"
   | "guide"
@@ -82,7 +81,6 @@ export type ScreenState =
   | "devTools"
   | "gameover"
   | "victory"
-  | "credits"
   | "music"
   | "shipList"
   | "changelog";

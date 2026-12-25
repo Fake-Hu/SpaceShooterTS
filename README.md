@@ -44,17 +44,17 @@ src/
     sound.ts               # Quản lý nhạc nền crossfade và hiệu ứng âm thanh (gồm power-up)
   ui/
     GameUI.ts              # Điều phối DOM UI (HUD, Buff HUD + Vô tận, Pause 2 tab, tóm tắt cuối trận, thành tựu)
-    screens.ts             # Chuyển đổi màn hình (gồm Stage Select), intro splash & ẩn HUD ngoài trận (.is-in-match)
+    screens.ts             # Chuyển đổi màn hình (gồm Stage Select) & ẩn HUD ngoài trận (.is-in-match)
     controls.ts            # Chọn màn (có trạng thái khóa) & Vô tận, Hangar 8 chiến cơ, Cài đặt, Dev Tools
     achievementsPanel.ts   # Danh sách & thông báo thành tựu
     AchievementManager.ts  # Logic theo dõi & mở khóa thành tựu
     changelogPanel.ts      # Danh sách Change log & Pop up cập nhật phiên bản mới
     dom.ts                 # Tiện ích truy xuất phần tử DOM
   game/
-    BootScene.ts           # Nạp font, sinh texture tại lúc khởi động
+    BootScene.ts           # Nạp font, sinh texture theo lát ~8ms/frame lúc khởi động
     GameScene.ts           # Điều phối vòng lặp game, hit-stop, bloom neon, Dev Mode & trạng thái
     PhaserBackground.ts    # Nền không gian theo màn (Biển Ngân Hà & Ánh Sao Trôi với dải sao trôi, hành tinh lưỡi liềm)
-    textures.ts            # Sinh texture bằng Canvas2D (8 tàu, 3 power-up, đạn, quái, Boss, nền, hiệu ứng)
+    textures.ts            # Sinh texture Canvas2D theo lát & BitmapFont số (8 tàu, 3 power-up, đạn, quái, Boss, nền, hiệu ứng)
     shipShape.ts           # Hàm vẽ 8 hình dáng tàu phong cách giáp phân mảng + lõi trắng
     enemyShape.ts          # Hàm vẽ 5 hình quái vector phân mảng + viền neon (gồm Hình chữ nhật tường chắn)
     formulas.ts            # Công thức thuần (sát thương, CDR soft lock, EXP, HP quái, rút gọn số) + test

@@ -54,7 +54,7 @@ export class SoundManager {
   private isInGameRun = false;
   private musicBlend = 0; // 0 = underscore, 1 = normal
   private lastMusicTick = 0;
-  private lastSyncCheck = 0;
+  private syncTimerId: number | null = null;
   private rafId: number | null = null;
   private playbackMode: "repeat" | "sequential" = "repeat";
   private onTrackChangeCallback: ((track: MusicTrack) => void) | null = null;
@@ -679,7 +679,25 @@ export class SoundManager {
       this.stopMusicLoop();
       return;
     }
-    if (this.rafId !== null) return;
+    if (this.syncTimerId === null) {
+      this.syncTimerId = window.setInterval(() => {
+        if (!this.musicActive || this.musicPaused || this.isSingleStem) {
+          this.stopMusicLoop();
+          return;
+        }
+        if (this.normalAudio?.paused && this.normalAudio.readyState >= 3) {
+          this.normalAudio.play().catch(() => {});
+        }
+        if (this.underscoreAudio?.paused && this.underscoreAudio.readyState >= 3) {
+          this.underscoreAudio.play().catch(() => {});
+        }
+        this.syncTracks(true);
+      }, 500);
+    }
+
+    const targetBlend = this.isBossMusic ? 1 : 0;
+    if (this.musicBlend === targetBlend || this.rafId !== null) return;
+
     this.lastMusicTick = performance.now();
     const tick = (now: number) => {
       if (!this.musicActive || this.musicPaused || this.isSingleStem) {
@@ -690,29 +708,22 @@ export class SoundManager {
       const dtMs = Math.min(100, Math.max(0, now - this.lastMusicTick));
       this.lastMusicTick = now;
 
-      const targetBlend = this.isBossMusic ? 1 : 0;
-      if (this.musicBlend !== targetBlend) {
+      const desiredBlend = this.isBossMusic ? 1 : 0;
+      if (this.musicBlend !== desiredBlend) {
         const step = this.crossfadeMs > 0 ? dtMs / this.crossfadeMs : 1;
-        if (this.musicBlend < targetBlend) {
-          this.musicBlend = Math.min(targetBlend, this.musicBlend + step);
+        if (this.musicBlend < desiredBlend) {
+          this.musicBlend = Math.min(desiredBlend, this.musicBlend + step);
         } else {
-          this.musicBlend = Math.max(targetBlend, this.musicBlend - step);
+          this.musicBlend = Math.max(desiredBlend, this.musicBlend - step);
         }
         this.applyMusicVolumes();
       }
 
-      if (now - this.lastSyncCheck >= 500) {
-        this.lastSyncCheck = now;
-        if (this.normalAudio?.paused && this.normalAudio.readyState >= 3) {
-          this.normalAudio.play().catch(() => {});
-        }
-        if (this.underscoreAudio?.paused && this.underscoreAudio.readyState >= 3) {
-          this.underscoreAudio.play().catch(() => {});
-        }
-        this.syncTracks(true);
+      if (this.musicBlend !== desiredBlend) {
+        this.rafId = requestAnimationFrame(tick);
+      } else {
+        this.rafId = null;
       }
-
-      this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
   }
@@ -721,6 +732,10 @@ export class SoundManager {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
+    }
+    if (this.syncTimerId !== null) {
+      window.clearInterval(this.syncTimerId);
+      this.syncTimerId = null;
     }
   }
 
@@ -745,7 +760,6 @@ export class SoundManager {
     if (!this.isSingleStem) {
       this.underscoreAudio?.play().catch(() => {});
     }
-    this.lastSyncCheck = performance.now();
     this.startMusicLoop();
     return track;
   }

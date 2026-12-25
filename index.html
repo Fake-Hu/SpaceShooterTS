@@ -78,18 +78,8 @@
           <div id="buffHud" class="buff-hud" hidden></div>
         </header>
 
-        <!-- Màn hình giới thiệu đầu game -->
-        <div id="introScreen" class="overlay intro-overlay active">
-          <div class="intro-card sci-panel">
-            <h2 class="intro-group">CHIẾN CƠ VŨ TRỤ</h2>
-            <p class="intro-course">Nhóm 2 &bull; Nhập môn CNTT</p>
-            <div class="intro-divider"></div>
-            <p class="intro-loading">ĐANG KHỞI ĐỘNG HỆ THỐNG...</p>
-          </div>
-        </div>
-
         <!-- Màn hình Bắt đầu (Menu chính + Hangar chọn tàu) -->
-        <div id="startScreen" class="overlay start-overlay">
+        <div id="startScreen" class="overlay start-overlay active">
           <div class="start-corner-menu">
             <button
               id="startMenuToggleBtn"
@@ -147,7 +137,6 @@
 
           <div class="menu-actions">
             <button id="achOpenBtn" class="btn-secondary btn-compact" type="button">Thành tựu</button>
-            <button id="creditsOpenBtn" class="btn-secondary btn-compact" type="button">Ghi công</button>
           </div>
         </div>
 
@@ -177,34 +166,6 @@
           <h2 class="ach-title">DANH SÁCH CHIẾN CƠ</h2>
           <div id="shipListContainer" class="ship-list-container sci-box"></div>
           <button id="shipListCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
-        </div>
-
-        <!-- Màn hình Ghi công (Credits) -->
-        <div id="creditsScreen" class="overlay">
-          <h2 class="ach-title">GHI CÔNG PHÁT TRIỂN</h2>
-          <div class="credits-panel sci-box">
-            <div class="credit-row">
-              <span class="credit-name">Nguyễn Hoàng Linh</span>
-              <span class="credit-role">Quản lí Workflow AI</span>
-            </div>
-            <div class="credit-row">
-              <span class="credit-name">Trần Huy Hoàng</span>
-              <span class="credit-role">Game Develop</span>
-            </div>
-            <div class="credit-row">
-              <span class="credit-name">Nguyễn Hoàng Hiệp</span>
-              <span class="credit-role">QA, Cân bằng</span>
-            </div>
-            <div class="credit-row">
-              <span class="credit-name">Phạm Việt Đức</span>
-              <span class="credit-role">Publisher</span>
-            </div>
-            <div class="credit-row">
-              <span class="credit-name">Phan Văn Đình Thắng</span>
-              <span class="credit-role">Tổng hợp báo cáo</span>
-            </div>
-          </div>
-          <button id="creditsCloseBtn" class="btn-primary" type="button">QUAY LẠI</button>
         </div>
 
         <!-- Màn hình Chọn màn chơi -->

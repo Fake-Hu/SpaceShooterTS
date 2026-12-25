@@ -2,7 +2,6 @@ import type { ScreenState } from "../types";
 import { getOptionalElement, requireElement } from "./dom";
 
 export class ScreenRouter {
-  readonly introScreen = getOptionalElement<HTMLElement>("introScreen");
   readonly startScreen = requireElement<HTMLElement>("startScreen");
   readonly stageSelectScreen = getOptionalElement<HTMLElement>("stageSelectScreen");
   readonly pauseScreen = requireElement<HTMLElement>("pauseScreen");
@@ -13,45 +12,18 @@ export class ScreenRouter {
   readonly victoryScreen = getOptionalElement<HTMLElement>("victoryScreen");
   readonly achScreen = requireElement<HTMLElement>("achievementsScreen");
   readonly guideScreen = getOptionalElement<HTMLElement>("guideScreen");
-  readonly creditsScreen = getOptionalElement<HTMLElement>("creditsScreen");
   readonly musicScreen = getOptionalElement<HTMLElement>("musicScreen");
   readonly shipListScreen = getOptionalElement<HTMLElement>("shipListScreen");
   readonly changelogScreen = getOptionalElement<HTMLElement>("changelogScreen");
 
   readonly pauseMenuBtn = getOptionalElement<HTMLButtonElement>("pauseMenuBtn");
   readonly canvasContainer = document.querySelector<HTMLElement>(".canvas-container");
-  private activeScreen: ScreenState = "intro";
+  private activeScreen: ScreenState = "start";
 
   constructor() {}
 
   getActiveScreen(): ScreenState {
     return this.activeScreen;
-  }
-
-  playIntroSplash(durationMs = 1800, onDone?: () => void): void {
-    if (!this.introScreen) {
-      this.showScreen("start", false);
-      onDone?.();
-      return;
-    }
-    this.canvasContainer?.classList.remove("is-in-match", "is-playing");
-    if (this.pauseMenuBtn) this.pauseMenuBtn.style.display = "none";
-    this.introScreen.classList.remove("fade-out");
-    this.introScreen.classList.add("active");
-    this.activeScreen = "intro";
-
-    window.setTimeout(() => {
-      this.introScreen?.classList.add("fade-out");
-      this.showScreen("start", false);
-      onDone?.();
-      window.setTimeout(() => {
-        this.introScreen?.classList.remove("active", "fade-out");
-      }, 450);
-    }, durationMs);
-  }
-
-  isIntroActive(): boolean {
-    return this.introScreen?.classList.contains("active") ?? false;
   }
 
   showScreen(state: ScreenState, inMatch?: boolean): void {
@@ -66,7 +38,6 @@ export class ScreenRouter {
     this.victoryScreen?.classList.remove("active");
     this.achScreen.classList.remove("active");
     this.guideScreen?.classList.remove("active");
-    this.creditsScreen?.classList.remove("active");
     this.musicScreen?.classList.remove("active");
     this.shipListScreen?.classList.remove("active");
     this.changelogScreen?.classList.remove("active");
@@ -98,8 +69,6 @@ export class ScreenRouter {
       this.stageSelectScreen?.classList.add("active");
     } else if (state === "guide") {
       this.guideScreen?.classList.add("active");
-    } else if (state === "credits") {
-      this.creditsScreen?.classList.add("active");
     } else if (state === "music") {
       this.musicScreen?.classList.add("active");
     } else if (state === "shipList") {

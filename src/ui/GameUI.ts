@@ -165,17 +165,6 @@ export class GameUI {
       });
     }
 
-    const creditsOpenBtn = getOptionalElement<HTMLButtonElement>("creditsOpenBtn");
-    if (creditsOpenBtn && this.router.creditsScreen) {
-      creditsOpenBtn.addEventListener("click", () => {
-        this.showScreen("credits", false);
-        creditsOpenBtn.blur();
-      });
-      getOptionalElement("creditsCloseBtn")?.addEventListener("click", () => {
-        this.showScreen("start", false);
-      });
-    }
-
     const resetProgressBtn = getOptionalElement<HTMLButtonElement>("resetProgressBtn");
     if (resetProgressBtn) {
       resetProgressBtn.addEventListener("click", () => {
@@ -260,16 +249,6 @@ export class GameUI {
     this.showToast("Đã đặt lại toàn bộ tiến độ về mặc định");
   }
 
-  playIntroSplash(durationMs = 1800): void {
-    this.router.playIntroSplash(durationMs, () => {
-      this.changelog.checkAndShowUpdatePopup();
-    });
-  }
-
-  isIntroActive(): boolean {
-    return this.router.isIntroActive();
-  }
-
   getActiveScreen(): ScreenState {
     return this.router.getActiveScreen();
   }
@@ -285,7 +264,6 @@ export class GameUI {
   isMainMenuIdleReady(): boolean {
     return (
       this.router.getActiveScreen() === "start" &&
-      !this.isIntroActive() &&
       !this.changelog.isUpdatePopupOpen()
     );
   }

@@ -75,7 +75,20 @@ export function powerUpTextureKey(kind: PowerUpKind): string {
 
 const ENEMY_FILL = "rgba(2, 6, 23, 0.85)";
 
-function createCanvasTexture(
+export const BITMAP_FONT_DAMAGE_KEY = "bmp_font_damage";
+export const BITMAP_FONT_HP_KEY = "bmp_font_hp";
+
+const BITMAP_FONT_CHARS = "0123456789.,kKMBT+- ";
+const BITMAP_FONT_SUPERSAMPLE = 2;
+const TEXTURE_SLICE_BUDGET_MS = 8;
+
+type BitmapFontGlyph = Phaser.Types.GameObjects.BitmapText.BitmapFontCharacterData & {
+  xAdvance: number;
+};
+
+let textureBatchQueue: Array<() => void> | null = null;
+
+function buildCanvasTexture(
   scene: Phaser.Scene,
   key: string,
   width: number,
@@ -91,7 +104,161 @@ function createCanvasTexture(
   tex.refresh();
 }
 
-export function generateGameTextures(scene: Phaser.Scene): void {
+function createCanvasTexture(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D) => void
+): void {
+  if (textureBatchQueue) {
+    textureBatchQueue.push(() => buildCanvasTexture(scene, key, width, height, draw));
+    return;
+  }
+  buildCanvasTexture(scene, key, width, height, draw);
+}
+
+// Tạo BitmapFont động từ chính font CSS đã nạp để BitmapText vẽ số sát thương & HP quái không phải
+// dựng lại Canvas 2D / upload texture lên GPU mỗi lần đổi số.
+function createNumericBitmapFont(
+  scene: Phaser.Scene,
+  key: string,
+  fontFamily: string,
+  fontSizePx: number,
+  strokeThickness: number
+): void {
+  if (scene.cache.bitmapFont.exists(key)) return;
+
+  const scale = BITMAP_FONT_SUPERSAMPLE;
+  const renderSize = Math.round(fontSizePx * scale);
+  const strokeW = strokeThickness * scale;
+  const pad = Math.ceil(strokeW) + 4;
+  const gutter = 2;
+  const fontCss = `bold ${renderSize}px ${fontFamily}`;
+
+  const measureCanvas = document.createElement("canvas");
+  const measureCtx = measureCanvas.getContext("2d");
+  if (!measureCtx) return;
+  measureCtx.font = fontCss;
+
+  const glyphMeta: Array<{ ch: string; code: number; advance: number; width: number }> = [];
+  let totalWidth = 0;
+  for (let i = 0; i < BITMAP_FONT_CHARS.length; i++) {
+    const ch = BITMAP_FONT_CHARS[i];
+    const measured = Math.ceil(measureCtx.measureText(ch).width);
+    const advance = ch === " " ? Math.max(measured, Math.ceil(renderSize * 0.3)) : Math.max(1, measured);
+    const width = advance + pad * 2;
+    glyphMeta.push({ ch, code: ch.charCodeAt(0), advance, width });
+    totalWidth += width + gutter;
+  }
+
+  const atlasW = Math.max(1, totalWidth);
+  const atlasH = Math.ceil(renderSize * 1.45) + pad * 2;
+  const tex = scene.textures.createCanvas(key, atlasW, atlasH);
+  if (!tex) return;
+
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, atlasW, atlasH);
+  ctx.font = fontCss;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+
+  const chars: Record<number, BitmapFontGlyph> = {};
+  const midY = atlasH / 2;
+  let cursorX = 0;
+
+  for (const g of glyphMeta) {
+    if (g.ch !== " ") {
+      if (strokeW > 0) {
+        ctx.strokeStyle = "#020617";
+        ctx.lineWidth = strokeW;
+        ctx.strokeText(g.ch, cursorX + pad, midY);
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(g.ch, cursorX + pad, midY);
+    }
+
+    chars[g.code] = {
+      x: cursorX,
+      y: 0,
+      width: g.width,
+      height: atlasH,
+      centerX: Math.floor(g.width / 2),
+      centerY: Math.floor(atlasH / 2),
+      xOffset: -pad,
+      yOffset: 0,
+      xAdvance: g.advance,
+      data: {},
+      kerning: {},
+      u0: cursorX / atlasW,
+      v0: 1,
+      u1: (cursorX + g.width) / atlasW,
+      v1: 0
+    };
+    cursorX += g.width + gutter;
+  }
+
+  tex.refresh();
+  const data: Phaser.Types.GameObjects.BitmapText.BitmapFontData = {
+    font: key,
+    size: renderSize,
+    lineHeight: atlasH,
+    retroFont: false,
+    chars
+  };
+  scene.cache.bitmapFont.add(key, { data, texture: key, frame: null, fromAtlas: false });
+}
+
+function nextAnimationFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
+// Tạo toàn bộ texture theo từng lát ~8ms mỗi khung hình để không làm khựng main thread lúc mới vào game.
+export async function generateGameTexturesAsync(scene: Phaser.Scene): Promise<void> {
+  const queue: Array<() => void> = [];
+  textureBatchQueue = queue;
+  try {
+    generateGameTextures(scene);
+    const dn = GAME_CONFIG.DAMAGE_NUMBER;
+    queue.push(() =>
+      createNumericBitmapFont(
+        scene,
+        BITMAP_FONT_DAMAGE_KEY,
+        GAME_CONFIG.FONT.NUMBER,
+        dn.FONT_PX,
+        dn.STROKE_PX + 1
+      )
+    );
+    queue.push(() =>
+      createNumericBitmapFont(
+        scene,
+        BITMAP_FONT_HP_KEY,
+        GAME_CONFIG.FONT.NUMBER_CONDENSED,
+        GAME_CONFIG.ENEMY.HP_LABEL_FONT_PX,
+        3
+      )
+    );
+  } finally {
+    textureBatchQueue = null;
+  }
+
+  let idx = 0;
+  while (idx < queue.length) {
+    const sliceStart = performance.now();
+    do {
+      queue[idx++]();
+    } while (idx < queue.length && performance.now() - sliceStart < TEXTURE_SLICE_BUDGET_MS);
+    if (idx < queue.length) {
+      await nextAnimationFrame();
+    }
+  }
+}
+
+function generateGameTextures(scene: Phaser.Scene): void {
   // 1. 8 mẫu phi thuyền người chơi (giáp phân mảng Nova Drift + lõi trắng)
   const player = GAME_CONFIG.PLAYER;
   const playerPad = player.TEXTURE_PAD;

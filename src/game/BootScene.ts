@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../config";
-import { generateGameTextures } from "./textures";
+import { generateGameTexturesAsync } from "./textures";
 
 // Chờ nạp xong mọi font face đã khai báo trong style.css trước khi tạo scene (Phaser Text không tự vẽ lại khi font về muộn).
 // Nạp trực tiếp từng FontFace nên không phụ thuộc vào việc trình duyệt ghép weight/unicode-range.
@@ -96,9 +96,11 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     patchSafeApplyTint(this);
-    void loadGameFonts().then(() => {
-      generateGameTextures(this);
-      this.scene.start("GameScene");
-    });
+    void loadGameFonts()
+      .then(() => generateGameTexturesAsync(this))
+      .then(() => {
+        if (!this.scene.isActive("BootScene")) return;
+        this.scene.start("GameScene");
+      });
   }
 }

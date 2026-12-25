@@ -1,6 +1,6 @@
 # SpaceShooterTS: hướng dẫn cho mọi agent
 
-Hai agent (Claude, Antigravity) và chủ dự án cùng làm trên repo này. File này là nguồn duy nhất về **quy tắc làm việc và kiến trúc code**. Trả lời chủ dự án bằng **tiếng Việt**; tên biến, file, API giữ tiếng Anh. Trần dung lượng: `AGENTS.md` ≤ 12 KB, `docs/STATE.md` ≤ 8 KB, `docs/DESIGN.md` ≤ 25 KB; vượt thì rút gọn trước khi thêm.
+Hai agent (Antigravity, Google AI Studio) và chủ dự án cùng làm trên repo này. File này là nguồn duy nhất về **quy tắc làm việc và kiến trúc code**. Trả lời chủ dự án bằng **tiếng Việt**; tên biến, file, API giữ tiếng Anh. Trần dung lượng: `AGENTS.md` ≤ 12 KB, `docs/STATE.md` ≤ 8 KB, `docs/DESIGN.md` ≤ 25 KB; vượt thì rút gọn trước khi thêm.
 
 ## 1. Đọc gì
 
@@ -41,7 +41,7 @@ Quota có thể hết bất cứ lúc nào, nên:
 ## 5. Kiểm tra
 
 - **Antigravity** chạy: `npm run typecheck && npm run lint && npm run knip`, rồi `npm run build`. Không tự chạy `npm test` hay `npm run check` trừ khi chủ dự án yêu cầu. Sau đó chơi thử một ván: bắt đầu, tới Boss Wave, tạm dừng/tiếp tục, về menu, không có lỗi console mới.
-- **Claude** chỉ đọc và sửa file qua Filesystem, không chạy được npm, git hay game; **chủ dự án tự test**. Không bao giờ nói "đã pass": ghi "chưa chạy kiểm tra". Cuối mỗi lượt báo: file đã đổi và lý do; lệnh chủ dự án nên chạy; bước test tay cụ thể. Khi chủ dự án dán lỗi hay output console thì sửa trong đúng phạm vi cũ.
+- **Google AI Studio**: nếu có terminal thì chạy cùng lệnh như Antigravity; nếu không chạy được npm/game thì ghi rõ "chưa chạy kiểm tra" kèm lệnh và bước test tay cho chủ dự án.
 
 ## 6. Kiến trúc (cập nhật theo code)
 
@@ -49,13 +49,13 @@ Quota có thể hết bất cứ lúc nào, nên:
 - **Dữ liệu chung**: `src/config.ts` (`GAME_CONFIG`, gồm `SKILLS`, `POWERUPS`, `DEV_GRANT_SKILLS` mặc định `[]`); `src/types.ts` (kiểu dùng chung); `src/data/` (`achievements`, `enemies`, `passives`, `ships`, `skills`, `stages`, `waves`; chỉ dữ liệu).
 - **`src/core/storage.ts`**: nơi **duy nhất** chạm `localStorage`; mọi key ở `STORAGE_KEYS`. **Không bao giờ đổi tên key đã có** (mất điểm và thành tựu của người chơi). `SHIP`, `DEV_MODE`, `STAGE_RECORDS` được dùng; key điểm cao, bảng xếp hạng, tên cuối giữ nguyên không dùng.
 - **`src/game/`**:
-  - `BootScene.ts`: chờ font (`@font-face` trong `style.css`, timeout `GAME_CONFIG.FONT.LOAD_TIMEOUT_MS`), gọi `generateGameTextures`, vá `ApplyTint` tránh `0/0 = NaN` nền đen, vào `GameScene`.
-  - `textures.ts`, `shipShape.ts`, `enemyShape.ts`: tạo texture bằng code (8 tàu `ship_player_<id>`, 5 quái gồm `rectangle`, 3 power-up `powerup_*`, nền Màn 1/Màn 2, hiệu ứng). `PhaserBackground.ts`: nền theo màn (sao, tinh vân, hành tinh, dải ánh sao trôi Màn 2).
+  - `BootScene.ts`: chờ font (`@font-face` trong `style.css`, timeout `GAME_CONFIG.FONT.LOAD_TIMEOUT_MS`), gọi `generateGameTexturesAsync` (chia lát ~8ms/frame), vá `ApplyTint` tránh `0/0 = NaN` nền đen, vào `GameScene`.
+  - `textures.ts`, `shipShape.ts`, `enemyShape.ts`: tạo texture bằng code (8 tàu `ship_player_<id>`, 5 quái gồm `rectangle`, 3 power-up `powerup_*`, nền Màn 1/Màn 2, hiệu ứng, 2 `BitmapFont` số `BITMAP_FONT_DAMAGE_KEY`/`BITMAP_FONT_HP_KEY`). `PhaserBackground.ts`: nền theo màn (sao, tinh vân, hành tinh, dải ánh sao trôi Màn 2).
   - `formulas.ts`: hàm thuần (`resolveSkillStats` gom hiệu ứng + Quân Đội + Bom Nalpal + CDR chung, `isStageUnlocked`); đổi/thêm công thức thì thêm test ở `formulas.test.ts`.
   - `GameScene.ts`: **chỉ điều phối**: vòng đời scene, `gameState` (gồm `"victory"`), `menuIdleMs` (cho `relax_menu`, chỉ tăng khi không mở modal), hit-stop khi hạ Boss, Bloom (`ParallelFilters`, `STORAGE_KEYS.BLOOM`), Dev Mode (`STORAGE_KEYS.DEV_MODE`), lưu kỷ lục màn (`recordStageRun`), API cho UI.
   - `systems/` (một việc mỗi file, đều có `reset()`): `GameContext` (`selectedShip`, `selectedStage`, `gameMode`, `runKills`, `atkBoostUntil`, `powerupInvincibleUntil`, `devGodMode`, `ownedSkills`, ...), `PlayerSystem` (texture theo tàu, hào quang bất tử, `handleHit`), `EnemySystem` (gồm `rectangle` dừng giữa map làm tường, bỏ qua tách/va chạm giữa quái), `BossSystem`, `SpawnSystem` (Spawner 3 tầng theo màn `getStageEnemyBags`/`getStageFormatWaves`/`getCachedStageBossWaves` + Endless + `jumpToMinute`/`forceBossWave`), `CollisionSystem` (va chạm gốc 20, đạn gốc 15), `DamageSystem`, `SkillSystem` (×1,1 ST kỹ năng tàu, `sharedCdrRaw`, 8 chiêu ở `systems/skills/`), `EffectsSystem`, `HudOverlay`, `StatsSystem`, `CardSystem`, `ExpOrbSystem`, `PowerUpSystem`, `LevelUpSystem`.
   - Bất biến: `EnemySystem.damage()`/`release()` là cách duy nhất làm quái bị thương/thu hồi; `DamageSystem.hitEnemy()`/`hitBoss()` là nơi duy nhất gây sát thương; `PlayerSystem.handleHit` trả `"damaged" | "dodged" | "ignored"`; quái chỉ chết khi va chạm nếu trả `"damaged"`. Khi chọn thẻ game ở `paused` (`pauseForLevelUp`), `resumeGame` bị chặn bởi `LevelUpSystem.isOpen()`.
-- **`src/ui/`**: `GameUI` (HUD, Buff HUD, Pause 2 tab, bấm `Atk` xem `+N Atk cộng thêm`, tóm tắt thắng/thua + nút Chơi Vô tận, `resetAllProgress`, `toggleShake`), `screens.ts` (toggle `.is-in-match`, `stageSelect`, `isIntroActive`, `getActiveScreen`), `controls.ts` (Hangar 8 tàu, thanh bài đang phát, kho nhạc menu 1 nút `Phát`, menu góc `☰`, Chọn Màn 1/2, Cài đặt gồm Rung màn hình, Dev Tools, xử lý `Esc`/`P`), `changelogPanel.ts`, `achievementsPanel.ts`, `AchievementManager.ts` (12 thành tựu), `dom.ts`.
+- **`src/ui/`**: `GameUI` (HUD, Buff HUD, Pause 2 tab, bấm `Atk` xem `+N Atk cộng thêm`, tóm tắt thắng/thua + nút Chơi Vô tận, `resetAllProgress`, `toggleShake`), `screens.ts` (toggle `.is-in-match`, `stageSelect`, `getActiveScreen`), `controls.ts` (Hangar 8 tàu, thanh bài đang phát, kho nhạc menu 1 nút `Phát`, menu góc `☰`, Chọn Màn 1/2, Cài đặt gồm Rung màn hình, Dev Tools, xử lý `Esc`/`P`), `changelogPanel.ts`, `achievementsPanel.ts`, `AchievementManager.ts` (12 thành tựu), `dom.ts`.
 - **`src/audio/sound.ts`**: `SoundManager`: nhạc 1-stem (`public/audio/menu/`, `playMenuTrack`) & 2-stem `normal`/`underscore` crossfade (`public/audio/tracks/`), mở khóa `pointerdown`/`click`/`touchend`/`keydown`, preload stem (`warmRunMusic`), `public/sw.js` bỏ qua audio/Range.
 - **Input**: kéo chuột/cảm ứng tương đối (1 pointer); giữ pointer = bắn; tự bắn bật/tắt ở Cài đặt. Bàn phím: WASD/mũi tên, Space bắn, `F` tự bắn, `M` tiếng (chỉ khi `playing`), `P`/`Esc` tạm dừng/đóng modal.
 
@@ -66,6 +66,7 @@ Quota có thể hết bất cứ lúc nào, nên:
 - **DOM**: ghi kiểu dirty-check, chỉ ghi khi giá trị đổi (xem `HudOverlay.syncDomHUD`).
 - **Collider**: đăng ký một lần; nếu phải tạo theo spawn thì giữ tham chiếu và `destroy()` khi dọn.
 - **Tách trách nhiệm**: mô phỏng ở `game/systems`, màn hình ở `ui/`, lưu trữ ở `core/storage.ts`, hằng số ở `config.ts`, toán thuần ở `formulas.ts`. Tránh import vòng giữa systems; chia sẻ qua `GameContext` hoặc callback. File tập trung (dưới ~400 dòng); `GameScene` phình thì chuyển logic vào system.
+- **Hiệu năng**: chữ/số đổi liên tục (số sát thương, HP quái) phải dùng `BitmapText` (`BITMAP_FONT_*`), tránh gọi `Text.setText/setColor/setStroke` hàng loạt trong 1 frame; texture mới đi qua `createCanvasTexture` (chia lát ~8ms lúc boot); vòng $O(N^2)$ phải lọc AABB/`distSq` trước `Math.sqrt`; không chạy RAF phụ liên tục ngoài Phaser (chỉ bật khi crossfade) và không nạp nhạc đồng bộ lúc boot.
 - **TypeScript** `strict`: không biến/tham số thừa, không `any` vô cớ, không export thừa (Knip).
 
 ## 8. Thêm tính năng (checklist)

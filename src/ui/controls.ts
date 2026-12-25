@@ -633,7 +633,6 @@ export function setupMenuControls(
     } else if (
       activeScreen === "changelog" ||
       activeScreen === "guide" ||
-      activeScreen === "credits" ||
       activeScreen === "achievements" ||
       activeScreen === "shipList" ||
       activeScreen === "stageSelect"

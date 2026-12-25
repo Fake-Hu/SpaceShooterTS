@@ -11,15 +11,15 @@ import {
   formatCompactNumber,
   turnToward
 } from "../formulas";
-import { enemyTextureKey, enemyWarnTextureKey } from "../textures";
+import { BITMAP_FONT_HP_KEY, enemyTextureKey, enemyWarnTextureKey } from "../textures";
 import type { EnemyData, GameContext } from "./GameContext";
 
 export class EnemySystem {
   private readonly scene: Phaser.Scene;
   private readonly ctx: GameContext;
   readonly group: Phaser.Physics.Arcade.Group;
-  // Nhãn HP: mỗi sprite trong pool giữ một Text suốt đời (tạo lần đầu sprite xuất hiện, sau đó tái sử dụng).
-  private readonly hpLabels = new Map<Phaser.Physics.Arcade.Sprite, Phaser.GameObjects.Text>();
+  // Nhãn HP: mỗi sprite trong pool giữ một BitmapText suốt đời (không vẽ lại Canvas 2D khi đổi HP).
+  private readonly hpLabels = new Map<Phaser.Physics.Arcade.Sprite, Phaser.GameObjects.BitmapText>();
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -416,7 +416,10 @@ export class EnemySystem {
         if (!otherData) continue;
         // Hình chữ nhật cho phép quái khác xuyên qua; chỉ né chồng với Hình chữ nhật khác ngay mép sinh.
         if ((shape === "rectangle") !== (otherData.shape === "rectangle")) continue;
-        if (Math.hypot(other.x - x, other.y - y) < this.minDistance(shape, otherData.shape)) {
+        const minDist = this.minDistance(shape, otherData.shape);
+        const dx = other.x - x;
+        const dy = other.y - y;
+        if (dx * dx + dy * dy < minDist * minDist) {
           free = false;
           break;
         }
@@ -427,34 +430,37 @@ export class EnemySystem {
   }
 
   // Quái không đè nhau: mỗi frame hai quái quá gần nhau bị đẩy ra theo đường nối hai tâm (dịch vị trí, không đổi
-  // pha hay vận tốc). Không cấp phát mới; chỉ duyệt mảng children của pool.
+  // pha hay vận tốc). Không cấp phát mới; lọc nhanh AABB + bình phương khoảng cách trước khi gọi Math.sqrt.
   private separateEnemies(dtMs: number): void {
     const cfg = GAME_CONFIG.ENEMY.SEPARATION;
     const dtFactor = dtMs / GAME_CONFIG.PHYSICS.FRAME_MS;
     const strength = Math.min(1, cfg.STRENGTH * dtFactor);
     const maxStep = cfg.MAX_PUSH_PX * dtFactor;
     const children = this.group.getChildren();
+    const len = children.length;
 
-    for (let i = 0; i < children.length; i++) {
+    for (let i = 0; i < len; i++) {
       const a = children[i] as Phaser.Physics.Arcade.Sprite;
       if (!a.active) continue;
       const dataA = a.getData("enemy") as EnemyData | undefined;
       if (!dataA || dataA.shape === "rectangle") continue;
-      for (let j = i + 1; j < children.length; j++) {
+      for (let j = i + 1; j < len; j++) {
         const b = children[j] as Phaser.Physics.Arcade.Sprite;
         if (!b.active) continue;
         const dataB = b.getData("enemy") as EnemyData | undefined;
         if (!dataB || dataB.shape === "rectangle") continue;
 
+        const minDist = this.minDistance(dataA.shape, dataB.shape);
         let dx = b.x - a.x;
+        if (dx >= minDist || dx <= -minDist) continue;
         let dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        const push = calculateSeparationPush(
-          dist,
-          this.minDistance(dataA.shape, dataB.shape),
-          strength,
-          maxStep
-        );
+        if (dy >= minDist || dy <= -minDist) continue;
+
+        const distSq = dx * dx + dy * dy;
+        if (distSq >= minDist * minDist) continue;
+
+        const dist = Math.sqrt(distSq);
+        const push = calculateSeparationPush(dist, minDist, strength, maxStep);
         if (push === 0) continue;
 
         if (dist < 0.001) {
@@ -552,20 +558,13 @@ export class EnemySystem {
     let label = this.hpLabels.get(enemy);
     if (!label) {
       label = this.scene.add
-        .text(spawnX, spawnY, "", {
-          fontFamily: GAME_CONFIG.FONT.NUMBER_CONDENSED,
-          fontSize: `${cfg.HP_LABEL_FONT_PX}px`,
-          fontStyle: "bold",
-          color: "#ffffff",
-          stroke: "#020617",
-          strokeThickness: 3
-        })
+        .bitmapText(spawnX, spawnY, BITMAP_FONT_HP_KEY, "", cfg.HP_LABEL_FONT_PX)
         .setOrigin(0.5)
         .setDepth(6);
       this.hpLabels.set(enemy, label);
     }
-    const labelColor = tier === "super" ? "#fca5a5" : tier === "elite" ? "#d8b4fe" : "#ffffff";
-    label.setColor(labelColor);
+    const labelTint = tier === "super" ? 0xfca5a5 : tier === "elite" ? 0xd8b4fe : 0xffffff;
+    label.setTint(labelTint);
     label.setText(formatCompactNumber(hp));
     label.setScale(1);
     label.setPosition(spawnX, spawnY + cfg.HP_LABEL_OFFSET_Y[shape]);

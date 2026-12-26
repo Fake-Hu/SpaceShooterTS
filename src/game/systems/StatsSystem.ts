@@ -58,7 +58,7 @@ export class StatsSystem {
     return calculateEffectiveAtk(this.stats.baseAtk, this.getEffectiveAtkBonus());
   }
 
-  // Ở 4 cấp đầu nhận thêm +200% hiệu suất EXP (tổng ×3 EXP gốc) để qua các cấp đầu nhanh hơn.
+  // Ở 2 cấp đầu nhận thêm +200% hiệu suất EXP (tổng ×3 EXP gốc) để qua các cấp đầu nhanh hơn.
   getEffectiveExpEfficiency(playerLevel: number): number {
     return (
       this.stats.expEfficiency +

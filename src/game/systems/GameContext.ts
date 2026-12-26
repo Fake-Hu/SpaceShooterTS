@@ -56,6 +56,12 @@ export interface EnemyData {
   centerDrift: boolean;
   // Tắt khi Format Wave hoặc Boss Wave bắt đầu (quái lẻ cũ / quái đội hình rời mép thì tái chế thay vì vòng lại).
   wrapEnabled: boolean;
+  // Khống chế (Bất động & Làm chậm theo simTime; Boss không đi qua EnemySystem nên miễn nhiễm mặc định).
+  immobilizeUntil: number;
+  slowUntil: number;
+  slowMultiplier: number;
+  appliedSpeedFactor: number;
+  ccTint: number;
 }
 
 interface BossData {
@@ -108,6 +114,7 @@ export interface GameContext {
   atkBoostUntil: number;
   powerupInvincibleUntil: number;
   devGodMode: boolean;
+  devNoLevelUp: boolean;
 
   bossSprite: Phaser.Physics.Arcade.Sprite | null;
   bossData: BossData | null;
@@ -162,6 +169,7 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     atkBoostUntil: 0,
     powerupInvincibleUntil: 0,
     devGodMode: false,
+    devNoLevelUp: false,
     bossSprite: null,
     bossData: null,
     bossCount: 0,

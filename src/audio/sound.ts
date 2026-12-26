@@ -23,6 +23,9 @@ type BlastSoundVariant = "detonator" | "bomb" | "thermo" | "fireworks" | "flare"
 type WingmanSoundVariant = "normal" | "fusion" | "swarm";
 type ArtillerySoundVariant = "lock" | "impact" | "napalm" | "rapid";
 type FlashShockSoundVariant = "normal" | "horizon" | "obliterate" | "heavenFall";
+type CelestialSoundVariant = "normal" | "crystal" | "memoryRain" | "fadingTears";
+type HeatWaveSoundVariant = "normal" | "frost" | "radiation" | "solarWind";
+type ScorchFlameSoundVariant = "normal" | "blazing" | "gas" | "raging";
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -1080,6 +1083,60 @@ export class SoundManager {
     }
     this.playNoiseBurst(0.2, 2000, 380, 0.065, "bandpass");
     this.playTone("sine", 620 * p, 1240 * p, 0.17, 0.052);
+  }
+
+  playSkillCelestial(variant: CelestialSoundVariant): void {
+    if (!this.canPlaySfx("skill_celestial", 38)) return;
+    const p = this.jitter(0.08);
+    if (variant === "crystal") {
+      this.playTone("sine", 980 * p, 1480 * p, 0.09, 0.045);
+      this.playTone("triangle", 520 * p, 180 * p, 0.1, 0.04);
+      return;
+    }
+    if (variant === "memoryRain") {
+      this.playTone("sine", 1180 * p, 660 * p, 0.14, 0.048);
+      this.playTone("triangle", 880 * p, 440 * p, 0.12, 0.032, 0.03);
+      return;
+    }
+    if (variant === "fadingTears") {
+      this.playNoiseBurst(0.14, 1300, 170, 0.065);
+      this.playTone("sawtooth", 310 * p, 95 * p, 0.12, 0.042);
+      return;
+    }
+    this.playNoiseBurst(0.11, 1450, 210, 0.055);
+    this.playTone("triangle", 420 * p, 120 * p, 0.095, 0.04);
+  }
+
+  playSkillHeatWave(variant: HeatWaveSoundVariant): void {
+    if (!this.canPlaySfx("skill_heatwave", 65)) return;
+    const p = this.jitter(0.06);
+    if (variant === "frost") {
+      this.playNoiseBurst(0.22, 2400, 620, 0.062, "bandpass");
+      this.playTone("sine", 860 * p, 420 * p, 0.16, 0.048);
+      return;
+    }
+    if (variant === "solarWind") {
+      this.playNoiseBurst(0.32, 1600, 180, 0.11);
+      this.playTone("sawtooth", 260 * p, 72 * p, 0.28, 0.07);
+      return;
+    }
+    this.playNoiseBurst(0.18, 1750, 320, variant === "radiation" ? 0.065 : 0.075, "bandpass");
+    this.playTone("sawtooth", 340 * p, 120 * p, 0.15, 0.045);
+  }
+
+  playSkillScorchFlame(variant: ScorchFlameSoundVariant): void {
+    if (!this.canPlaySfx("skill_flame", 48)) return;
+    const p = this.jitter(0.09);
+    if (variant === "raging") {
+      this.playNoiseBurst(0.14, 1050, 240, 0.078);
+      this.playTone("sawtooth", 190 * p, 95 * p, 0.1, 0.042);
+      return;
+    }
+    if (variant === "gas") {
+      this.playNoiseBurst(0.11, 1650, 480, 0.058, "bandpass");
+      return;
+    }
+    this.playNoiseBurst(0.11, 1150, 290, variant === "blazing" ? 0.065 : 0.054);
   }
 
   // ===== Âm trúng đòn & hạ địch theo cỡ sát thương / bậc quái (không âm chí mạng) =====

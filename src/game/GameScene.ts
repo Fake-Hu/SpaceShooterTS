@@ -316,6 +316,7 @@ export class GameScene extends Phaser.Scene {
     setString(STORAGE_KEYS.DEV_MODE, this.devMode ? "on" : "off");
     if (!this.devMode && this.ctx) {
       this.ctx.devGodMode = false;
+      this.ctx.devNoLevelUp = false;
     }
     return this.devMode;
   }
@@ -325,6 +326,7 @@ export class GameScene extends Phaser.Scene {
     setString(STORAGE_KEYS.DEV_MODE, this.devMode ? "on" : "off");
     if (!this.devMode && this.ctx) {
       this.ctx.devGodMode = false;
+      this.ctx.devNoLevelUp = false;
     }
     return this.devMode;
   }
@@ -336,6 +338,13 @@ export class GameScene extends Phaser.Scene {
     return this.ctx.devGodMode;
   }
 
+  toggleDevNoLevelUp(): boolean {
+    if (!this.devMode || !this.ctx) return false;
+    this.ctx.devNoLevelUp = !this.ctx.devNoLevelUp;
+    this.hud?.syncDomHUD(true);
+    return this.ctx.devNoLevelUp;
+  }
+
   devLevelUp(): number {
     if (!this.devMode || !this.ctx) return 0;
     const c = this.ctx;
@@ -343,7 +352,7 @@ export class GameScene extends Phaser.Scene {
     const need = Math.max(1, c.expToNext - c.playerExp);
     const effMul = 1 + c.stats.getEffectiveExpEfficiency(c.playerLevel);
     const rawBase = Math.ceil(need / Math.max(0.1, effMul));
-    this.levelUpSystem.gainExp(rawBase);
+    this.levelUpSystem.gainExp(rawBase, true);
     this.hud.syncDomHUD(true);
     return c.levelUpQueue;
   }
@@ -490,6 +499,7 @@ export class GameScene extends Phaser.Scene {
       sharedCdrRaw: c.stats.sharedCdrRaw,
       effectiveSharedCdrRaw: c.stats.getEffectiveSharedCdrRaw(),
       devGodMode: c.devGodMode,
+      devNoLevelUp: c.devNoLevelUp,
       skills,
       passives
     };
@@ -523,6 +533,7 @@ export class GameScene extends Phaser.Scene {
     this.spaceBg.reset(targetStage);
     c.stats.reset();
     c.devGodMode = false;
+    c.devNoLevelUp = false;
     c.runKills = 0;
     this.playerSystem.initRun();
 

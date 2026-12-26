@@ -43,7 +43,10 @@ export const SKILL_IDS: readonly SkillId[] = [
   "electricShock",
   "sniperShot",
   "artillerySupport",
-  "flashShock"
+  "flashShock",
+  "celestialBody",
+  "heatWave",
+  "scorchFlame"
 ];
 
 export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
@@ -530,6 +533,180 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
               { text: "Kích cỡ −50%", tone: "debuff" }
             ],
             effect: { cdrRaw: 0.4, damageBonus: 0.25, sizeBonus: -0.5 }
+          }
+        ]
+      }
+    }
+  },
+
+  celestialBody: {
+    id: "celestialBody",
+    name: "Thiên Thể",
+    summary: "Gọi mưa thiên thể rơi xuống điểm ngẫu nhiên gây nổ vùng (200% Atk, hồi chiêu 6s).",
+    maxLevel: 7,
+    baseDamageMul: 2.0,
+    baseCooldownSec: 6.0,
+    baseQuantity: 20,
+    milestoneLevels: [7],
+    levels: {
+      2: { desc: "Số lượng +7", effect: { quantityAdd: 7 } },
+      3: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      4: { desc: "Hồi chiêu −20%", effect: { cdrRaw: 0.2 } },
+      5: { desc: "Số lượng +7", effect: { quantityAdd: 7 } },
+      6: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      7: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "crystal",
+            name: "Tinh Thể",
+            desc: "Làm bất động mục tiêu 1s khi trúng đòn; Số lượng +30%, Phạm vi nổ +20%.",
+            lines: [
+              { text: "Làm bất động mục tiêu 1s khi trúng đòn", tone: "mechanic" },
+              { text: "Số lượng +30%", tone: "buff" },
+              { text: "Phạm vi nổ +20%", tone: "buff" }
+            ],
+            effect: { quantityMul: 1.3, rangeBonus: 0.2 }
+          },
+          {
+            id: "memoryRain",
+            name: "Mưa Kí Ức",
+            desc: "Tốc độ rơi chậm một nửa; Sát thương ×2,5, Phạm vi nổ +30%, Hồi chiêu −60%, Số lượng −50%, Giãn cách chuỗi ×2,5.",
+            lines: [
+              { text: "Tốc độ rơi của Thiên Thể chậm một nửa", tone: "mechanic" },
+              { text: "Hệ số sát thương ×2,5", tone: "buff" },
+              { text: "Phạm vi nổ +30%", tone: "buff" },
+              { text: "Giảm hồi chiêu 60%", tone: "buff" },
+              { text: "Số lượng −50%", tone: "debuff" },
+              { text: "Thời gian giãn cách chuỗi ×2,5", tone: "debuff" }
+            ],
+            effect: { damageFactor: 2.5, rangeBonus: 0.3, cdrRaw: 0.6, quantityMul: 0.5 }
+          },
+          {
+            id: "fadingTears",
+            name: "Lệ Tàn",
+            desc: "Rơi 5 mảnh mỗi lần, mỗi lần rơi +20% Phạm vi nổ và Sát thương; Hồi chiêu +20%, Giãn cách chuỗi ×3.",
+            lines: [
+              { text: "Rơi 5 mảnh mỗi đợt, mỗi đợt tiếp +20% phạm vi nổ và sát thương", tone: "mechanic" },
+              { text: "Hồi chiêu +20% (chậm hơn)", tone: "debuff" },
+              { text: "Thời gian giãn cách chuỗi ×3", tone: "debuff" }
+            ],
+            effect: { cooldownSlow: 0.2 }
+          }
+        ]
+      }
+    }
+  },
+
+  heatWave: {
+    id: "heatWave",
+    name: "Sóng Nhiệt",
+    summary: "Phóng chuỗi sóng nhiệt quét chéo ngang màn hình (200% Atk, hồi chiêu 9s).",
+    maxLevel: 7,
+    baseDamageMul: 2.0,
+    baseCooldownSec: 9.0,
+    baseQuantity: 8,
+    milestoneLevels: [7],
+    levels: {
+      2: { desc: "Số lượng +3", effect: { quantityAdd: 3 } },
+      3: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      4: { desc: "Hồi chiêu −25%", effect: { cdrRaw: 0.25 } },
+      5: { desc: "Số lượng +3", effect: { quantityAdd: 3 } },
+      6: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      7: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "frost",
+            name: "Hàn Băng",
+            desc: "Để lại dải khí lạnh 3,5s làm chậm 25% tốc độ địch nơi sóng quét qua; Sát thương −20%.",
+            lines: [
+              { text: "Tạo dải khí lạnh 3,5s giảm 25% tốc độ di chuyển của địch", tone: "mechanic" },
+              { text: "Sát thương thuộc tính −20%", tone: "debuff" }
+            ],
+            effect: { damageBonus: -0.2 }
+          },
+          {
+            id: "thermalRadiation",
+            name: "Bức Xạ Nhiệt",
+            desc: "Mỗi đợt sinh ngẫu nhiên 100%–170% số lượng sóng; Hồi chiêu −60%, Số lượng −50%, Giãn cách chuỗi ×2.",
+            lines: [
+              { text: "Mỗi đợt sóng sinh ngẫu nhiên từ 100% đến 170% số lượng", tone: "mechanic" },
+              { text: "Giảm hồi chiêu 60%", tone: "buff" },
+              { text: "Số lượng −50%", tone: "debuff" },
+              { text: "Thời gian giãn cách chuỗi ×2", tone: "debuff" }
+            ],
+            effect: { cdrRaw: 0.6, quantityMul: 0.5 }
+          },
+          {
+            id: "solarWind",
+            name: "Gió Mặt Trời",
+            desc: "Hợp nhất thành 1 sóng, Kích cỡ ×2, sát thương ×(1 + 0,4 × số lượng); Sát thương +50%, Hồi chiêu +25%.",
+            lines: [
+              { text: "Hợp nhất thành 1 sóng lớn quét qua màn hình", tone: "mechanic" },
+              { text: "Kích cỡ ×2", tone: "buff" },
+              { text: "Sát thương ×(1 + 0,4 × số lượng Sóng Nhiệt)", tone: "buff" },
+              { text: "Sát thương thuộc tính +50%", tone: "buff" },
+              { text: "Hồi chiêu +25% (chậm hơn)", tone: "debuff" }
+            ],
+            effect: { sizeBonus: 1.0, damageBonus: 0.5, cooldownSlow: 0.25 }
+          }
+        ]
+      }
+    }
+  },
+
+  scorchFlame: {
+    id: "scorchFlame",
+    name: "Lửa Thiêu",
+    summary: "Phun lửa hình nón về phía trước tầm 400 px (120% Atk, hồi chiêu 4s).",
+    maxLevel: 7,
+    baseDamageMul: 1.2,
+    baseCooldownSec: 4.0,
+    baseQuantity: 15,
+    milestoneLevels: [7],
+    levels: {
+      2: { desc: "Số lượng +5", effect: { quantityAdd: 5 } },
+      3: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      4: { desc: "Kích cỡ +15%", effect: { sizeBonus: 0.15 } },
+      5: { desc: "Số lượng +5", effect: { quantityAdd: 5 } },
+      6: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      7: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "blazingFlame",
+            name: "Hoả Diệm",
+            desc: "Sát thương và kích thước tăng +3% với mỗi số lượng tung ra trong đợt; Sát thương +35%.",
+            lines: [
+              { text: "Mỗi số lượng tung ra trong đợt tăng +3% sát thương và kích thước", tone: "mechanic" },
+              { text: "Sát thương thuộc tính +35%", tone: "buff" }
+            ],
+            effect: { damageBonus: 0.35 }
+          },
+          {
+            id: "combustibleGas",
+            name: "Khí Đốt",
+            desc: "Tạo thêm 2 cột lửa phụ gây 60% sát thương chính; Phạm vi +30%, Sát thương +20%, Chiều rộng −35%, Số lượng −30%.",
+            lines: [
+              { text: "Tạo 2 cột lửa phụ gây 60% sát thương ngọn lửa chính", tone: "mechanic" },
+              { text: "Phạm vi +30%", tone: "buff" },
+              { text: "Sát thương thuộc tính +20%", tone: "buff" },
+              { text: "Chiều rộng −35%", tone: "debuff" },
+              { text: "Số lượng −30%", tone: "debuff" }
+            ],
+            effect: { rangeBonus: 0.3, damageBonus: 0.2, quantityMul: 0.7 }
+          },
+          {
+            id: "ragingFire",
+            name: "Cuồng Lửa",
+            desc: "Cố định 10 số lượng, mỗi số lượng vượt quá tăng +10% kích cỡ; Sát thương ×2,5, Hồi chiêu +100%.",
+            lines: [
+              { text: "Số lượng cố định ở 10; mỗi số lượng dư +10% kích cỡ", tone: "mechanic" },
+              { text: "Hệ số sát thương ×2,5", tone: "buff" },
+              { text: "Hồi chiêu +100% (chậm hơn)", tone: "debuff" }
+            ],
+            effect: { damageFactor: 2.5, cooldownSlow: 1.0 }
           }
         ]
       }

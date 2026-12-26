@@ -1,12 +1,13 @@
-# SKILLS: kỹ năng đang dùng (8 phép)
+# SKILLS: kỹ năng đang dùng (11 phép)
 
-Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi của 8 kỹ năng đang dùng (`src/data/skills.ts`, `src/game/systems/skills/`, `GAME_CONFIG.SKILLS`). Quyết định liên quan ở `docs/DESIGN.md` §2 (mục 4, 5, 15, 20, 21, 22).
+Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi của 11 kỹ năng đang dùng (`src/data/skills.ts`, `src/game/systems/skills/`, `GAME_CONFIG.SKILLS`). Quyết định liên quan ở `docs/DESIGN.md` §2 (mục 4, 5, 15, 20, 21, 22).
 
-## 9. Kỹ năng đang dùng (8 phép)
+## 9. Kỹ năng đang dùng (11 phép)
 
 **Quy ước đọc:**
 - "Sát thương gốc" là bội số gốc (% Atk). "Sát thương +X%" tách thành 2 biến cộng dồn riêng: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân `(1 + upgradeDamageBonus) × (1 + attrDamageBonus)` (§2 mục 4). "Sát thương xN" nhân tiếp vào bội số thực tế.
-- **Mỗi "xN lần sát thương" trong một nâng cấp là một thừa số duy nhất**, không nhân dồn lũy thừa (§2 mục 22). Nếu nâng cấp ghi "×k với mỗi số lượng" thì thừa số = `1 + (k−1) × n`.
+- **Mỗi "xN lần sát thương" trong một nâng cấp là một thừa số duy nhất**, không nhân dồn lũy thừa (§2 mục 22). Mọi tăng trưởng theo số lượng / số lần đều là **tuyến tính** (`1 + (k−1) × n`), trừ khi chỉ rõ là lũy thừa.
+- **Boss miễn nhiễm mọi hiệu ứng khống chế** (bất động, làm chậm); mô tả chiêu thức trong game không cần ghi lại ngoại lệ Boss.
 - "Số lượng +N" cộng vào số lượng. "Số lượng xN" nhân số lượng.
 - "Kích cỡ", "Phạm vi nổ", "Thời lượng": cộng % vào hệ số riêng của thuộc tính đó rồi nhân vào giá trị gốc.
 - `cdrRaw` dùng dạng phân số cho giảm hồi chiêu ("Hồi chiêu −N%" cộng vào điểm hồi chiêu thô `X`, −10% → `cdrRaw: 0.1`, luôn ≥ 0 và qua soft lock). "Hồi chiêu +N%" (làm chậm) tách riêng vào `cooldownSlow` (+50% → `cooldownSlow: 0.5`), cộng dồn và nhân `(1 + tổng)` không qua soft lock (§2 mục 21). "Hồi chiêu gốc ±Ns": chỉnh thời gian gốc trực tiếp.
@@ -157,4 +158,55 @@ Thuộc tính Lv7:
 1. **Chân Trời**: Tia trung tâm rộng **1/5 bề rộng dải sáng** gây **×8** sát thương; Kích cỡ +30%.
 2. **Xoá Sổ**: Phóng liên tiếp các tia sáng từ hướng ngẫu nhiên; Số lượng +5, Kích cỡ +10%, Hồi chiêu +100% (`cooldownSlow = 1`).
 3. **Đoạ Thiên**: Độ dài **620px**; khóa kẻ địch ngẫu nhiên và chém từ hướng ngẫu nhiên; Số lượng **+1 mỗi lần dùng** (đặt lại sau 4 lần sử dụng `[+0,+1,+2,+3]`); Hồi chiêu −40%, Sát thương +25%, Kích cỡ −50%.
+
+### 9.9 Thiên Thể (Lv7)
+- Gốc: sát thương **200%**, phạm vi nổ **×0,8** (88 px), số lượng **20**, hồi chiêu gốc **6s**. Cơ chế: gọi mưa thiên thể rơi xuống điểm ngẫu nhiên dưới dạng vệt rơi thanh mảnh như giọt mưa phát sáng (không vẽ dấu sắp rơi), khi chạm đích tạo hiệu ứng thiên văn mềm mại (0 vòng tròn cứng, 0 đa giác thô): loang tinh vân + lóe tinh quang + bụi sao (Thường), hoa sương băng (Tinh Thể), hoa ánh sáng chuyển sắc kiểu Cyrene HSR + cánh hoa (Mưa Kí Ức), vệt sao kéo dài + tinh vân hổ phách (Lệ Tàn).
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2 | Số lượng +7 |
+| 3 | Sát thương +50% |
+| 4 | Hồi chiêu −20% |
+| 5 | Số lượng +7 |
+| 6 | Sát thương +50% |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Tinh Thể**: Làm bất động mục tiêu 1s khi trúng đòn; Số lượng +30%, Phạm vi nổ +20%.
+2. **Mưa Kí Ức**: Tốc độ rơi chậm một nửa (0,5s); Sát thương **×2,5**, Phạm vi nổ **×1,3**, Hồi chiêu −60%, Số lượng −50%, Giãn cách chuỗi ×2,5 (bảng màu hồng cánh hoa – lam băng – tím oải hương kiểu Cyrene HSR).
+3. **Lệ Tàn**: Rơi **5 mảnh** mỗi đợt, mỗi đợt tiếp **+20% Phạm vi nổ và Sát thương** (tuyến tính); Hồi chiêu +20% (`cooldownSlow = 0.2`), Giãn cách chuỗi ×3.
+
+### 9.10 Sóng Nhiệt (Lv7)
+- Gốc: sát thương **200%**, kích cỡ ×1, số lượng **8**, hồi chiêu gốc **9s**. Cơ chế: phóng nối tiếp các đợt sóng nhiệt (giãn cách chuỗi thường **0,1s**) chạy chéo từ mép phải (cao hơn 1/3 đáy) sang mép trái (thấp xuống ~1/3 đỉnh) trong vùng chéo ẩn `(1.0, 0.44) → (0.0, 0.16)` và `(1.0, 0.80) → (0.0, 0.52)` (không vẽ đường biên); hitbox xoay trùng góc đường chéo, mỗi sóng trúng tối đa 1 lần/mục tiêu.
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2 | Số lượng +3 |
+| 3 | Sát thương +50% |
+| 4 | Hồi chiêu −25% |
+| 5 | Số lượng +3 |
+| 6 | Sát thương +50% |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Hàn Băng**: Tạo một dải khí lạnh **3,5s** giảm **25%** tốc độ di chuyển của địch nơi sóng quét qua (xuất hiện mượt theo sóng đầu); Sát thương −20%.
+2. **Bức Xạ Nhiệt**: Mỗi đợt sinh số lượng ngẫu nhiên **100%–170%**; Hồi chiêu −60%, Số lượng −50%, Giãn cách chuỗi ×2.
+3. **Gió Mặt Trời**: Hợp nhất thành 1 sóng (có thể vượt ngoài 2 biên), Kích cỡ **×2**, sát thương nhân tuyến tính `1 + 0,4 × số lượng`; Sát thương +50%, Hồi chiêu +25% (`cooldownSlow = 0.25`).
+
+### 9.11 Lửa Thiêu (Lv7)
+- Gốc: sát thương **120%**, kích cỡ ×1, số lượng **15**, hồi chiêu gốc **4s**. Cơ chế: phun lửa hình nón về phía trước (bán kính gốc **400 px**), luồng lưỡi lửa răng cưa sắc nét 4 tầng màu nằm dưới quái/tàu (`depth 3.1 → 3.88`).
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2 | Số lượng +5 |
+| 3 | Sát thương +50% |
+| 4 | Kích cỡ +15% |
+| 5 | Số lượng +5 |
+| 6 | Sát thương +50% |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Hoả Diệm**: Sát thương và kích thước tăng tuyến tính **+3%** với mỗi số lượng được tung ra trong cùng 1 đợt (đặt lại ở đợt kế tiếp); Sát thương +35%.
+2. **Khí Đốt**: Tạo thêm hai cột lửa phụ nhỏ gây **60%** sát thương chính; Phạm vi +30%, Sát thương +20%, Chiều rộng −35%, Số lượng −30%.
+3. **Cuồng Lửa**: Số lượng cố định **10**, mỗi số lượng vượt quá tăng tuyến tính kích cỡ **+10%**; Sát thương **×2,5**, Hồi chiêu +100% (`cooldownSlow = 1`).
 

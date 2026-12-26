@@ -47,9 +47,10 @@ export class LevelUpSystem {
     this.opened = false;
   }
 
-  // `baseAmount`: EXP gốc của hạt; nhân thêm % hiệu suất EXP. Chạm LEVEL_CAP_TEMP thì ngừng nhận EXP.
-  gainExp(baseAmount: number): void {
+  // `baseAmount`: EXP gốc của hạt; nhân thêm % hiệu suất EXP. Chạm LEVEL_CAP_TEMP hoặc bật Không lên cấp (Dev) thì bỏ qua.
+  gainExp(baseAmount: number, force = false): void {
     const c = this.ctx;
+    if (c.devNoLevelUp && !force) return;
     const cap = GAME_CONFIG.LEVEL_CAP_TEMP;
     if (c.playerLevel >= cap) return;
     const eff = c.stats.getEffectiveExpEfficiency(c.playerLevel);

@@ -493,7 +493,7 @@ export class ArtillerySupportSkill implements SkillBehavior {
     slot.x = x;
     slot.y = y;
     slot.radius = radius;
-    slot.baseScale = (radius * 2) / (cfg.FIRE_ZONE_TEX_PX * 0.9);
+    slot.baseScale = (radius * 2) / (cfg.FIRE_ZONE_TEX_PX * 0.85);
     slot.wispBaseScale = (radius * 0.56) / 46;
     slot.seed = Math.random() * Math.PI * 2;
     slot.pulseMs = 0;

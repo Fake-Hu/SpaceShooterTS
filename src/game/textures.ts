@@ -52,6 +52,20 @@ export const SKILL_ZONE_WISP_KEY = "skill_zone_wisp";
 export const SKILL_FLASH_STAR_KEY = "skill_flash_star";
 export const SKILL_FLASH_AURA_KEY = "skill_flash_aura";
 export const SKILL_FLASH_SPLATTER_KEY = "skill_flash_splatter";
+export const SKILL_CELESTIAL_METEOR_KEY = "skill_celestial_meteor";
+export const SKILL_CELESTIAL_PETAL_KEY = "skill_celestial_petal";
+export const SKILL_CELESTIAL_FLARE_KEY = "skill_celestial_flare";
+export const SKILL_CELESTIAL_NEBULA_BURST_KEY = "skill_celestial_nebula_burst";
+export const SKILL_CELESTIAL_FROST_BURST_KEY = "skill_celestial_frost_burst";
+export const SKILL_CELESTIAL_PETAL_BURST_KEY = "skill_celestial_petal_burst";
+export const SKILL_CELESTIAL_SPARK_KEY = "skill_celestial_spark";
+export const SKILL_HEAT_WAVE_KEY = "skill_heat_wave";
+export const SKILL_HEAT_WAVE_CREST_KEY = "skill_heat_wave_crest";
+export const SKILL_HEAT_FROST_STRIP_KEY = "skill_heat_frost_strip";
+export const SKILL_FLAME_TONGUE_A_KEY = "skill_flame_tongue_a";
+export const SKILL_FLAME_TONGUE_B_KEY = "skill_flame_tongue_b";
+export const SKILL_FLAME_EMBER_KEY = "skill_flame_ember";
+export const SKILL_FLAME_MUZZLE_KEY = "skill_flame_muzzle";
 
 export function enemyTextureKey(shape: EnemyShape, tier: EnemyTier = "normal", hit = false): string {
   const tierSuffix = tier === "elite" ? "_elite" : tier === "super" ? "_super" : "";
@@ -1164,19 +1178,13 @@ function generateGameTextures(scene: Phaser.Scene): void {
   const gasPx = GAME_CONFIG.SKILLS.FIRE_BOMB.CLOUD_TEXTURE_PX;
   const gasC = gasPx / 2;
   createCanvasTexture(scene, SKILL_GAS_CLOUD_TEXTURE_KEY, gasPx, gasPx, (ctx) => {
-    const cloud = ctx.createRadialGradient(gasC, gasC, gasC * 0.1, gasC, gasC, gasC);
-    cloud.addColorStop(0, "rgba(163, 230, 53, 0.48)");
-    cloud.addColorStop(0.55, "rgba(34, 197, 94, 0.32)");
-    cloud.addColorStop(0.85, "rgba(22, 163, 74, 0.16)");
+    const cloud = ctx.createRadialGradient(gasC, gasC, gasC * 0.08, gasC, gasC, gasC);
+    cloud.addColorStop(0, "rgba(163, 230, 53, 0.52)");
+    cloud.addColorStop(0.5, "rgba(34, 197, 94, 0.3)");
+    cloud.addColorStop(0.8, "rgba(22, 163, 74, 0.12)");
     cloud.addColorStop(1, "rgba(22, 163, 74, 0)");
     ctx.fillStyle = cloud;
     ctx.fillRect(0, 0, gasPx, gasPx);
-
-    ctx.strokeStyle = "rgba(190, 242, 100, 0.65)";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(gasC, gasC, gasC * 0.9, 0, Math.PI * 2);
-    ctx.stroke();
   });
 
   const dronePx = GAME_CONFIG.SKILLS.WINGMAN.DRONE_TEX_PX;
@@ -1398,19 +1406,13 @@ function generateGameTextures(scene: Phaser.Scene): void {
   const fzPx = artCfg.FIRE_ZONE_TEX_PX;
   const fzC = fzPx / 2;
   createCanvasTexture(scene, SKILL_ARTILLERY_FIRE_ZONE_KEY, fzPx, fzPx, (ctx) => {
-    const zone = ctx.createRadialGradient(fzC, fzC, fzC * 0.12, fzC, fzC, fzC);
-    zone.addColorStop(0, "rgba(253, 224, 71, 0.45)");
-    zone.addColorStop(0.45, "rgba(249, 115, 22, 0.32)");
-    zone.addColorStop(0.82, "rgba(239, 68, 68, 0.18)");
+    const zone = ctx.createRadialGradient(fzC, fzC, fzC * 0.08, fzC, fzC, fzC);
+    zone.addColorStop(0, "rgba(253, 224, 71, 0.48)");
+    zone.addColorStop(0.5, "rgba(249, 115, 22, 0.3)");
+    zone.addColorStop(0.8, "rgba(239, 68, 68, 0.12)");
     zone.addColorStop(1, "rgba(239, 68, 68, 0)");
     ctx.fillStyle = zone;
     ctx.fillRect(0, 0, fzPx, fzPx);
-
-    ctx.strokeStyle = "rgba(251, 146, 60, 0.72)";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(fzC, fzC, fzC * 0.9, 0, Math.PI * 2);
-    ctx.stroke();
   });
 
   // Đám khói/mây mềm chuyển động nhẹ bên trong vùng lửa / vùng khí độc (tô màu bằng setTint).
@@ -1559,6 +1561,586 @@ function generateGameTextures(scene: Phaser.Scene): void {
       }
     }
     ctx.restore();
+  });
+
+  // 13c. Texture cho Thiên Thể, Sóng Nhiệt & Lửa Thiêu.
+  const celCfg = GAME_CONFIG.SKILLS.CELESTIAL_BODY;
+  const meteorW = celCfg.METEOR_TEX_W;
+  const meteorH = celCfg.METEOR_TEX_H;
+  const meteorCx = meteorW / 2;
+  createCanvasTexture(scene, SKILL_CELESTIAL_METEOR_KEY, meteorW, meteorH, (ctx) => {
+    ctx.save();
+    // Vệt rơi thanh mảnh như giọt mưa phát sáng: đuôi dài mờ dần từ y=2 xuống đầu giọt y=85
+    const tailGrad = ctx.createLinearGradient(meteorCx, 2, meteorCx, 85);
+    tailGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    tailGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.36)");
+    tailGrad.addColorStop(0.88, "rgba(255, 255, 255, 0.85)");
+    tailGrad.addColorStop(1, "rgba(255, 255, 255, 0.94)");
+    ctx.fillStyle = tailGrad;
+    ctx.beginPath();
+    ctx.moveTo(meteorCx - 0.6, 2);
+    ctx.lineTo(meteorCx + 0.6, 2);
+    ctx.lineTo(meteorCx + 2.8, 84);
+    ctx.arc(meteorCx, 85, 2.8, 0, Math.PI);
+    ctx.lineTo(meteorCx - 0.6, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lõi kim trắng sắc nét chạy dọc thân dưới vệt mưa
+    const coreLineGrad = ctx.createLinearGradient(meteorCx, 28, meteorCx, 86);
+    coreLineGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    coreLineGrad.addColorStop(0.6, "rgba(255, 255, 255, 0.7)");
+    coreLineGrad.addColorStop(1, "rgba(255, 255, 255, 1)");
+    ctx.fillStyle = coreLineGrad;
+    ctx.fillRect(meteorCx - 0.6, 28, 1.2, 58);
+
+    // Hạt đầu giọt sáng ở y=85
+    const headY = 85;
+    const halo = ctx.createRadialGradient(meteorCx, headY, 0.5, meteorCx, headY, 6.2);
+    halo.addColorStop(0, "rgba(255, 255, 255, 1)");
+    halo.addColorStop(0.45, "rgba(255, 255, 255, 0.6)");
+    halo.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(meteorCx, headY, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(meteorCx, headY, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Cánh hoa sao/tinh thể lấy cảm hứng Cyrene HSR (hồng cánh hoa – tím oải hương – lam băng mềm).
+  const petalPx = celCfg.PETAL_TEX_PX;
+  const petalC = petalPx / 2;
+  createCanvasTexture(scene, SKILL_CELESTIAL_PETAL_KEY, petalPx, petalPx, (ctx) => {
+    ctx.save();
+    const cy = petalPx * 0.56;
+    const halo = ctx.createRadialGradient(petalC, cy, 1, petalC, cy, petalPx * 0.42);
+    halo.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    halo.addColorStop(0.35, "rgba(244, 114, 182, 0.52)");
+    halo.addColorStop(0.7, "rgba(196, 181, 253, 0.28)");
+    halo.addColorStop(1, "rgba(125, 211, 252, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, petalPx, petalPx);
+
+    // Đuôi ánh sáng mảnh kéo lên trên
+    const ribbon = ctx.createLinearGradient(petalC, 2, petalC, cy + 4);
+    ribbon.addColorStop(0, "rgba(125, 211, 252, 0)");
+    ribbon.addColorStop(0.55, "rgba(196, 181, 253, 0.45)");
+    ribbon.addColorStop(1, "rgba(255, 255, 255, 0.92)");
+    ctx.fillStyle = ribbon;
+    ctx.beginPath();
+    ctx.moveTo(petalC, 2);
+    ctx.lineTo(petalC + 4.5, cy);
+    ctx.lineTo(petalC - 4.5, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4 cánh pha lê/hoa mềm
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#f472b6";
+    ctx.shadowBlur = 7;
+    const rLong = petalPx * 0.34;
+    const rWaist = petalPx * 0.09;
+    ctx.beginPath();
+    ctx.moveTo(petalC, cy - rLong);
+    ctx.quadraticCurveTo(petalC + rWaist, cy - rWaist, petalC + rLong * 0.85, cy);
+    ctx.quadraticCurveTo(petalC + rWaist, cy + rWaist, petalC, cy + rLong);
+    ctx.quadraticCurveTo(petalC - rWaist, cy + rWaist, petalC - rLong * 0.85, cy);
+    ctx.quadraticCurveTo(petalC - rWaist, cy - rWaist, petalC, cy - rLong);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Bộ hiệu ứng nổ thiên văn mềm mại cho Thiên Thể (0 vòng tròn cứng, 0 đa giác thô).
+  const burstPx = celCfg.BURST_TEX_PX;
+  const burstC = burstPx / 2;
+  const softNoise = (seed: number, idx: number): number => {
+    const raw = Math.sin(seed * 19.31 + idx * 73.17) * 43758.5453;
+    return raw - Math.floor(raw);
+  };
+
+  // 1. Tia lóe tinh quang anamorphic siêu mịn (2 vệt ánh sáng thuôn dài giao nhau + tâm trắng tan mềm).
+  createCanvasTexture(scene, SKILL_CELESTIAL_FLARE_KEY, burstPx, burstPx, (ctx) => {
+    ctx.save();
+    const drawRay = (angle: number, halfLen: number, halfW: number, alpha: number) => {
+      ctx.save();
+      ctx.translate(burstC, burstC);
+      ctx.rotate(angle);
+      const grad = ctx.createLinearGradient(-halfLen, 0, halfLen, 0);
+      grad.addColorStop(0, "rgba(255, 255, 255, 0)");
+      grad.addColorStop(0.28, `rgba(255, 255, 255, ${(alpha * 0.28).toFixed(3)})`);
+      grad.addColorStop(0.46, `rgba(255, 255, 255, ${(alpha * 0.85).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+      grad.addColorStop(0.54, `rgba(255, 255, 255, ${(alpha * 0.85).toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(255, 255, 255, ${(alpha * 0.28).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, halfLen, halfW, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    drawRay(0, burstC * 0.96, 6.2, 0.92);
+    drawRay(0, burstC * 0.72, 13, 0.34);
+    drawRay(Math.PI / 2, burstC * 0.76, 4.6, 0.8);
+    drawRay(Math.PI / 2, burstC * 0.56, 10, 0.24);
+    drawRay(Math.PI / 4, burstC * 0.44, 2.2, 0.42);
+    drawRay(-Math.PI / 4, burstC * 0.44, 2.2, 0.42);
+
+    const core = ctx.createRadialGradient(burstC, burstC, 0, burstC, burstC, burstC * 0.28);
+    core.addColorStop(0, "rgba(255, 255, 255, 1)");
+    core.addColorStop(0.32, "rgba(255, 255, 255, 0.62)");
+    core.addColorStop(0.72, "rgba(255, 255, 255, 0.14)");
+    core.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = core;
+    ctx.fillRect(0, 0, burstPx, burstPx);
+    ctx.restore();
+  });
+
+  // 2. Vết loang tinh vân mềm bất đối xứng + bụi sao li ti.
+  createCanvasTexture(scene, SKILL_CELESTIAL_NEBULA_BURST_KEY, burstPx, burstPx, (ctx) => {
+    ctx.save();
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12 + (softNoise(1, i) - 0.5) * 0.4;
+      const dist = burstC * (0.14 + softNoise(2, i) * 0.34);
+      const cx = burstC + Math.cos(ang) * dist;
+      const cy = burstC + Math.sin(ang) * dist;
+      const r = burstC * (0.24 + softNoise(3, i) * 0.26);
+      const alpha = 0.2 + softNoise(4, i) * 0.2;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+      g.addColorStop(0.5, `rgba(255, 255, 255, ${(alpha * 0.4).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, burstPx, burstPx);
+    }
+
+    // Các vệt sáng mềm loang hướng ra ngoài
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 3) * i + softNoise(5, i) * 0.35;
+      ctx.save();
+      ctx.translate(burstC, burstC);
+      ctx.rotate(ang);
+      const rx = burstC * (0.36 + softNoise(6, i) * 0.38);
+      const ry = 8 + softNoise(7, i) * 10;
+      const wg = ctx.createLinearGradient(0, 0, rx, 0);
+      wg.addColorStop(0, "rgba(255, 255, 255, 0.34)");
+      wg.addColorStop(0.55, "rgba(255, 255, 255, 0.14)");
+      wg.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.ellipse(rx * 0.5, 0, rx * 0.5, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Bụi sao mịn li ti quanh tâm
+    for (let i = 0; i < 16; i++) {
+      const ang = softNoise(8, i) * Math.PI * 2;
+      const dist = burstC * (0.22 + softNoise(9, i) * 0.62);
+      const px = burstC + Math.cos(ang) * dist;
+      const py = burstC + Math.sin(ang) * dist;
+      const pr = 1.1 + softNoise(10, i) * 1.9;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.55 + softNoise(11, i) * 0.4).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  // 3. Hoa sương băng mềm cho Tinh Thể (6 tia tuyết thanh mảnh tan mềm bằng gradient + sương lạnh).
+  createCanvasTexture(scene, SKILL_CELESTIAL_FROST_BURST_KEY, burstPx, burstPx, (ctx) => {
+    ctx.save();
+    const mist = ctx.createRadialGradient(burstC, burstC, 0, burstC, burstC, burstC * 0.66);
+    mist.addColorStop(0, "rgba(255, 255, 255, 0.52)");
+    mist.addColorStop(0.42, "rgba(255, 255, 255, 0.2)");
+    mist.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, 0, burstPx, burstPx);
+
+    for (let i = 0; i < 6; i++) {
+      ctx.save();
+      ctx.translate(burstC, burstC);
+      ctx.rotate((Math.PI / 3) * i);
+      const len = burstC * 0.88;
+      const g = ctx.createLinearGradient(0, 0, 0, -len);
+      g.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+      g.addColorStop(0.58, "rgba(255, 255, 255, 0.55)");
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.strokeStyle = g;
+      ctx.lineCap = "round";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -4);
+      ctx.lineTo(0, -len);
+      ctx.stroke();
+
+      // Các nhánh xương cá thanh mảnh giống bông tuyết tự nhiên
+      ctx.lineWidth = 1.6;
+      for (const frac of [0.36, 0.58, 0.76]) {
+        const by = -len * frac;
+        const bSpan = len * (0.24 - frac * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(0, by);
+        ctx.lineTo(-bSpan, by - bSpan * 0.62);
+        ctx.moveTo(0, by);
+        ctx.lineTo(bSpan, by - bSpan * 0.62);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  });
+
+  // 4. Đóa hoa ánh sáng chuyển sắc trong mờ kiểu Cyrene HSR cho Mưa Kí Ức.
+  createCanvasTexture(scene, SKILL_CELESTIAL_PETAL_BURST_KEY, burstPx, burstPx, (ctx) => {
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      ctx.save();
+      ctx.translate(burstC, burstC);
+      ctx.rotate((Math.PI / 3) * i);
+      const pLen = burstC * (i % 2 === 0 ? 0.88 : 0.74);
+      const pW = burstC * 0.28;
+      const g = ctx.createLinearGradient(0, -2, 0, -pLen);
+      g.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+      g.addColorStop(0.45, "rgba(255, 255, 255, 0.52)");
+      g.addColorStop(0.84, "rgba(255, 255, 255, 0.16)");
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -2);
+      ctx.bezierCurveTo(pW, -pLen * 0.3, pW * 0.72, -pLen * 0.78, 0, -pLen);
+      ctx.bezierCurveTo(-pW * 0.72, -pLen * 0.78, -pW, -pLen * 0.3, 0, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const core = ctx.createRadialGradient(burstC, burstC, 0, burstC, burstC, burstC * 0.26);
+    core.addColorStop(0, "rgba(255, 255, 255, 1)");
+    core.addColorStop(0.48, "rgba(255, 255, 255, 0.45)");
+    core.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = core;
+    ctx.fillRect(0, 0, burstPx, burstPx);
+
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12 + softNoise(15, i) * 0.25;
+      const dist = burstC * (0.48 + softNoise(16, i) * 0.36);
+      const sx = burstC + Math.cos(ang) * dist;
+      const sy = burstC + Math.sin(ang) * dist;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.3 + softNoise(17, i) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  // 5. Hạt bụi sao 4 tia mịn có halo mềm.
+  const spPx = celCfg.SPARK_TEX_PX;
+  const spC = spPx / 2;
+  createCanvasTexture(scene, SKILL_CELESTIAL_SPARK_KEY, spPx, spPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(spC, spC, 0, spC, spC, spC);
+    glow.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+    glow.addColorStop(0.32, "rgba(255, 255, 255, 0.45)");
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, spPx, spPx);
+
+    ctx.fillStyle = "#ffffff";
+    const arm = spC * 0.88;
+    const w = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(spC, spC - arm);
+    ctx.lineTo(spC + w, spC - w);
+    ctx.lineTo(spC + arm, spC);
+    ctx.lineTo(spC + w, spC + w);
+    ctx.lineTo(spC, spC + arm);
+    ctx.lineTo(spC - w, spC + w);
+    ctx.lineTo(spC - arm, spC);
+    ctx.lineTo(spC - w, spC - w);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Sóng Nhiệt kiểu vệt cọ bọt trào (2 lớp độ phân giải cao 280x420, tơi xước ở biên và đuôi).
+  const hwCfg = GAME_CONFIG.SKILLS.HEAT_WAVE;
+  const hwW = hwCfg.WAVE_TEX_W;
+  const hwH = hwCfg.WAVE_TEX_H;
+  const waveNoise = (seed: number, idx: number): number => {
+    const raw = Math.sin(seed * 12.9898 + idx * 78.233) * 43758.5453;
+    return raw - Math.floor(raw);
+  };
+  const drawBrushPill = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    alpha: number
+  ): void => {
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  createCanvasTexture(scene, SKILL_HEAT_WAVE_KEY, hwW, hwH, (ctx) => {
+    ctx.save();
+    // Lớp nền vệt cọ xước dài tỏa tơi ở hai rìa và đuôi sóng.
+    for (let i = 0; i < 128; i++) {
+      const n0 = waveNoise(1, i);
+      const n1 = waveNoise(2, i);
+      const n2 = waveNoise(3, i);
+      const n3 = waveNoise(4, i);
+      const u = n0 * 2 - 1;
+      const edgeFade = Math.max(0.06, 1 - u * u * 0.94);
+      const archY = hwH * (0.09 + 0.14 * u * u);
+      const x = hwW * (0.5 + u * 0.45);
+      const y = archY + n1 * (hwH * 0.72) * (0.42 + 0.58 * edgeFade);
+      const depthRatio = Math.max(0, Math.min(1, (y - archY) / (hwH * 0.76)));
+      const rx = 4.2 + n2 * 9.5 * (1 - depthRatio * 0.42);
+      const ry = 22 + n3 * 44 * (0.65 + 0.45 * depthRatio);
+      const alpha = (0.34 + n2 * 0.34) * (1 - depthRatio * 0.8) * edgeFade;
+      if (alpha > 0.035) drawBrushPill(ctx, x, y, rx, ry, alpha);
+    }
+
+    // Lớp thân sóng đậm tạo khối vòm trào sắc nét ở 62% phần trên.
+    for (let i = 0; i < 78; i++) {
+      const n0 = waveNoise(11, i);
+      const n1 = waveNoise(12, i);
+      const n2 = waveNoise(13, i);
+      const n3 = waveNoise(14, i);
+      const u = (n0 * 2 - 1) * 0.88;
+      const edgeFade = Math.max(0.14, 1 - u * u * 0.96);
+      const archY = hwH * (0.08 + 0.13 * u * u);
+      const x = hwW * (0.5 + u * 0.42);
+      const y = archY + n1 * (hwH * 0.42) * edgeFade;
+      const depthRatio = Math.max(0, Math.min(1, (y - archY) / (hwH * 0.46)));
+      const rx = 5.5 + n2 * 11.5;
+      const ry = 18 + n3 * 34;
+      const alpha = (0.56 + n2 * 0.3) * (1 - depthRatio * 0.62) * edgeFade;
+      if (alpha > 0.05) drawBrushPill(ctx, x, y, rx, ry, alpha);
+    }
+
+    ctx.globalCompositeOperation = "destination-in";
+    const hMask = ctx.createLinearGradient(0, 0, hwW, 0);
+    hMask.addColorStop(0, "rgba(255, 255, 255, 0)");
+    hMask.addColorStop(0.1, "rgba(255, 255, 255, 0.88)");
+    hMask.addColorStop(0.5, "rgba(255, 255, 255, 1)");
+    hMask.addColorStop(0.9, "rgba(255, 255, 255, 0.88)");
+    hMask.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = hMask;
+    ctx.fillRect(0, 0, hwW, hwH);
+
+    const vMask = ctx.createLinearGradient(0, 0, 0, hwH);
+    vMask.addColorStop(0, "rgba(255, 255, 255, 0)");
+    vMask.addColorStop(0.05, "rgba(255, 255, 255, 1)");
+    vMask.addColorStop(0.66, "rgba(255, 255, 255, 0.9)");
+    vMask.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = vMask;
+    ctx.fillRect(0, 0, hwW, hwH);
+    ctx.restore();
+  });
+
+  // Lớp bọt/đỉnh sóng sáng và chấm tàn lửa tập trung phía mũi sóng (tô màu sáng hơn để tạo 2 tông).
+  createCanvasTexture(scene, SKILL_HEAT_WAVE_CREST_KEY, hwW, hwH, (ctx) => {
+    ctx.save();
+    for (let i = 0; i < 86; i++) {
+      const n0 = waveNoise(21, i);
+      const n1 = waveNoise(22, i);
+      const n2 = waveNoise(23, i);
+      const n3 = waveNoise(24, i);
+      const u = (n0 * 2 - 1) * 0.9;
+      const edgeFade = Math.max(0.1, 1 - u * u * 1.04);
+      const archY = hwH * (0.07 + 0.13 * u * u);
+      const x = hwW * (0.5 + u * 0.43);
+      const y = archY + n1 * (hwH * 0.36);
+      const depthRatio = Math.max(0, Math.min(1, (y - archY) / (hwH * 0.4)));
+      const rx = 2.8 + n2 * 7.2;
+      const ry = 10 + n3 * 22;
+      const alpha = (0.52 + n2 * 0.42) * (1 - depthRatio * 0.84) * edgeFade;
+      if (alpha > 0.06) drawBrushPill(ctx, x, y, rx, ry, alpha);
+    }
+
+    for (let i = 0; i < 58; i++) {
+      const n0 = waveNoise(31, i);
+      const n1 = waveNoise(32, i);
+      const n2 = waveNoise(33, i);
+      const u = (n0 * 2 - 1) * 0.86;
+      const archY = hwH * (0.07 + 0.13 * u * u);
+      const x = hwW * (0.5 + u * 0.43);
+      const y = archY + n1 * (hwH * 0.48);
+      const r = 1.6 + n2 * 3.1;
+      drawBrushPill(ctx, x, y, r, r * (1.3 + n2 * 1.6), 0.72 + n2 * 0.24);
+    }
+
+    ctx.globalCompositeOperation = "destination-in";
+    const hMask = ctx.createLinearGradient(0, 0, hwW, 0);
+    hMask.addColorStop(0, "rgba(255, 255, 255, 0)");
+    hMask.addColorStop(0.12, "rgba(255, 255, 255, 1)");
+    hMask.addColorStop(0.88, "rgba(255, 255, 255, 1)");
+    hMask.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = hMask;
+    ctx.fillRect(0, 0, hwW, hwH);
+    ctx.restore();
+  });
+
+  // Dải khí lạnh Hàn Băng: sương băng vệt cọ nhẹ hơn + 14 bông tuyết 6 cánh sắc nét.
+  const frW = hwCfg.FROST_TEX_W;
+  const frH = hwCfg.FROST_TEX_H;
+  createCanvasTexture(scene, SKILL_HEAT_FROST_STRIP_KEY, frW, frH, (ctx) => {
+    ctx.save();
+    for (let i = 0; i < 72; i++) {
+      const n0 = waveNoise(41, i);
+      const n1 = waveNoise(42, i);
+      const n2 = waveNoise(43, i);
+      const n3 = waveNoise(44, i);
+      const u = (n0 * 2 - 1) * 0.88;
+      const edgeFade = Math.max(0.08, 1 - u * u * 1.05);
+      const x = frW * (0.5 + u * 0.44);
+      const y = frH * (0.05 + n1 * 0.9);
+      const rx = 5 + n2 * 12;
+      const ry = 22 + n3 * 40;
+      ctx.fillStyle = `rgba(125, 211, 252, ${((0.12 + n2 * 0.13) * edgeFade).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.82)";
+    ctx.lineWidth = 1.5;
+    for (let s = 0; s < 14; s++) {
+      const sx = frW * (0.18 + waveNoise(51, s) * 0.64);
+      const sy = frH * (0.08 + waveNoise(52, s) * 0.84);
+      const sr = 5.5 + waveNoise(53, s) * 5.8;
+      ctx.beginPath();
+      for (let arm = 0; arm < 3; arm++) {
+        const ang = (Math.PI / 3) * arm;
+        const dx = Math.cos(ang) * sr;
+        const dy = Math.sin(ang) * sr;
+        ctx.moveTo(sx - dx, sy - dy);
+        ctx.lineTo(sx + dx, sy + dy);
+      }
+      ctx.stroke();
+    }
+
+    ctx.globalCompositeOperation = "destination-in";
+    const hMask = ctx.createLinearGradient(0, 0, frW, 0);
+    hMask.addColorStop(0, "rgba(255, 255, 255, 0)");
+    hMask.addColorStop(0.14, "rgba(255, 255, 255, 0.9)");
+    hMask.addColorStop(0.5, "rgba(255, 255, 255, 1)");
+    hMask.addColorStop(0.86, "rgba(255, 255, 255, 0.9)");
+    hMask.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = hMask;
+    ctx.fillRect(0, 0, frW, frH);
+
+    const vFade = ctx.createLinearGradient(0, 0, 0, frH);
+    vFade.addColorStop(0, "rgba(255, 255, 255, 0.08)");
+    vFade.addColorStop(0.08, "rgba(255, 255, 255, 1)");
+    vFade.addColorStop(0.92, "rgba(255, 255, 255, 1)");
+    vFade.addColorStop(1, "rgba(255, 255, 255, 0.08)");
+    ctx.fillStyle = vFade;
+    ctx.fillRect(0, 0, frW, frH);
+    ctx.restore();
+  });
+
+  // Lửa Thiêu kiểu ảnh mẫu: các lưỡi lửa sơn dầu sắc nét (màu trắng thuần để setTint flat-shaded ở NORMAL blend).
+  const flCfg = GAME_CONFIG.SKILLS.SCORCH_FLAME;
+
+  // Lưỡi lửa A (72×108): bản rộng có răng cưa nhọn hướng lên (-Y), thân đặc chắc không nhòe.
+  const taW = flCfg.TONGUE_A_TEX_W;
+  const taH = flCfg.TONGUE_A_TEX_H;
+  const taCx = taW * 0.5;
+  createCanvasTexture(scene, SKILL_FLAME_TONGUE_A_KEY, taW, taH, (ctx) => {
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(taCx, taH * 0.04);
+    ctx.lineTo(taCx + taW * 0.14, taH * 0.28);
+    ctx.lineTo(taCx + taW * 0.28, taH * 0.14);
+    ctx.lineTo(taCx + taW * 0.34, taH * 0.44);
+    ctx.lineTo(taCx + taW * 0.46, taH * 0.38);
+    ctx.lineTo(taCx + taW * 0.42, taH * 0.68);
+    ctx.lineTo(taCx + taW * 0.3, taH * 0.88);
+    ctx.quadraticCurveTo(taCx, taH * 0.98, taCx - taW * 0.3, taH * 0.88);
+    ctx.lineTo(taCx - taW * 0.44, taH * 0.66);
+    ctx.lineTo(taCx - taW * 0.46, taH * 0.36);
+    ctx.lineTo(taCx - taW * 0.3, taH * 0.46);
+    ctx.lineTo(taCx - taW * 0.26, taH * 0.18);
+    ctx.lineTo(taCx - taW * 0.12, taH * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Lưỡi lửa B (64×104): dáng thon uốn nhẹ bất đối xứng, tạo cạnh lửa xé tự nhiên.
+  const tbW = flCfg.TONGUE_B_TEX_W;
+  const tbH = flCfg.TONGUE_B_TEX_H;
+  const tbCx = tbW * 0.5;
+  createCanvasTexture(scene, SKILL_FLAME_TONGUE_B_KEY, tbW, tbH, (ctx) => {
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(tbCx + tbW * 0.06, tbH * 0.04);
+    ctx.lineTo(tbCx + tbW * 0.22, tbH * 0.32);
+    ctx.lineTo(tbCx + tbW * 0.38, tbH * 0.22);
+    ctx.lineTo(tbCx + tbW * 0.34, tbH * 0.5);
+    ctx.lineTo(tbCx + tbW * 0.44, tbH * 0.66);
+    ctx.lineTo(tbCx + tbW * 0.22, tbH * 0.9);
+    ctx.lineTo(tbCx - tbW * 0.06, tbH * 0.94);
+    ctx.lineTo(tbCx - tbW * 0.28, tbH * 0.84);
+    ctx.lineTo(tbCx - tbW * 0.42, tbH * 0.54);
+    ctx.lineTo(tbCx - tbW * 0.26, tbH * 0.42);
+    ctx.lineTo(tbCx - tbW * 0.32, tbH * 0.2);
+    ctx.lineTo(tbCx - tbW * 0.08, tbH * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Tàn lửa C (40×68): mảnh lửa rời hẹp sắc nhọn ở rìa và đuôi đỏ thẫm.
+  const emW = flCfg.EMBER_TEX_W;
+  const emH = flCfg.EMBER_TEX_H;
+  const emCx = emW * 0.5;
+  createCanvasTexture(scene, SKILL_FLAME_EMBER_KEY, emW, emH, (ctx) => {
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(emCx, emH * 0.05);
+    ctx.lineTo(emCx + emW * 0.26, emH * 0.36);
+    ctx.lineTo(emCx + emW * 0.4, emH * 0.28);
+    ctx.lineTo(emCx + emW * 0.32, emH * 0.68);
+    ctx.lineTo(emCx + emW * 0.08, emH * 0.94);
+    ctx.lineTo(emCx - emW * 0.16, emH * 0.86);
+    ctx.lineTo(emCx - emW * 0.36, emH * 0.6);
+    ctx.lineTo(emCx - emW * 0.28, emH * 0.3);
+    ctx.lineTo(emCx - emW * 0.12, emH * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Vầng sáng ấm ở nòng phun Lửa Thiêu (ADD blend).
+  const fmPx = flCfg.MUZZLE_GLOW_TEX_PX;
+  const fmC = fmPx / 2;
+  createCanvasTexture(scene, SKILL_FLAME_MUZZLE_KEY, fmPx, fmPx, (ctx) => {
+    const grad = ctx.createRadialGradient(fmC, fmC, 2, fmC, fmC, fmC);
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    grad.addColorStop(0.28, "rgba(254, 243, 199, 0.6)");
+    grad.addColorStop(0.62, "rgba(251, 146, 60, 0.22)");
+    grad.addColorStop(1, "rgba(251, 146, 60, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, fmPx, fmPx);
   });
 
   // 14. 3 vật phẩm Power-up mới (GĐ6, §8.3): Hồi máu, Tăng tấn công, Bất tử

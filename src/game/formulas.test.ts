@@ -728,6 +728,61 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(flashHeavenFall.sizeMul).toBeCloseTo(0.8, 6);
     expect(flashHeavenFall.damageMultiplier).toBeCloseTo(5.8 * 2 * 1.25, 6);
     expect(flashHeavenFall.cooldownMs).toBeCloseTo(10 * (1 - cdrFromRaw(0.7)) * 1000, 3);
+
+    // Thiên Thể: 200% gốc, SL 20 (+7 Lv2, +7 Lv5 => 34), ST +100% (x2), CD 6s (-20% Lv4)
+    const celestialCrystal = resolveSkillStats(SKILL_SPECS.celestialBody, owned(7, { 7: "crystal" }));
+    expect(celestialCrystal.quantity).toBe(44); // Math.round(34 * 1.3) = 44
+    expect(celestialCrystal.rangeMul).toBeCloseTo(1.2, 6);
+    expect(celestialCrystal.damageMultiplier).toBeCloseTo(4, 6);
+    expect(celestialCrystal.cooldownMs).toBeCloseTo(6 * (1 - cdrFromRaw(0.2)) * 1000, 3);
+
+    const celestialMemory = resolveSkillStats(SKILL_SPECS.celestialBody, owned(7, { 7: "memoryRain" }));
+    expect(celestialMemory.quantity).toBe(17);
+    expect(celestialMemory.rangeMul).toBeCloseTo(1.3, 6);
+    expect(celestialMemory.damageMultiplier).toBeCloseTo(10, 6);
+    expect(celestialMemory.cooldownMs).toBeCloseTo(6 * (1 - cdrFromRaw(0.8)) * 1000, 3);
+
+    const celestialFading = resolveSkillStats(SKILL_SPECS.celestialBody, owned(7, { 7: "fadingTears" }));
+    expect(celestialFading.quantity).toBe(34);
+    expect(celestialFading.damageMultiplier).toBeCloseTo(4, 6);
+    expect(celestialFading.cooldownMs).toBeCloseTo(6 * (1 - cdrFromRaw(0.2)) * 1.2 * 1000, 3);
+
+    // Sóng Nhiệt: 200% gốc, SL 8 (+3 Lv2, +3 Lv5 => 14), ST +100% (x2), CD 9s (-25% Lv4)
+    const heatFrost = resolveSkillStats(SKILL_SPECS.heatWave, owned(7, { 7: "frost" }));
+    expect(heatFrost.quantity).toBe(14);
+    expect(heatFrost.damageMultiplier).toBeCloseTo(2 * 2 * 0.8, 6);
+    expect(heatFrost.cooldownMs).toBeCloseTo(9 * (1 - cdrFromRaw(0.25)) * 1000, 3);
+
+    const heatRadiation = resolveSkillStats(SKILL_SPECS.heatWave, owned(7, { 7: "thermalRadiation" }));
+    expect(heatRadiation.quantity).toBe(7);
+    expect(heatRadiation.damageMultiplier).toBeCloseTo(4, 6);
+    expect(heatRadiation.cooldownMs).toBeCloseTo(9 * (1 - cdrFromRaw(0.85)) * 1000, 3);
+
+    const heatSolarWind = resolveSkillStats(SKILL_SPECS.heatWave, owned(7, { 7: "solarWind" }));
+    // Gió Mặt Trời: 1 + 0.4 * 14 = 6.6; upgradeDmg = 2, attrDmg = 1.5 => 2 * 2 * 1.5 * 6.6 = 39.6
+    expect(heatSolarWind.quantity).toBe(14);
+    expect(heatSolarWind.sizeMul).toBeCloseTo(2, 6);
+    expect(heatSolarWind.damageMultiplier).toBeCloseTo(39.6, 6);
+    expect(heatSolarWind.cooldownMs).toBeCloseTo(9 * (1 - cdrFromRaw(0.25)) * 1.25 * 1000, 3);
+
+    // Lửa Thiêu: 120% gốc, SL 15 (+5 Lv2, +5 Lv5 => 25), ST +100% (x2), Cỡ +15% (1.15), CD 4s
+    const flameBlazing = resolveSkillStats(SKILL_SPECS.scorchFlame, owned(7, { 7: "blazingFlame" }));
+    expect(flameBlazing.quantity).toBe(25);
+    expect(flameBlazing.sizeMul).toBeCloseTo(1.15, 6);
+    expect(flameBlazing.damageMultiplier).toBeCloseTo(1.2 * 2 * 1.35, 6);
+    expect(flameBlazing.cooldownMs).toBeCloseTo(4000, 3);
+
+    const flameGas = resolveSkillStats(SKILL_SPECS.scorchFlame, owned(7, { 7: "combustibleGas" }));
+    expect(flameGas.quantity).toBe(18); // Math.round(25 * 0.7) = 18
+    expect(flameGas.rangeMul).toBeCloseTo(1.3, 6);
+    expect(flameGas.damageMultiplier).toBeCloseTo(1.2 * 2 * 1.2, 6);
+
+    const flameRaging = resolveSkillStats(SKILL_SPECS.scorchFlame, owned(7, { 7: "ragingFire" }));
+    // Cuồng Lửa: cố định 10 SL, dư 15 => 1.15 * (1 + 0.1 * 15) = 1.15 * 2.5 = 2.875
+    expect(flameRaging.quantity).toBe(10);
+    expect(flameRaging.sizeMul).toBeCloseTo(2.875, 6);
+    expect(flameRaging.damageMultiplier).toBeCloseTo(1.2 * 2 * 2.5, 6);
+    expect(flameRaging.cooldownMs).toBeCloseTo(8000, 3);
   });
 });
 
@@ -768,13 +823,14 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(resolved.cooldownMs).toBeCloseTo(0.425 * (1 - 0.14) * 1.5 * 1000, 3);
   });
 
-  it("maps each of the 8 ships 1-to-1 to the 8 skills", () => {
+  it("maps each of the 8 ships to a distinct valid skill among 11 skills", () => {
     expect(SHIP_IDS).toHaveLength(8);
-    expect(SKILL_IDS).toHaveLength(8);
+    expect(SKILL_IDS).toHaveLength(11);
+    const allSkillIds = new Set(SKILL_IDS);
     const mappedSkills = new Set(SHIP_IDS.map((id) => SHIPS[id].skillId));
-    expect(mappedSkills.size).toBe(SKILL_IDS.length);
-    for (const skillId of SKILL_IDS) {
-      expect(mappedSkills.has(skillId)).toBe(true);
+    expect(mappedSkills.size).toBe(SHIP_IDS.length);
+    for (const skillId of mappedSkills) {
+      expect(allSkillIds.has(skillId)).toBe(true);
     }
     expect(SHIPS.bomber.skillId).toBe("artillerySupport");
     expect(SHIPS.lumina.skillId).toBe("flashShock");

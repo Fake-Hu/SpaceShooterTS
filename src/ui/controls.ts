@@ -90,6 +90,7 @@ export function setupMenuControls(
 
   // Dev Tools
   const devGodModeBtn = getOptionalElement<HTMLButtonElement>("devGodModeBtn");
+  const devNoLevelUpBtn = getOptionalElement<HTMLButtonElement>("devNoLevelUpBtn");
   const devLevelUpBtn = getOptionalElement<HTMLButtonElement>("devLevelUpBtn");
   const devSpawnBossBtn = getOptionalElement<HTMLButtonElement>("devSpawnBossBtn");
   const devStatusLine = getOptionalElement<HTMLElement>("devStatusLine");
@@ -386,6 +387,10 @@ export function setupMenuControls(
       devGodModeBtn.textContent = snap.devGodMode ? "Bất tử: BẬT" : "Bất tử: TẮT";
       devGodModeBtn.classList.toggle("active", snap.devGodMode);
     }
+    if (devNoLevelUpBtn) {
+      devNoLevelUpBtn.textContent = snap.devNoLevelUp ? "Không lên cấp: BẬT" : "Không lên cấp: TẮT";
+      devNoLevelUpBtn.classList.toggle("active", snap.devNoLevelUp);
+    }
     const cdrPct = Math.round(cdrFromRaw(snap.effectiveSharedCdrRaw) * 1000) / 10;
     const cdrText = `${Number.isInteger(cdrPct) ? cdrPct.toFixed(0) : cdrPct.toFixed(1).replace(".", ",")}%`;
     setDevStatus(
@@ -489,6 +494,12 @@ export function setupMenuControls(
       gameScene.toggleDevGodMode();
       syncDevStatusSummary();
       devGodModeBtn.blur();
+    });
+
+    devNoLevelUpBtn?.addEventListener("click", () => {
+      gameScene.toggleDevNoLevelUp();
+      syncDevStatusSummary();
+      devNoLevelUpBtn.blur();
     });
 
     devLevelUpBtn?.addEventListener("click", () => {

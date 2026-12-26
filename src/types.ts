@@ -108,7 +108,10 @@ export type SkillId =
   | "electricShock"
   | "sniperShot"
   | "artillerySupport"
-  | "flashShock";
+  | "flashShock"
+  | "celestialBody"
+  | "heatWave"
+  | "scorchFlame";
 
 export type PassiveSkillId =
   | "attack_up"
@@ -322,6 +325,7 @@ export interface RunSnapshot {
   sharedCdrRaw: number;
   effectiveSharedCdrRaw: number;
   devGodMode: boolean;
+  devNoLevelUp: boolean;
   skills: OwnedSkillSummary[];
   passives: Array<{
     id: PassiveSkillId;

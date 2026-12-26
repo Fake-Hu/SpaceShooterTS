@@ -70,13 +70,33 @@ export class EnemySystem {
       const data = enemy.getData("enemy") as EnemyData | undefined;
       if (!data) continue;
 
-      this.stepBehavior(enemy, data, playerX, playerY, dtMs);
+      const isImmobilized = c.simTime < data.immobilizeUntil;
+      const isSlowed = !isImmobilized && c.simTime < data.slowUntil;
+      const speedFactor = isImmobilized ? 0 : isSlowed ? data.slowMultiplier : 1;
+
+      if (isImmobilized) {
+        data.phaseStart += dtMs;
+        if (data.nextZigzagAt > 0) data.nextZigzagAt += dtMs;
+        if (data.appliedSpeedFactor !== 0) {
+          data.appliedSpeedFactor = 0;
+          const body = enemy.body as Phaser.Physics.Arcade.Body;
+          body.setVelocity(0, 0);
+        }
+      } else {
+        if (data.appliedSpeedFactor !== speedFactor) {
+          data.appliedSpeedFactor = speedFactor;
+          this.applyPhaseVelocity(enemy, data);
+        }
+        this.stepBehavior(enemy, data, playerX, playerY, dtMs, speedFactor);
+      }
 
       if (data.hitFlashUntil > 0) {
         if (c.simTime >= data.hitFlashUntil) {
           data.hitFlashUntil = 0;
           data.warnShown = false;
           enemy.setTexture(enemyTextureKey(data.shape, data.tier));
+          if (data.ccTint !== 0) enemy.setTint(data.ccTint);
+          else enemy.clearTint();
         }
       } else {
         // Telegraph: nhấp nháy giữa texture thường và texture cảnh báo. Chỉ đổi texture khi trạng thái đổi.
@@ -86,6 +106,12 @@ export class EnemySystem {
         if (warn !== data.warnShown) {
           data.warnShown = warn;
           enemy.setTexture(warn ? enemyWarnTextureKey(data.shape, data.tier) : enemyTextureKey(data.shape, data.tier));
+        }
+        const desiredTint = isImmobilized ? 0xa5f3fc : isSlowed ? 0x7dd3fc : 0;
+        if (desiredTint !== data.ccTint) {
+          data.ccTint = desiredTint;
+          if (desiredTint !== 0) enemy.setTint(desiredTint);
+          else enemy.clearTint();
         }
       }
 
@@ -135,6 +161,33 @@ export class EnemySystem {
     this.hpLabels.get(enemy)?.setVisible(false);
   }
 
+  // Khống chế bất động theo simTime (chỉ áp cho quái; Boss miễn nhiễm mặc định).
+  applyImmobilize(enemy: Phaser.Physics.Arcade.Sprite, durationMs: number): void {
+    if (!enemy.active || durationMs <= 0) return;
+    const data = enemy.getData("enemy") as EnemyData | undefined;
+    if (!data) return;
+    const until = this.ctx.simTime + durationMs;
+    if (until > data.immobilizeUntil) data.immobilizeUntil = until;
+  }
+
+  // Khống chế làm chậm tốc độ di chuyển theo simTime (chỉ áp cho quái; Boss miễn nhiễm mặc định).
+  applySlow(
+    enemy: Phaser.Physics.Arcade.Sprite,
+    durationMs: number,
+    speedMultiplier: number
+  ): void {
+    if (!enemy.active || durationMs <= 0) return;
+    const data = enemy.getData("enemy") as EnemyData | undefined;
+    if (!data) return;
+    const mul = Math.max(0.1, Math.min(1, speedMultiplier));
+    const now = this.ctx.simTime;
+    if (now >= data.slowUntil || mul <= data.slowMultiplier) {
+      data.slowMultiplier = mul;
+    }
+    const until = now + durationMs;
+    if (until > data.slowUntil) data.slowUntil = until;
+  }
+
   // Hành vi theo pha (§6.1). Tam giác/Vuông: dive ngay từ lúc xuất hiện, không báo hiệu. Quái nhắm: enter (trượt xuống
   // hàng chờ) → Tròn hover / Máy bay giấy hold → telegraph → Tròn dive (khóa vị trí người chơi) / Máy bay giấy chase.
   // Quái nhắm trật (ra khỏi màn hình) thì xuất hiện lại ở trên: enter → telegraph → nhắm lại (không hover/hold lại).
@@ -144,14 +197,15 @@ export class EnemySystem {
     data: EnemyData,
     playerX: number,
     playerY: number,
-    dtMs: number
+    dtMs: number,
+    speedFactor: number
   ): void {
     const c = this.ctx;
     const beh = GAME_CONFIG.ENEMY.BEHAVIOR;
 
     if (data.centerDrift) {
       const margin = beh.EDGE_DRIFT_MARGIN;
-      const step = beh.EDGE_DRIFT_SPEED * (dtMs / GAME_CONFIG.PHYSICS.FRAME_MS);
+      const step = beh.EDGE_DRIFT_SPEED * speedFactor * (dtMs / GAME_CONFIG.PHYSICS.FRAME_MS);
       const width = this.scene.scale.width;
       if (enemy.x < margin) {
         enemy.x += step;
@@ -192,7 +246,9 @@ export class EnemySystem {
         ) {
           data.hoverDir = data.hoverDir < 0 ? 1 : -1;
           const body = enemy.body as Phaser.Physics.Arcade.Body;
-          body.setVelocityX(data.hoverDir * beh.HOVER_SPEED_X * GAME_CONFIG.PHYSICS.FPS_SCALE);
+          body.setVelocityX(
+            data.hoverDir * beh.HOVER_SPEED_X * GAME_CONFIG.PHYSICS.FPS_SCALE * data.appliedSpeedFactor
+          );
         }
         break;
       }
@@ -224,7 +280,11 @@ export class EnemySystem {
       }
       case "chase": {
         const desired = Math.atan2(playerY - enemy.y, playerX - enemy.x);
-        data.heading = turnToward(data.heading, desired, (beh.CHASE_TURN_RATE * dtMs) / 1000);
+        data.heading = turnToward(
+          data.heading,
+          desired,
+          (beh.CHASE_TURN_RATE * speedFactor * dtMs) / 1000
+        );
         // Sprite mũi xuống: xoay lệch PI/2 so với hướng bay.
         enemy.setRotation(data.heading - Math.PI / 2);
         this.applyVelocity(enemy, data);
@@ -251,7 +311,10 @@ export class EnemySystem {
       case "hover":
         data.phaseMs = beh.HOVER_MS + Math.random() * beh.HOVER_JITTER_MS;
         data.hoverDir = enemy.x < this.scene.scale.width / 2 ? 1 : -1;
-        body.setVelocity(data.hoverDir * beh.HOVER_SPEED_X * GAME_CONFIG.PHYSICS.FPS_SCALE, 0);
+        body.setVelocity(
+          data.hoverDir * beh.HOVER_SPEED_X * GAME_CONFIG.PHYSICS.FPS_SCALE * data.appliedSpeedFactor,
+          0
+        );
         break;
       case "hold":
         data.phaseMs = beh.HOLD_MS;
@@ -289,12 +352,37 @@ export class EnemySystem {
         body.setVelocity(0, 0);
         break;
       case "enter":
-        body.setVelocity(0, beh.ENTER_SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE);
+        body.setVelocity(0, beh.ENTER_SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE * data.appliedSpeedFactor);
         break;
     }
   }
 
-  // Đặt vận tốc theo pha dive/chase và hệ số tăng tốc hiện tại (số lần lao trật).
+  private applyPhaseVelocity(enemy: Phaser.Physics.Arcade.Sprite, data: EnemyData): void {
+    const beh = GAME_CONFIG.ENEMY.BEHAVIOR;
+    const body = enemy.body as Phaser.Physics.Arcade.Body;
+    switch (data.phase) {
+      case "enter":
+        body.setVelocity(0, beh.ENTER_SPEED * GAME_CONFIG.PHYSICS.FPS_SCALE * data.appliedSpeedFactor);
+        break;
+      case "hover":
+        body.setVelocity(
+          data.hoverDir * beh.HOVER_SPEED_X * GAME_CONFIG.PHYSICS.FPS_SCALE * data.appliedSpeedFactor,
+          0
+        );
+        break;
+      case "dive":
+      case "chase":
+        this.applyVelocity(enemy, data);
+        break;
+      case "hold":
+      case "telegraph":
+      case "wall":
+        body.setVelocity(0, 0);
+        break;
+    }
+  }
+
+  // Đặt vận tốc theo pha dive/chase và hệ số tăng tốc hiện tại (số lần lao trật, làm chậm).
   private applyVelocity(enemy: Phaser.Physics.Arcade.Sprite, data: EnemyData): void {
     const beh = GAME_CONFIG.ENEMY.BEHAVIOR;
     const fps = GAME_CONFIG.PHYSICS.FPS_SCALE;
@@ -302,7 +390,7 @@ export class EnemySystem {
     const aimed = ENEMY_SPECS[data.shape].aimed;
     const step = aimed ? beh.MISS_SPEED_STEP_AIMED : beh.MISS_SPEED_STEP_UNAIMED;
     const cap = aimed ? beh.MISS_SPEED_CAP_AIMED : beh.MISS_SPEED_CAP_UNAIMED;
-    const mul = calculateEnemySpeedMultiplier(data.misses, step, cap);
+    const mul = calculateEnemySpeedMultiplier(data.misses, step, cap) * data.appliedSpeedFactor;
     const speed = beh.MOVE_SPEED[data.shape] * fps * mul;
 
     if (data.phase === "chase") {
@@ -470,10 +558,16 @@ export class EnemySystem {
           dx /= dist;
           dy /= dist;
         }
-        a.x -= dx * push;
-        a.y -= dy * push;
-        b.x += dx * push;
-        b.y += dy * push;
+        const aImmob = this.ctx.simTime < dataA.immobilizeUntil;
+        const bImmob = this.ctx.simTime < dataB.immobilizeUntil;
+        if (!aImmob) {
+          a.x -= dx * push;
+          a.y -= dy * push;
+        }
+        if (!bImmob) {
+          b.x += dx * push;
+          b.y += dy * push;
+        }
       }
     }
   }
@@ -500,6 +594,7 @@ export class EnemySystem {
     if (!enemy) return false;
 
     enemy.setTexture(texKey);
+    enemy.clearTint();
     enemy.setScale(1);
     enemy.setRotation(0);
     enemy.enableBody(true, spawnX, spawnY, true, true);
@@ -549,7 +644,12 @@ export class EnemySystem {
       hoverDir: 1,
       warnShown: false,
       centerDrift: false,
-      wrapEnabled
+      wrapEnabled,
+      immobilizeUntil: 0,
+      slowUntil: 0,
+      slowMultiplier: 1,
+      appliedSpeedFactor: 1,
+      ccTint: 0
     };
     enemy.setData("enemy", data);
     // Quái nhắm trượt xuống hàng chờ; Tam giác/Vuông đi xuống ngay, không báo hiệu (§6.1).

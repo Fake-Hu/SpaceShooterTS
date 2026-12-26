@@ -18,7 +18,7 @@
 |---|---|
 | 1 | Lõi roguelite sinh tồn (đã thay hẳn lõi cũ). |
 | 2 | Không dùng bảng xếp hạng, điểm số, selector độ khó. Chọn 8 chiến cơ tại menu chính (Lv2 + ×1,1 ST) và màn chọn màn (Màn 1: Biển Ngân Hà, Màn 2: Ánh Sao Trôi, kèm kỷ lục + chế độ Vô tận). Giữ 12 thành tựu roguelite (§10) và giữ nguyên các key `localStorage` đã có. |
-| 3 | Mỗi chiến cơ khởi đầu với **Lv2** của kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó (mặc định Xung Kích → Đạn Năng Lượng Lv2). Ở **4 cấp đầu (Lv 1–4)**, người chơi nhận thêm **+200% hiệu suất EXP** (`EXP.EARLY_LEVELS_BONUS`). Không giới hạn số kỹ năng cầm cùng lúc. |
+| 3 | Mỗi chiến cơ khởi đầu với **Lv2** của kỹ năng tương ứng và **×1,1 sát thương** kỹ năng đó (mặc định Xung Kích → Đạn Năng Lượng Lv2). Ở **2 cấp đầu (Lv 1–2)**, người chơi nhận thêm **+200% hiệu suất EXP** (`EXP.EARLY_LEVELS_BONUS`). Không giới hạn số kỹ năng cầm cùng lúc. |
 | 4 | "%sát thương" tách thành **2 biến riêng**: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân nhau: `Bội số gốc × (1 + upgradeDamageBonus) × (1 + attrDamageBonus)`. Các dòng "xN lần" **nhân tiếp** theo §4. |
 | 5 | Hồi chiêu: mỗi kỹ năng có **điểm hồi chiêu thô X riêng** (nâng cấp giảm hồi chiêu của nó + nguồn chung, luôn ≥ 0 và qua soft lock, §5). Dòng kiểu "Hồi chiêu gốc −0.075s" hoặc "Hồi chiêu gốc +1.5s" là chỉnh trực tiếp thời gian gốc, không qua X. |
 | 6 | Va chạm: quái chỉ **tự chết nếu thực sự gây sát thương** cho người chơi (né/bất tử/bị chặn thì không chết). |
@@ -30,14 +30,14 @@
 | 12 | Base HP: **Tròn 440, Tam giác 350, Vuông 320, Máy bay giấy 250, Hình chữ nhật 900**. Boss dùng **Base HP riêng = 6.000** và không nhân bậc. |
 | 13 | Chế độ **Vô tận** đã mở sau lần thắng đầu của màn (§6.2). Overlevel (Lv100+), Chúc phúc, Di vật làm **sau cùng**. |
 | 14 | Hạt năng lượng: màu vàng, **thời lượng 0,75s** (mờ dần 0,1s khi tắt), xuyên địch (mỗi mục tiêu 1 lần), bắn theo chuỗi ngắt nhịp 0,1s (hết chuỗi mới hồi chiêu). |
-| 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: **8 phép** (6 phép GĐ5 + **Pháo Yểm Trợ** + **Ánh Chớp**). |
+| 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: **11 phép** (6 phép GĐ5 + **Pháo Yểm Trợ** + **Ánh Chớp** + **Thiên Thể** + **Sóng Nhiệt** + **Lửa Thiêu**). |
 | 16 | Thiết kế `data/skills.ts` theo dạng dữ liệu để dễ mở rộng kỹ năng mới mà không phải sửa lõi. |
 | 17 | Có **Dev Mode** bật trong Cài đặt (xem §11). |
 | 18 | Có 3 power-up **xuất hiện hiếm** (§8). |
 | 19 | Menu tạm dừng ghi **tất cả chỉ số** và có mục xem **đã nâng cấp gì**. |
 | 20 | **Đạn Năng Lượng Lv6 và Lv7** mỗi cấp là **chọn 1 trong 2**: "Số lượng +1" hoặc "Sát thương +100%" (không nhận cả hai). |
 | 21 | Thuộc tính ghi "Hồi chiêu +N%" (làm chậm, vd +50%, +500%) **tách riêng khỏi điểm hồi chiêu thô X**: cộng dồn vào hệ số làm chậm rồi nhân `(1 + tổng làm chậm)`, không triệt tiêu với X dương và không qua soft lock (§5). |
-| 22 | **Mỗi "xN lần sát thương" trong một nâng cấp chỉ là MỘT thừa số duy nhất** trong Bội số thực tế, không nhân dồn lũy thừa. Với dạng "×1,15 mỗi số lượng" (Bom nhiệt hạch) thì thừa số = `1 + 0,15 × n` (tuyến tính), không phải `1,15^n`. Áp dụng cho mọi nâng cấp có "x lần sát thương". |
+| 22 | **Mọi tăng trưởng "xN lần" hoặc theo số lượng/số lần đều là tuyến tính** (`1 + (k−1) × n`), không nhân dồn lũy thừa trừ khi chỉ rõ. Mỗi "xN lần sát thương" trong một nâng cấp là một thừa số duy nhất. |
 | 23 | **Font chữ** (phong cách Honkai Star Rail): **D-DIN** (Regular, Bold, Condensed Bold) **chỉ cho số** (số sát thương, HP trên khối, HP/chỉ số trong HUD); **Barlow** (Medium, SemiBold, Bold) cho mọi chữ còn lại, vì D-DIN không có dấu tiếng Việt (xem §11b). Cả hai giấy phép OFL, file ở `public/fonts/`. |
 | 24 | **Hiệu ứng Juice (cảm giác đã tay)** gồm hai đợt: **Juice-1** (hiệu ứng lúc bắn trúng, lúc quái chết, tàu và đạn) và **Juice-2** (bloom/glow, âm thanh, tinh chỉnh theo kỹ năng thật). |
 | 25 | **Kỹ năng bị động & Boss Wave**: 6 bị động (Tăng tấn công, Tăng chí mạng, Tăng máu, Tăng ST chí mạng, Tăng né, Giảm hồi chiêu); thẻ mới màu trắng xanh dương, nâng cấp màu trắng xanh lá. Cận vệ Boss Wave đều là Tinh Anh và không biến mất. HP quái và Boss không nhân hệ số Endless. |
@@ -47,6 +47,7 @@
 - Né thành công cho bất tử nhấp nháy 600 ms (`PLAYER.DODGE_INVINCIBLE_MS`); quái va chạm khi người chơi đang bất tử hoặc vừa né thì không chết.
 - Kích cỡ: người chơi ×1,15, quái ×1,6, Boss ×1,3 (đầu `config.ts`).
 - Hit-stop chỉ khựng hình ảnh (không dừng `simTime`), chỉ **100 ms khi hạ Boss**; quái thường không hit-stop; chí mạng không hit-stop và không rung màn hình. Tàu vẫn di chuyển được trong lúc khựng.
+- **Boss miễn nhiễm mọi hiệu ứng khống chế** (bất động, làm chậm); mô tả chiêu thức trong game không cần ghi lại ngoại lệ Boss.
 - Nổ quái, Boss, đạn trúng làm theo phong cách Nova Drift (cầu lửa + sóng xung kích + tàn lửa; Boss thêm tro xám và chớp trắng toàn màn hình); số sát thương to/đậm theo mốc `sát thương / Atk thực tế`.
 
 **Chưa chốt (giá trị tạm, chủ dự án chỉnh sau):**
@@ -158,7 +159,7 @@ Cài ở `SpawnSystem.ts`; dữ liệu ở `data/waves.ts` và `data/stages.ts`.
 - Quỹ đạo **2 nhịp**: 0,25s đầu văng ngẫu nhiên và giảm tốc; sau đó uốn cong, tăng tốc dần lao vào tàu, có vệt đuôi mờ ngắn.
 - **Giới hạn 50 hạt** hiển thị cùng lúc; vượt thì EXP mới cộng dồn vào hạt gần nhất (hạt đó sáng và lớn hơn một chút).
 - Nhặt hạt: viền tàu nháy (micro-pulse); âm "tink" tăng cao độ theo chuỗi nhặt liên tiếp ngắn hạn.
-- Lên cấp: đóng băng toàn bộ hạt, hiện bảng 3 thẻ; EXP dư cộng sang thanh mới. `% hiệu suất EXP` nhân vào EXP nhận (ở **4 cấp đầu Lv 1–4** cộng thêm **+200% hiệu suất EXP**, tổng ×3).
+- Lên cấp: đóng băng toàn bộ hạt, hiện bảng 3 thẻ; EXP dư cộng sang thanh mới. `% hiệu suất EXP` nhân vào EXP nhận (ở **2 cấp đầu Lv 1–2** cộng thêm **+200% hiệu suất EXP**, tổng ×3).
 
 ### 8.2 EXP cần để lên cấp (Lv → Lv+1)
 
@@ -189,7 +190,7 @@ Xem `docs/SKILLS.md` (chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng).
 - Giữ key `STORAGE_KEYS.ACHIEVEMENTS` và `STORAGE_KEYS.ACH_STATS`; gồm **12 thành tựu** roguelite (`first_kill`, `kills_100`, `kills_1000`, `boss_slayer`, `collector`, `level_10`, `level_25`, `milestone_master`, `survivor_4m`, `no_hit_boss`, `victory_first`, `relax_menu` — ở menu 180s liên tục không vào trận).
 
 ## 11. Dev Mode (bật trong Cài đặt)
-Công cụ: **bất tử**, **lên cấp ngay**, **thêm kỹ năng ở cấp chỉ định**, **nhảy tới phút N**, **gọi Boss**, **cộng giảm hồi chiêu (+20%)** (và các chỉ số thô khác; màn hình Pause & Dev Mode chỉ hiển thị % giảm hồi chiêu thực tế). Chỉ số không-thô (như `damageBonus`) không cộng được. Lưu cờ bật/tắt qua `src/core/storage.ts` (key mới, không đụng key cũ).
+Công cụ: **bất tử**, **không lên cấp** (chặn EXP nhặt được, nút +1 cấp vẫn hoạt động), **lên cấp ngay**, **thêm kỹ năng ở cấp chỉ định**, **nhảy tới phút N**, **gọi Boss**, **cộng giảm hồi chiêu (+20%)** (và các chỉ số thô khác; màn hình Pause & Dev Mode chỉ hiển thị % giảm hồi chiêu thực tế). Chỉ số không-thô (như `damageBonus`) không cộng được. Lưu cờ bật/tắt qua `src/core/storage.ts` (key mới, không đụng key cũ).
 
 ## 11b. Font chữ (quyết định 23)
 - D-DIN **chỉ cho số**: số sát thương (`DDIN` 700), HP trên khối quái (`DDINCondensed` 700), số trong HUD DOM (`DDIN`). Barlow (Medium/SemiBold/Bold) cho mọi chữ còn lại. D-DIN không có dấu tiếng Việt.

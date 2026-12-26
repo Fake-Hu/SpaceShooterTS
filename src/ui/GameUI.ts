@@ -463,7 +463,7 @@ export class GameUI {
     addRow("% giảm HP kẻ địch", formatPct(clamp(st.enemyHpReduction, 0, GAME_CONFIG.ENEMY_HP.MAX_REDUCTION)));
     const expEffText =
       snapshot.playerLevel <= GAME_CONFIG.EXP.EARLY_LEVELS_MAX
-        ? `+${formatPct(snapshot.effectiveExpEfficiency)} (gồm +${formatPct(GAME_CONFIG.EXP.EARLY_LEVELS_BONUS)} 4 Lv đầu)`
+        ? `+${formatPct(snapshot.effectiveExpEfficiency)} (gồm +${formatPct(GAME_CONFIG.EXP.EARLY_LEVELS_BONUS)} 2 Lv đầu)`
         : `+${formatPct(snapshot.effectiveExpEfficiency)}`;
     addRow("% hiệu suất EXP", expEffText);
     addRow("% giảm sát thương nhận", formatPct(clamp(st.damageReduction, 0, GAME_CONFIG.STATS.MAX_DAMAGE_REDUCTION)));

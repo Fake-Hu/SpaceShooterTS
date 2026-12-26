@@ -178,12 +178,24 @@ export function resolveSkillStats(
     if (dualPick !== undefined) addSkillEffect(totals, def?.dualOptions?.[dualPick]?.effect, false);
   }
 
-  const quantity = Math.max(
+  let quantity = Math.max(
     1,
     Math.round((spec.baseQuantity + totals.quantityAdd) * totals.quantityMul)
   );
+  let sizeMul = Math.max(0.1, 1 + totals.sizeBonus);
   if (spec.id === "artillerySupport" && attrs.has("napalmBomb")) {
     totals.factors.push(1 + GAME_CONFIG.SKILLS.ARTILLERY_SUPPORT.NAPALM_DAMAGE_PER_QTY * quantity);
+  }
+  if (spec.id === "heatWave" && attrs.has("solarWind")) {
+    totals.factors.push(1 + GAME_CONFIG.SKILLS.HEAT_WAVE.SOLAR_WIND_DAMAGE_PER_QTY * quantity);
+  }
+  if (spec.id === "scorchFlame" && attrs.has("ragingFire")) {
+    const fixedQty = GAME_CONFIG.SKILLS.SCORCH_FLAME.RAGING_FIXED_QTY;
+    const overflow = Math.max(0, quantity - fixedQty);
+    quantity = fixedQty;
+    if (overflow > 0) {
+      sizeMul *= 1 + GAME_CONFIG.SKILLS.SCORCH_FLAME.RAGING_SIZE_PER_OVERFLOW * overflow;
+    }
   }
   const legionReductionSec =
     spec.id === "wingman" && attrs.has("legion")
@@ -202,7 +214,7 @@ export function resolveSkillStats(
     ),
     quantity,
     cooldownMs: calculateCooldown(baseCooldownSec, totals.cdrRaw, totals.cooldownSlow) * 1000,
-    sizeMul: Math.max(0.1, 1 + totals.sizeBonus),
+    sizeMul,
     rangeMul: Math.max(0.1, 1 + totals.rangeBonus),
     speedMul: Math.max(0.1, 1 + totals.speedBonus),
     durationAddSec: totals.durationAddSec,

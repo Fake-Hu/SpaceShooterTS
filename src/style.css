@@ -2937,4 +2937,119 @@ body {
   margin-top: 4px;
 }
 
+/* ===== Màn hình tải khởi động & chuyển cảnh vào trận ===== */
+.loading-overlay {
+  z-index: 95;
+  background: radial-gradient(circle at center, #0c1938 0%, #020617 100%);
+  transition: opacity 0.22s ease;
+}
+
+.loading-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.loading-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: 1.2px;
+  margin: 0;
+}
+
+.loading-bar-wrap {
+  width: 100%;
+  height: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  overflow: hidden;
+  clip-path: var(--chamfer-sm);
+}
+
+.loading-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4 0%, #38bdf8 60%, #e0f2fe 100%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  transition: width 0.12s linear;
+}
+
+.loading-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loading-status {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: #cbd5e1;
+  letter-spacing: 1px;
+}
+
+.loading-percent {
+  font-family: var(--font-number);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cyan-bright, #38bdf8);
+}
+
+.match-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  background: rgba(2, 6, 23, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.18s ease;
+}
+
+.match-loading-overlay[hidden] {
+  display: none !important;
+}
+
+.match-loading-overlay.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.match-loading-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+}
+
+.match-loading-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--cyan-bright, #38bdf8);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+}
+
+.match-loading-text {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: #f8fafc;
+}
+
 

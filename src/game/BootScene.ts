@@ -90,16 +90,29 @@ function patchSafeApplyTint(scene: Phaser.Scene): void {
 }
 
 export class BootScene extends Phaser.Scene {
+  private onProgress?: (percent: number, label: string) => void;
+
   constructor() {
     super({ key: "BootScene" });
   }
 
+  setProgressHandler(handler: (percent: number, label: string) => void): void {
+    this.onProgress = handler;
+  }
+
   create(): void {
+    this.onProgress?.(8, "ĐANG NẠP FONT...");
     patchSafeApplyTint(this);
     void loadGameFonts()
-      .then(() => generateGameTexturesAsync(this))
+      .then(() => {
+        this.onProgress?.(18, "ĐANG TẠO ĐỒ HỌA...");
+        return generateGameTexturesAsync(this, (ratio) => {
+          this.onProgress?.(18 + Math.round(ratio * 67), "ĐANG TẠO ĐỒ HỌA...");
+        });
+      })
       .then(() => {
         if (!this.scene.isActive("BootScene")) return;
+        this.onProgress?.(88, "ĐANG KHỞI TẠO CHIẾN TRƯỜNG...");
         this.scene.start("GameScene");
       });
   }

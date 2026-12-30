@@ -4,20 +4,23 @@ import { SKILL_IDS, SKILL_SPECS } from "../../data/skills";
 import type { SkillId } from "../../types";
 import { resolveSkillStats, type ResolvedSkillStats } from "../formulas";
 import type { GameContext } from "./GameContext";
+import { ArcaneBeamSkill } from "./skills/arcaneBeam";
 import { ArtillerySupportSkill } from "./skills/artillerySupport";
 import { CelestialBodySkill } from "./skills/celestialBody";
 import { ElectricShockSkill } from "./skills/electricShock";
+import { EmFieldSkill } from "./skills/emField";
 import { EnergyBoltSkill } from "./skills/energyBolt";
 import { EnergyOrbSkill } from "./skills/energyOrb";
 import { FireBombSkill } from "./skills/fireBomb";
 import { FlashShockSkill } from "./skills/flashShock";
 import { HeatWaveSkill } from "./skills/heatWave";
+import { SatelliteSkill } from "./skills/satellite";
 import { ScorchFlameSkill } from "./skills/scorchFlame";
 import { SniperShotSkill } from "./skills/sniperShot";
 import type { SkillBehavior, SkillRuntime } from "./skills/types";
 import { WingmanSkill } from "./skills/wingman";
 
-// GĐ5+: điều phối toàn bộ 11 kỹ năng. Giữ chỉ số đã tính (`resolveSkillStats`) của từng kỹ năng đang có,
+// GĐ5+: điều phối toàn bộ 14 kỹ năng. Giữ chỉ số đã tính (`resolveSkillStats`) của từng kỹ năng đang có,
 // đếm hồi chiêu riêng theo `ctx.simTime` và gọi hành vi tương ứng trong `systems/skills/`.
 export class SkillSystem {
   private readonly ctx: GameContext;
@@ -39,7 +42,10 @@ export class SkillSystem {
       flashShock: new FlashShockSkill(runtime),
       celestialBody: new CelestialBodySkill(runtime),
       heatWave: new HeatWaveSkill(runtime),
-      scorchFlame: new ScorchFlameSkill(runtime)
+      scorchFlame: new ScorchFlameSkill(runtime),
+      arcaneBeam: new ArcaneBeamSkill(runtime),
+      satellite: new SatelliteSkill(runtime),
+      emField: new EmFieldSkill(runtime)
     };
     this.refresh();
   }
@@ -73,8 +79,8 @@ export class SkillSystem {
     this.refresh();
   }
 
-  // Gọi mỗi khung hình đang chơi. `wantsFire`: tự bắn đang bật hoặc đang giữ phím/chuột bắn.
-  update(dtMs: number, wantsFire: boolean): void {
+  // Gọi mỗi khung hình đang chơi (tự động bắn luôn bật).
+  update(dtMs: number): void {
     const now = this.ctx.simTime;
     for (const id of SKILL_IDS) {
       const resolved = this.stats.get(id);
@@ -88,7 +94,7 @@ export class SkillSystem {
         this.nextFireAt.set(id, now + resolved.cooldownMs);
       }
 
-      if (!wantsFire || isBusy) continue;
+      if (isBusy) continue;
 
       const readyAt = this.nextFireAt.get(id) ?? 0;
       if (now < readyAt) continue;

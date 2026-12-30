@@ -30,7 +30,7 @@
 | 12 | Base HP: **Tròn 440, Tam giác 350, Vuông 320, Máy bay giấy 250, Hình chữ nhật 900**. Boss dùng **Base HP riêng = 6.000** và không nhân bậc. |
 | 13 | Chế độ **Vô tận** đã mở sau lần thắng đầu của màn (§6.2). Overlevel (Lv100+), Chúc phúc, Di vật làm **sau cùng**. |
 | 14 | Hạt năng lượng: màu vàng, **thời lượng 0,75s** (mờ dần 0,1s khi tắt), xuyên địch (mỗi mục tiêu 1 lần), bắn theo chuỗi ngắt nhịp 0,1s (hết chuỗi mới hồi chiêu). |
-| 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: **11 phép** (6 phép GĐ5 + **Pháo Yểm Trợ** + **Ánh Chớp** + **Thiên Thể** + **Sóng Nhiệt** + **Lửa Thiêu**). |
+| 15 | Sốc Điện hồi chiêu gốc = 2s. Phạm vi kỹ năng đang dùng: **14 phép** (6 phép GĐ5 + **Pháo Yểm Trợ** + **Ánh Chớp** + **Thiên Thể** + **Sóng Nhiệt** + **Lửa Thiêu** + **Tia Bí Ẩn** + **Vệ Tinh** + **Vùng Điện Từ**). |
 | 16 | Thiết kế `data/skills.ts` theo dạng dữ liệu để dễ mở rộng kỹ năng mới mà không phải sửa lõi. |
 | 17 | Có **Dev Mode** bật trong Cài đặt (xem §11). |
 | 18 | Có 3 power-up **xuất hiện hiếm** (§8). |

@@ -1,7 +1,6 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { SHIPS } from "../../data/ships";
-import type { InputState } from "../../types";
 import { calculateEnemyHitDamage } from "../formulas";
 import {
   FX_MUZZLE_TEXTURE_KEY,
@@ -56,7 +55,6 @@ export class PlayerSystem {
   private dragDeltaY = 0;
 
   private readonly activeActions = new Set<InputAction>();
-  private isPointerDown = false;
   // Kéo tương đối: chỉ di chuyển theo độ lệch của ngón tay/chuột, không "dịch chuyển tức thời" khi chạm.
   private dragPointerId: number | null = null;
   private lastPointerX = 0;
@@ -110,7 +108,6 @@ export class PlayerSystem {
       // Chỉ theo dõi một con trỏ; chạm thêm ngón thứ hai không làm tàu nhảy.
       if (this.dragPointerId !== null) return;
       this.dragPointerId = pointer.id;
-      this.isPointerDown = true;
       this.lastPointerX = pointer.x;
       this.lastPointerY = pointer.y;
     });
@@ -130,7 +127,6 @@ export class PlayerSystem {
     scene.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pointer.id !== this.dragPointerId) return;
       this.dragPointerId = null;
-      this.isPointerDown = false;
     });
   }
 
@@ -141,7 +137,6 @@ export class PlayerSystem {
 
   clearInputs(): void {
     this.activeActions.clear();
-    this.isPointerDown = false;
     this.dragPointerId = null;
     this.dragDeltaX = 0;
     this.dragDeltaY = 0;
@@ -175,10 +170,6 @@ export class PlayerSystem {
   // Nhặt hạt EXP: tàu phình nhẹ rồi thu về (PLAYER.MICRO_PULSE_*), cùng cách với hit punch của quái.
   triggerPickupPulse(): void {
     this.pulseStartMs = this.ctx.simTime;
-  }
-
-  isFireHeld(): boolean {
-    return this.activeActions.has("shoot") || this.isPointerDown;
   }
 
   // Vị trí tâm tàu và đầu nòng (theo góc nghiêng hiện tại), ghi vào `out` để không cấp phát trong update.
@@ -241,26 +232,15 @@ export class PlayerSystem {
     this.sprite.setPosition(cx, cy);
   }
 
-  private getInputState(): InputState {
-    return {
-      left: this.activeActions.has("left"),
-      right: this.activeActions.has("right"),
-      up: this.activeActions.has("up"),
-      down: this.activeActions.has("down"),
-      shoot: this.activeActions.has("shoot") || this.isPointerDown
-    };
-  }
-
   update(dtFactor: number): void {
     const c = this.ctx;
 
-    const input = this.getInputState();
     let moveX = 0;
     let moveY = 0;
-    if (input.left) moveX -= 1;
-    if (input.right) moveX += 1;
-    if (input.up) moveY -= 1;
-    if (input.down) moveY += 1;
+    if (this.activeActions.has("left")) moveX -= 1;
+    if (this.activeActions.has("right")) moveX += 1;
+    if (this.activeActions.has("up")) moveY -= 1;
+    if (this.activeActions.has("down")) moveY += 1;
 
     if (moveX !== 0 && moveY !== 0) {
       const invSqrt2 = 0.7071;

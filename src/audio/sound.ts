@@ -26,6 +26,9 @@ type FlashShockSoundVariant = "normal" | "horizon" | "obliterate" | "heavenFall"
 type CelestialSoundVariant = "normal" | "crystal" | "memoryRain" | "fadingTears";
 type HeatWaveSoundVariant = "normal" | "frost" | "radiation" | "solarWind";
 type ScorchFlameSoundVariant = "normal" | "blazing" | "gas" | "raging";
+type ArcaneBeamSoundVariant = "normal" | "reflection" | "sweep" | "disintegration";
+type SatelliteSoundVariant = "normal" | "antigravity" | "rock" | "nova";
+type EmFieldSoundVariant = "pulse" | "surge" | "empStun" | "monarch";
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -1137,6 +1140,68 @@ export class SoundManager {
       return;
     }
     this.playNoiseBurst(0.11, 1150, 290, variant === "blazing" ? 0.065 : 0.054);
+  }
+
+  playSkillArcaneBeam(variant: ArcaneBeamSoundVariant): void {
+    if (!this.canPlaySfx("skill_arcane_beam", 90)) return;
+    const p = this.jitter(0.05);
+    if (variant === "sweep") {
+      this.playTone("sawtooth", 520 * p, 980 * p, 0.24, 0.042);
+      this.playNoiseBurst(0.18, 2200, 650, 0.045, "bandpass");
+      return;
+    }
+    if (variant === "reflection") {
+      this.playTone("triangle", 820 * p, 1340 * p, 0.16, 0.048);
+      this.playTone("sine", 420 * p, 640 * p, 0.18, 0.04);
+      return;
+    }
+    if (variant === "disintegration") {
+      this.playTone("sawtooth", 680 * p, 310 * p, 0.15, 0.042);
+      return;
+    }
+    this.playTone("sine", 620 * p, 920 * p, 0.2, 0.046);
+    this.playTone("triangle", 310 * p, 460 * p, 0.16, 0.03);
+  }
+
+  playSkillSatellite(variant: SatelliteSoundVariant): void {
+    if (!this.canPlaySfx("skill_satellite", 65)) return;
+    const p = this.jitter(0.07);
+    if (variant === "nova") {
+      this.playTone("sawtooth", 240 * p, 460 * p, 0.28, 0.056);
+      this.playNoiseBurst(0.24, 1400, 260, 0.065, "bandpass");
+      return;
+    }
+    if (variant === "rock") {
+      this.playNoiseBurst(0.08, 1200, 320, 0.048);
+      this.playTone("triangle", 320 * p, 160 * p, 0.08, 0.038);
+      return;
+    }
+    this.playTone("sine", 540 * p, variant === "antigravity" ? 860 * p : 720 * p, 0.11, 0.04);
+  }
+
+  playSkillEmField(variant: EmFieldSoundVariant): void {
+    if (variant === "empStun") {
+      if (!this.canPlaySfx("skill_em_stun", 75)) return;
+      const p = this.jitter(0.08);
+      this.playTone("square", 980 * p, 260 * p, 0.09, 0.04);
+      this.playNoiseBurst(0.08, 2800, 900, 0.042, "bandpass");
+      return;
+    }
+    if (variant === "surge") {
+      if (!this.canPlaySfx("skill_em_surge", 180)) return;
+      const p = this.jitter(0.05);
+      this.playTone("sawtooth", 220 * p, 520 * p, 0.2, 0.05);
+      this.playNoiseBurst(0.16, 2000, 420, 0.052, "bandpass");
+      return;
+    }
+    if (variant === "monarch") {
+      if (!this.canPlaySfx("skill_em_monarch", 80)) return;
+      const p = this.jitter(0.05);
+      this.playTone("triangle", 460 * p, 920 * p, 0.12, 0.045);
+      return;
+    }
+    if (!this.canPlaySfx("skill_em_pulse", 180)) return;
+    this.playTone("sine", 340 * this.jitter(0.06), 240, 0.08, 0.025);
   }
 
   // ===== Âm trúng đòn & hạ địch theo cỡ sát thương / bậc quái (không âm chí mạng) =====

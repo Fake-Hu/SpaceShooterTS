@@ -29,8 +29,7 @@
         <div class="panel-subtitle">PHÍM TẮT CHIẾN ĐẤU</div>
         <ul class="keybind-list">
           <li><kbd>WASD</kbd> / <kbd>↑↓←→</kbd><span>Điều hướng</span></li>
-          <li><kbd>CHUỘT</kbd> / <kbd>SPACE</kbd><span>Lái &amp; Bắn</span></li>
-          <li><kbd>F</kbd><span>Bật/Tắt tự bắn</span></li>
+          <li><kbd>CHUỘT</kbd><span>Kéo để lái tàu</span></li>
           <li><kbd>M</kbd><span>Tắt/Mở âm thanh</span></li>
           <li><kbd>P</kbd> / <kbd>ESC</kbd><span>Tạm dừng</span></li>
         </ul>
@@ -77,6 +76,28 @@
           </div>
           <div id="buffHud" class="buff-hud" hidden></div>
         </header>
+
+        <!-- Màn hình tải khởi động (tiến độ thật) -->
+        <div id="loadingScreen" class="overlay loading-overlay active" role="status" aria-live="polite">
+          <div class="loading-card sci-panel">
+            <h2 class="loading-title">CHIẾN CƠ VŨ TRỤ</h2>
+            <div class="loading-bar-wrap" aria-hidden="true">
+              <div id="loadingBarFill" class="loading-bar-fill"></div>
+            </div>
+            <div class="loading-meta">
+              <span id="loadingStatusText" class="loading-status">ĐANG KHỞI ĐỘNG...</span>
+              <span id="loadingPercentText" class="loading-percent">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lớp chuyển cảnh ngắn khi xuất kích vào trận -->
+        <div id="matchLoadingOverlay" class="match-loading-overlay" hidden aria-live="polite">
+          <div class="match-loading-pill sci-panel">
+            <span class="match-loading-dot" aria-hidden="true"></span>
+            <span id="matchLoadingText" class="match-loading-text">ĐANG XUẤT KÍCH...</span>
+          </div>
+        </div>
 
         <!-- Màn hình Bắt đầu (Menu chính + Hangar chọn tàu) -->
         <div id="startScreen" class="overlay start-overlay active">
@@ -216,7 +237,7 @@
           <h2 class="ach-title">HƯỚNG DẪN CHIẾN ĐẤU</h2>
           <div class="controls-guide sci-box">
             <p><strong>Di chuyển:</strong> Kéo tay trên màn hình / Chuột / W A S D / Mũi tên</p>
-            <p><strong>Bắn &amp; Tiếng:</strong> Tự bắn (<code>F</code>), Âm thanh (<code>M</code>), Tạm dừng (<code>P</code>)</p>
+            <p><strong>Chiến đấu &amp; Phím tắt:</strong> Tự động bắn luôn bật • Âm thanh (<code>M</code>) • Tạm dừng (<code>P</code>)</p>
             <p><strong>Chiến cơ:</strong> Chọn 1 trong 8 chiến cơ tại Menu chính để vào trận với <strong>Lv 2</strong> kỹ năng đặc trưng và <strong>&times;1,1</strong> sát thương kỹ năng đó.</p>
             <p><strong>Tăng tốc đầu trận:</strong> 4 cấp đầu nhận thêm <code>+200% hiệu suất EXP</code> để nhanh chóng mở nâng cấp đầu tiên.</p>
             <p><strong>Vật phẩm hiếm:</strong> Hồi <code>+30 HP</code>, Tăng công (<code>+40% Atk</code> &amp; <code>−15% hồi chiêu</code> trong <code>10s</code>), và <code>Bất tử 10s</code>.</p>
@@ -292,10 +313,6 @@
               </div>
             </div>
             <div class="settings-divider"></div>
-            <div class="setting-row">
-              <span>Tự động bắn</span>
-              <button id="settingsAutoFireBtn" class="btn-hud active" type="button">BẬT</button>
-            </div>
             <div class="setting-row">
               <span>Bloom neon</span>
               <button id="settingsBloomBtn" class="btn-hud active" type="button">BẬT</button>

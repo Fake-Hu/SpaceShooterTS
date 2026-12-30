@@ -48,6 +48,11 @@ import {
 import { PowerUpSystem } from "./systems/PowerUpSystem";
 import { SkillSystem } from "./systems/SkillSystem";
 import { SpawnSystem } from "./systems/SpawnSystem";
+import {
+  BITMAP_FONT_DAMAGE_KEY,
+  BULLET_TEXTURE_KEY,
+  PLAYER_TEXTURE_KEY
+} from "./textures";
 
 export type { InputAction } from "./systems/GameContext";
 
@@ -55,12 +60,17 @@ export interface GameSceneDeps {
   sound: SoundManager;
   ui: GameUI;
   onStateChange?: (state: GameState) => void;
+  onBootProgress?: (percent: number, label: string) => void;
+  onBootReady?: () => void;
 }
 
 export class GameScene extends Phaser.Scene {
   private soundMgr!: SoundManager;
   private ui!: GameUI;
   private onStateChange?: (state: GameState) => void;
+  private onBootProgress?: (percent: number, label: string) => void;
+  private onBootReady?: () => void;
+  private sceneReady = false;
   private ctx!: GameContext;
 
   private spaceBg!: PhaserBackground;
@@ -100,7 +110,13 @@ export class GameScene extends Phaser.Scene {
     this.soundMgr = deps.sound;
     this.ui = deps.ui;
     this.onStateChange = deps.onStateChange;
+    this.onBootProgress = deps.onBootProgress;
+    this.onBootReady = deps.onBootReady;
     this.ctx = createInitialGameContext(this.soundMgr, this.ui);
+  }
+
+  isReady(): boolean {
+    return this.sceneReady;
   }
 
   create(): void {
@@ -196,12 +212,46 @@ export class GameScene extends Phaser.Scene {
     // Nền camera đục (BG_COLOR) để FBO của filter Bloom không bị alpha=0 làm tối đen các hiệu ứng cộng sáng (ADD).
     this.cameras.main.setBackgroundColor(GAME_CONFIG.JUICE.BG_COLOR);
     this.setupBloom();
-    // Dời khởi chạy nhạc menu sang sau frame dựng đầu tiên để không tranh chấp CPU/I/O lúc mới vào game.
+    this.onBootProgress?.(94, "ĐANG LÀM NÓNG ĐỒ HỌA...");
+    this.enemySystem.prewarm(24);
+    this.runWebglWarmup();
+  }
+
+  // Vẽ thử 1 frame các shader chính (Sprite, ADD, BitmapText, Graphics ADD, Particles) trong lúc màn tải đang che kín
+  // để WebGL biên dịch sẵn shader trước khi người chơi vào trận.
+  private runWebglWarmup(): void {
+    const warmSpriteNormal = this.add.image(32, 32, PLAYER_TEXTURE_KEY).setAlpha(0.001).setDepth(1);
+    const warmSpriteAdd = this.add
+      .image(32, 32, BULLET_TEXTURE_KEY)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.001)
+      .setDepth(1);
+    const warmBmp = this.add
+      .bitmapText(32, 32, BITMAP_FONT_DAMAGE_KEY, "0", 16)
+      .setAlpha(0.001)
+      .setDepth(1);
+    const warmGfx = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setDepth(1);
+    warmGfx.fillStyle(0xffffff, 0.001);
+    warmGfx.fillRect(16, 16, 4, 4);
+    warmGfx.lineStyle(2, 0xffffff, 0.001);
+    warmGfx.lineBetween(16, 16, 20, 20);
+    this.effects.spawnBulletHit(32, 32);
+
     window.requestAnimationFrame(() => {
-      if (this.ctx.gameState === "start") {
-        const track = this.soundMgr.startMenuMusic();
-        this.ui.setSideTrackName(track.title);
-      }
+      window.requestAnimationFrame(() => {
+        warmSpriteNormal.destroy();
+        warmSpriteAdd.destroy();
+        warmBmp.destroy();
+        warmGfx.destroy();
+        this.effects.reset();
+        this.sceneReady = true;
+        this.onBootProgress?.(100, "SẴN SÀNG!");
+        if (this.ctx.gameState === "start") {
+          const track = this.soundMgr.startMenuMusic();
+          this.ui.setSideTrackName(track.title);
+        }
+        this.onBootReady?.();
+      });
     });
   }
 
@@ -228,20 +278,6 @@ export class GameScene extends Phaser.Scene {
   // ===== Public API cho main.ts / UI =====
   getGameState(): GameState {
     return this.ctx?.gameState ?? "start";
-  }
-
-  isAutoFire(): boolean {
-    return this.ctx?.autoFire ?? true;
-  }
-
-  setAutoFire(value: boolean): boolean {
-    if (this.ctx) this.ctx.autoFire = value;
-    return value;
-  }
-
-  toggleAutoFire(): boolean {
-    this.ctx.autoFire = !this.ctx.autoFire;
-    return this.ctx.autoFire;
   }
 
   isBloomEnabled(): boolean {
@@ -677,7 +713,7 @@ export class GameScene extends Phaser.Scene {
       this.ui.achievements.syncRunClock(this.ctx.runClockMs);
     }
     this.playerSystem.update(dtFactor);
-    this.skillSystem.update(clampedDelta, this.ctx.autoFire || this.playerSystem.isFireHeld());
+    this.skillSystem.update(clampedDelta);
     this.spawnSystem.update();
     if ((this.ctx.gameState as GameState) !== "playing") {
       return;

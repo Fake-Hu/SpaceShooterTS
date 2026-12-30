@@ -20,9 +20,10 @@ import type { GameUI } from "../../ui/GameUI";
 import { expToNextLevel } from "../formulas";
 import { StatsSystem } from "./StatsSystem";
 
-export type InputAction = "left" | "right" | "up" | "down" | "shoot";
+export type InputAction = "left" | "right" | "up" | "down";
 
 export interface EnemyData {
+  spawnSeq: number;
   shape: EnemyShape;
   tier: EnemyTier;
   hp: number;
@@ -108,7 +109,6 @@ export interface GameContext {
   levelUpQueue: number;
   pendingCardMode: PendingCardMode;
 
-  autoFire: boolean;
   invincibleUntil: number;
   // GĐ6 (§8.3, §11): thời hạn buff Power-up theo simTime & cờ bất tử Dev Mode.
   atkBoostUntil: number;
@@ -164,7 +164,6 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     ownedPassives: new Map<PassiveSkillId, number>(),
     levelUpQueue: 0,
     pendingCardMode: "cards",
-    autoFire: true,
     invincibleUntil: 0,
     atkBoostUntil: 0,
     powerupInvincibleUntil: 0,

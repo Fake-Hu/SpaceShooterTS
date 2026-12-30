@@ -19,6 +19,7 @@ interface NebulaItem {
   speedX: number;
   speedY: number;
   boundH: number;
+  active: boolean;
 }
 
 interface PlanetItem {
@@ -26,6 +27,7 @@ interface PlanetItem {
   speedX: number;
   speedY: number;
   boundR: number;
+  active: boolean;
 }
 
 interface StarlightRibbonItem {
@@ -62,6 +64,10 @@ const STAGE_2_BAND_PALETTES: Array<[number, number]> = [
 
 const STAGE_2_STAR_TINTS: readonly number[] = [0xfef08a, 0xa5f3fc, 0x99f6e4, 0xffffff];
 const STAGE_2_RIBBON_TINTS: readonly number[] = [0xfde68a, 0x67e8f9, 0x5eead4, 0xfbbf24];
+const CLOUD_COUNT = 7;
+const MICRO_STAR_COUNT = 45;
+const NEBULA_POOL_SIZE = 3;
+const PLANET_POOL_SIZE = 2;
 const RIBBON_POOL_SIZE = 14;
 
 export class PhaserBackground {
@@ -71,6 +77,7 @@ export class PhaserBackground {
   private stageId: StageId = "galaxy_sea";
 
   private bandContainer: Phaser.GameObjects.Container;
+  private bandClouds: Phaser.GameObjects.Image[] = [];
   private microStars: MicroStarItem[] = [];
   private nebulae: NebulaItem[] = [];
   private planets: PlanetItem[] = [];
@@ -100,9 +107,47 @@ export class PhaserBackground {
       active: false
     };
 
+    this.initBandPools();
+    this.initNebulaAndPlanetPools();
     this.initStaticStarfield();
     this.initStarlightRibbonPool();
     this.reset("galaxy_sea");
+  }
+
+  private initBandPools(): void {
+    for (let i = 0; i < CLOUD_COUNT; i++) {
+      const cloud = this.scene.add.image(0, 0, "bg_band_cloud").setBlendMode("ADD");
+      this.bandContainer.add(cloud);
+      this.bandClouds.push(cloud);
+    }
+    for (let i = 0; i < MICRO_STAR_COUNT; i++) {
+      const ms = this.scene.add.image(0, 0, "bg_star");
+      this.bandContainer.add(ms);
+      this.microStars.push({
+        sprite: ms,
+        baseAlpha: 0.25,
+        phase: 0,
+        speed: 0.02
+      });
+    }
+  }
+
+  private initNebulaAndPlanetPools(): void {
+    for (let i = 0; i < NEBULA_POOL_SIZE; i++) {
+      const sprite = this.scene.add
+        .image(0, 0, "bg_nebula_0")
+        .setDepth(-14)
+        .setBlendMode("ADD")
+        .setVisible(false);
+      this.nebulae.push({ sprite, speedX: 0, speedY: 0, boundH: 0, active: false });
+    }
+    for (let i = 0; i < PLANET_POOL_SIZE; i++) {
+      const sprite = this.scene.add
+        .image(0, 0, "bg_planet_0")
+        .setDepth(-13)
+        .setVisible(false);
+      this.planets.push({ sprite, speedX: 0, speedY: 0, boundR: 0, active: false });
+    }
   }
 
   resize(width: number, height: number): void {
@@ -152,10 +197,7 @@ export class PhaserBackground {
     this.stageId = stageId;
     const isStage2 = stageId === "drifting_starlight";
 
-    // Dải ngân hà / dải ánh sao (Container + 7 đám mây cache + 45 sao nhỏ)
-    this.bandContainer.removeAll(true);
-    this.microStars = [];
-
+    // Dải ngân hà / dải ánh sao (tái sử dụng pool đám mây và sao nhỏ, không destroy/add mới)
     const palettes = isStage2 ? STAGE_2_BAND_PALETTES : BAND_PALETTES;
     const palette = palettes[Math.floor(Math.random() * palettes.length)];
     const bandWidth = isStage2 ? this.rand(135, 195) : this.rand(110, 165);
@@ -166,41 +208,37 @@ export class PhaserBackground {
     const s2Angle = Math.random() < 0.5 ? this.rand(0.68, 0.92) : this.rand(-0.92, -0.68);
     this.bandContainer.setRotation(isStage2 ? s2Angle : this.rand(-0.55, 0.55));
 
-    const cloudCount = 7;
-    for (let i = 0; i < cloudCount; i++) {
-      const t = i / (cloudCount - 1) - 0.5;
+    for (let i = 0; i < this.bandClouds.length; i++) {
+      const t = i / (this.bandClouds.length - 1) - 0.5;
       const radius = this.rand(bandWidth * 0.7, bandWidth * 1.15);
-      const cloud = this.scene.add
-        .image(
+      this.bandClouds[i]
+        .setPosition(
           this.rand(-bandWidth * 0.35, bandWidth * 0.35),
-          t * this.height * 1.2 + this.rand(-30, 30),
-          "bg_band_cloud"
+          t * this.height * 1.2 + this.rand(-30, 30)
         )
         .setTint(i % 2 === 0 ? palette[0] : palette[1])
-        .setBlendMode("ADD")
         .setAlpha(isStage2 ? this.rand(0.045, 0.085) : this.rand(0.035, 0.065))
         .setScale((radius * 2) / 220);
-      this.bandContainer.add(cloud);
     }
 
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < this.microStars.length; i++) {
       const spread = (Math.random() + Math.random() - 1) * bandWidth * 0.65;
       const baseAlpha = isStage2 ? this.rand(0.22, 0.52) : this.rand(0.14, 0.38);
       const texKey = isStage2 && i % 3 === 0 ? "bg_starlight_mote" : "bg_star";
-      const ms = this.scene.add
-        .image(spread, this.rand(-this.height * 0.75, this.height * 0.75), texKey)
+      const item = this.microStars[i];
+      item.sprite
+        .setTexture(texKey)
+        .setPosition(spread, this.rand(-this.height * 0.75, this.height * 0.75))
         .setScale(texKey === "bg_starlight_mote" ? this.rand(0.28, 0.55) : this.rand(0.18, 0.32))
         .setAlpha(baseAlpha);
       if (isStage2) {
-        ms.setTint(STAGE_2_STAR_TINTS[i % STAGE_2_STAR_TINTS.length]);
+        item.sprite.setTint(STAGE_2_STAR_TINTS[i % STAGE_2_STAR_TINTS.length]);
+      } else {
+        item.sprite.clearTint();
       }
-      this.bandContainer.add(ms);
-      this.microStars.push({
-        sprite: ms,
-        baseAlpha,
-        phase: this.rand(0, Math.PI * 2),
-        speed: isStage2 ? this.rand(0.025, 0.06) : this.rand(0.015, 0.04)
-      });
+      item.baseAlpha = baseAlpha;
+      item.phase = this.rand(0, Math.PI * 2);
+      item.speed = isStage2 ? this.rand(0.025, 0.06) : this.rand(0.015, 0.04);
     }
 
     // Cập nhật trường sao parallax theo màn
@@ -250,11 +288,15 @@ export class PhaserBackground {
         .setVisible(true);
     }
 
-    // Xóa tinh vân & hành tinh cũ
-    for (const n of this.nebulae) n.sprite.destroy();
-    for (const p of this.planets) p.sprite.destroy();
-    this.nebulae = [];
-    this.planets = [];
+    // Ẩn toàn bộ tinh vân & hành tinh trong pool rồi kích hoạt lại
+    for (const n of this.nebulae) {
+      n.active = false;
+      n.sprite.setVisible(false);
+    }
+    for (const p of this.planets) {
+      p.active = false;
+      p.sprite.setVisible(false);
+    }
 
     const initialNebulae = isStage2 ? 2 : 1 + Math.floor(Math.random() * 2);
     for (let i = 0; i < initialNebulae; i++) {
@@ -273,6 +315,15 @@ export class PhaserBackground {
   }
 
   private spawnNebula(yOverride: number | null = null): void {
+    let slot: NebulaItem | undefined;
+    for (let i = 0; i < this.nebulae.length; i++) {
+      if (!this.nebulae[i].active) {
+        slot = this.nebulae[i];
+        break;
+      }
+    }
+    if (!slot) return;
+
     const isStage2 = this.stageId === "drifting_starlight";
     const texIdx = Math.floor(Math.random() * 4);
     const scaleX = this.rand(0.8, 1.45);
@@ -282,48 +333,51 @@ export class PhaserBackground {
     const displayScaleY = (radius * 2 * scaleY) / 256;
     const boundH = radius * Math.max(scaleX, scaleY);
 
-    const sprite = this.scene.add
-      .image(
+    slot.sprite
+      .setTexture(isStage2 ? `bg_nebula_s2_${texIdx}` : `bg_nebula_${texIdx}`)
+      .setPosition(
         this.rand(20, this.width - 20),
-        yOverride !== null ? yOverride : -boundH - this.rand(20, 100),
-        isStage2 ? `bg_nebula_s2_${texIdx}` : `bg_nebula_${texIdx}`
+        yOverride !== null ? yOverride : -boundH - this.rand(20, 100)
       )
-      .setDepth(-14)
-      .setBlendMode("ADD")
       .setScale(displayScaleX, displayScaleY)
       .setRotation(this.rand(0, Math.PI * 2))
-      .setAlpha(isStage2 ? this.rand(0.1, 0.19) : this.rand(0.09, 0.17));
-
-    this.nebulae.push({
-      sprite,
-      speedX: isStage2 ? this.rand(-0.14, -0.05) : 0,
-      speedY: this.rand(0.11, 0.25),
-      boundH
-    });
+      .setAlpha(isStage2 ? this.rand(0.1, 0.19) : this.rand(0.09, 0.17))
+      .setVisible(true);
+    slot.speedX = isStage2 ? this.rand(-0.14, -0.05) : 0;
+    slot.speedY = this.rand(0.11, 0.25);
+    slot.boundH = boundH;
+    slot.active = true;
   }
 
   private spawnPlanet(yOverride: number | null = null): void {
+    let slot: PlanetItem | undefined;
+    for (let i = 0; i < this.planets.length; i++) {
+      if (!this.planets[i].active) {
+        slot = this.planets[i];
+        break;
+      }
+    }
+    if (!slot) return;
+
     const isStage2 = this.stageId === "drifting_starlight";
     const idx = Math.floor(Math.random() * (isStage2 ? 4 : 6));
     const radius = this.rand(22, 54);
     const scale = radius / 50;
-    const sprite = this.scene.add
-      .image(
+
+    slot.sprite
+      .setTexture(isStage2 ? `bg_planet_s2_${idx}` : `bg_planet_${idx}`)
+      .setPosition(
         this.rand(radius + 16, this.width - radius - 16),
-        yOverride !== null ? yOverride : -radius - this.rand(35, 90),
-        isStage2 ? `bg_planet_s2_${idx}` : `bg_planet_${idx}`
+        yOverride !== null ? yOverride : -radius - this.rand(35, 90)
       )
-      .setDepth(-13)
       .setScale(scale)
       .setRotation(this.rand(-0.45, 0.45))
-      .setAlpha(this.rand(0.75, 0.92));
-
-    this.planets.push({
-      sprite,
-      speedX: isStage2 ? this.rand(-0.08, -0.02) : 0,
-      speedY: this.rand(0.18, 0.38),
-      boundR: radius
-    });
+      .setAlpha(this.rand(0.75, 0.92))
+      .setVisible(true);
+    slot.speedX = isStage2 ? this.rand(-0.08, -0.02) : 0;
+    slot.speedY = this.rand(0.18, 0.38);
+    slot.boundR = radius;
+    slot.active = true;
   }
 
   private triggerShootingStar(): void {
@@ -380,35 +434,43 @@ export class PhaserBackground {
     }
 
     // Nebulae
-    this.nextNebulaTimer -= dtFactor;
-    if (this.nextNebulaTimer <= 0 && this.nebulae.length < 3) {
-      this.spawnNebula();
-      this.nextNebulaTimer = this.rand(240, 560);
-    }
-    for (let i = this.nebulae.length - 1; i >= 0; i--) {
+    let activeNebulae = 0;
+    for (let i = 0; i < this.nebulae.length; i++) {
       const neb = this.nebulae[i];
+      if (!neb.active) continue;
       neb.sprite.x += neb.speedX * dtFactor;
       neb.sprite.y += neb.speedY * dtFactor;
       if (neb.sprite.y - neb.boundH > this.height + 50 || neb.sprite.x + neb.boundH < -60) {
-        neb.sprite.destroy();
-        this.nebulae.splice(i, 1);
+        neb.active = false;
+        neb.sprite.setVisible(false);
+      } else {
+        activeNebulae++;
       }
+    }
+    this.nextNebulaTimer -= dtFactor;
+    if (this.nextNebulaTimer <= 0 && activeNebulae < NEBULA_POOL_SIZE) {
+      this.spawnNebula();
+      this.nextNebulaTimer = this.rand(240, 560);
     }
 
     // Planets
-    this.nextPlanetTimer -= dtFactor;
-    if (this.nextPlanetTimer <= 0 && this.planets.length < 2) {
-      this.spawnPlanet();
-      this.nextPlanetTimer = this.rand(600, 1440);
-    }
-    for (let i = this.planets.length - 1; i >= 0; i--) {
+    let activePlanets = 0;
+    for (let i = 0; i < this.planets.length; i++) {
       const p = this.planets[i];
+      if (!p.active) continue;
       p.sprite.x += p.speedX * dtFactor;
       p.sprite.y += p.speedY * dtFactor;
       if (p.sprite.y - p.boundR - 40 > this.height || p.sprite.x + p.boundR + 40 < -60) {
-        p.sprite.destroy();
-        this.planets.splice(i, 1);
+        p.active = false;
+        p.sprite.setVisible(false);
+      } else {
+        activePlanets++;
       }
+    }
+    this.nextPlanetTimer -= dtFactor;
+    if (this.nextPlanetTimer <= 0 && activePlanets < PLANET_POOL_SIZE) {
+      this.spawnPlanet();
+      this.nextPlanetTimer = this.rand(600, 1440);
     }
 
     // Parallax stars

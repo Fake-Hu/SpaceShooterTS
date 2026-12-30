@@ -66,6 +66,14 @@ export const SKILL_FLAME_TONGUE_A_KEY = "skill_flame_tongue_a";
 export const SKILL_FLAME_TONGUE_B_KEY = "skill_flame_tongue_b";
 export const SKILL_FLAME_EMBER_KEY = "skill_flame_ember";
 export const SKILL_FLAME_MUZZLE_KEY = "skill_flame_muzzle";
+export const SKILL_SATELLITE_ORB_KEY = "skill_satellite_orb";
+export const SKILL_SATELLITE_ANTIGRAV_KEY = "skill_satellite_antigrav";
+export const SKILL_SATELLITE_ROCK_KEY = "skill_satellite_rock";
+export const SKILL_SATELLITE_NOVA_KEY = "skill_satellite_nova";
+export const SKILL_EM_FIELD_RING_KEY = "skill_em_field_ring";
+export const SKILL_EM_FIELD_SURGE_KEY = "skill_em_field_surge";
+export const SKILL_EM_FIELD_EMP_KEY = "skill_em_field_emp";
+export const SKILL_EM_FIELD_MONARCH_KEY = "skill_em_field_monarch";
 
 export function enemyTextureKey(shape: EnemyShape, tier: EnemyTier = "normal", hit = false): string {
   const tierSuffix = tier === "elite" ? "_elite" : tier === "super" ? "_super" : "";
@@ -232,7 +240,10 @@ function nextAnimationFrame(): Promise<void> {
 }
 
 // Tạo toàn bộ texture theo từng lát ~8ms mỗi khung hình để không làm khựng main thread lúc mới vào game.
-export async function generateGameTexturesAsync(scene: Phaser.Scene): Promise<void> {
+export async function generateGameTexturesAsync(
+  scene: Phaser.Scene,
+  onProgress?: (ratio: number) => void
+): Promise<void> {
   const queue: Array<() => void> = [];
   textureBatchQueue = queue;
   try {
@@ -261,15 +272,18 @@ export async function generateGameTexturesAsync(scene: Phaser.Scene): Promise<vo
   }
 
   let idx = 0;
-  while (idx < queue.length) {
+  const total = queue.length;
+  while (idx < total) {
     const sliceStart = performance.now();
     do {
       queue[idx++]();
-    } while (idx < queue.length && performance.now() - sliceStart < TEXTURE_SLICE_BUDGET_MS);
-    if (idx < queue.length) {
+    } while (idx < total && performance.now() - sliceStart < TEXTURE_SLICE_BUDGET_MS);
+    if (idx < total) {
+      onProgress?.(idx / total);
       await nextAnimationFrame();
     }
   }
+  onProgress?.(1);
 }
 
 function generateGameTextures(scene: Phaser.Scene): void {
@@ -2142,6 +2156,164 @@ function generateGameTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, fmPx, fmPx);
   });
+
+  // Vệ Tinh: quả cầu thường, Phản trọng lực, Đá vũ trụ, Tân Tinh.
+  const satCfg = GAME_CONFIG.SKILLS.SATELLITE;
+  const satPx = satCfg.TEXTURE_PX;
+  const satC = satPx / 2;
+  const drawSatelliteOrb = (key: string, edgeHex: string, midRgb: string, ringHex: string): void => {
+    createCanvasTexture(scene, key, satPx, satPx, (ctx) => {
+      ctx.save();
+      const halo = ctx.createRadialGradient(satC, satC, 2, satC, satC, satC);
+      halo.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      halo.addColorStop(0.28, `rgba(${midRgb}, 0.72)`);
+      halo.addColorStop(0.65, `rgba(${midRgb}, 0.2)`);
+      halo.addColorStop(1, `rgba(${midRgb}, 0)`);
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, satPx, satPx);
+
+      ctx.strokeStyle = ringHex;
+      ctx.shadowColor = edgeHex;
+      ctx.shadowBlur = 7;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(satC, satC, satC * 0.78, satC * 0.28, -0.32, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(8, 15, 32, 0.88)";
+      ctx.strokeStyle = edgeHex;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(satC, satC, satC * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = "#ffffff";
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(satC, satC, satC * 0.19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  };
+  drawSatelliteOrb(SKILL_SATELLITE_ORB_KEY, "#38bdf8", "56, 189, 248", "rgba(186, 230, 253, 0.85)");
+  drawSatelliteOrb(SKILL_SATELLITE_ANTIGRAV_KEY, "#2dd4bf", "45, 212, 191", "rgba(167, 243, 208, 0.9)");
+
+  const rockPx = satCfg.ROCK_TEXTURE_PX;
+  const rockC = rockPx / 2;
+  createCanvasTexture(scene, SKILL_SATELLITE_ROCK_KEY, rockPx, rockPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(rockC, rockC, 2, rockC, rockC, rockC);
+    glow.addColorStop(0, "rgba(254, 240, 138, 0.78)");
+    glow.addColorStop(0.5, "rgba(245, 158, 11, 0.35)");
+    glow.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, rockPx, rockPx);
+
+    ctx.translate(rockC, rockC);
+    ctx.fillStyle = "rgba(69, 26, 3, 0.92)";
+    ctx.strokeStyle = "#fbbf24";
+    ctx.shadowColor = "#f59e0b";
+    ctx.shadowBlur = 6;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(10, -7);
+    ctx.lineTo(12, 4);
+    ctx.lineTo(5, 12);
+    ctx.lineTo(-7, 10);
+    ctx.lineTo(-12, 1);
+    ctx.lineTo(-8, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(-2, -2, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  const novaPx = satCfg.NOVA_TEXTURE_PX;
+  const novaC = novaPx / 2;
+  createCanvasTexture(scene, SKILL_SATELLITE_NOVA_KEY, novaPx, novaPx, (ctx) => {
+    ctx.save();
+    const outer = ctx.createRadialGradient(novaC, novaC, novaC * 0.06, novaC, novaC, novaC);
+    outer.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+    outer.addColorStop(0.24, "rgba(245, 208, 254, 0.85)");
+    outer.addColorStop(0.52, "rgba(192, 132, 252, 0.45)");
+    outer.addColorStop(0.82, "rgba(126, 34, 206, 0.14)");
+    outer.addColorStop(1, "rgba(126, 34, 206, 0)");
+    ctx.fillStyle = outer;
+    ctx.fillRect(0, 0, novaPx, novaPx);
+
+    ctx.strokeStyle = "rgba(240, 171, 252, 0.9)";
+    ctx.shadowColor = "#e879f9";
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(novaC, novaC, novaC * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(novaC, novaC, novaC * 0.84, novaC * 0.3, -0.35, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(novaC, novaC, novaC * 0.84, novaC * 0.3, 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(novaC, novaC, novaC * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Vùng Điện Từ: 4 biến thể màu (mỏng nhẹ ở tâm để không che quái/đạn Boss, viền neon sắc nét).
+  const emPx = GAME_CONFIG.SKILLS.EM_FIELD.TEXTURE_PX;
+  const emC = emPx / 2;
+  const drawEmField = (key: string, coreRgb: string, rimHex: string, innerHex: string): void => {
+    createCanvasTexture(scene, key, emPx, emPx, (ctx) => {
+      ctx.save();
+      const fill = ctx.createRadialGradient(emC, emC, emC * 0.12, emC, emC, emC);
+      fill.addColorStop(0, `rgba(${coreRgb}, 0.04)`);
+      fill.addColorStop(0.68, `rgba(${coreRgb}, 0.08)`);
+      fill.addColorStop(0.88, `rgba(${coreRgb}, 0.22)`);
+      fill.addColorStop(0.95, `rgba(${coreRgb}, 0.08)`);
+      fill.addColorStop(1, `rgba(${coreRgb}, 0)`);
+      ctx.fillStyle = fill;
+      ctx.fillRect(0, 0, emPx, emPx);
+
+      ctx.strokeStyle = rimHex;
+      ctx.shadowColor = rimHex;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(emC, emC, emC * 0.89, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = innerHex;
+      ctx.shadowBlur = 4;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.arc(emC, emC, emC * 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+  };
+  drawEmField(SKILL_EM_FIELD_RING_KEY, "56, 189, 248", "#38bdf8", "rgba(186, 230, 253, 0.7)");
+  drawEmField(SKILL_EM_FIELD_SURGE_KEY, "250, 204, 21", "#facc15", "rgba(254, 249, 195, 0.85)");
+  drawEmField(SKILL_EM_FIELD_EMP_KEY, "34, 211, 238", "#22d3ee", "rgba(165, 243, 252, 0.85)");
+  drawEmField(SKILL_EM_FIELD_MONARCH_KEY, "192, 132, 252", "#c084fc", "rgba(245, 208, 254, 0.85)");
 
   // 14. 3 vật phẩm Power-up mới (GĐ6, §8.3): Hồi máu, Tăng tấn công, Bất tử
   const puPx = GAME_CONFIG.POWERUPS.TEXTURE_PX;

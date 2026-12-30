@@ -92,6 +92,7 @@ export interface ResolvedSkillStats {
   sizeMul: number;
   rangeMul: number;
   speedMul: number;
+  durationMul: number;
   durationAddSec: number;
   // Id các thuộc tính (thẻ mốc) đã chọn, để hành vi kỹ năng rẽ nhánh.
   attrs: ReadonlySet<string>;
@@ -109,6 +110,7 @@ interface SkillEffectTotals {
   sizeBonus: number;
   rangeBonus: number;
   speedBonus: number;
+  durationBonus: number;
   durationAddSec: number;
 }
 
@@ -132,6 +134,7 @@ function addSkillEffect(
   totals.sizeBonus += effect.sizeBonus ?? 0;
   totals.rangeBonus += effect.rangeBonus ?? 0;
   totals.speedBonus += effect.speedBonus ?? 0;
+  totals.durationBonus += effect.durationBonus ?? 0;
   totals.durationAddSec += effect.durationAddSec ?? 0;
 }
 
@@ -156,6 +159,7 @@ export function resolveSkillStats(
     sizeBonus: 0,
     rangeBonus: 0,
     speedBonus: 0,
+    durationBonus: 0,
     durationAddSec: 0
   };
   const attrs = new Set<string>();
@@ -197,6 +201,11 @@ export function resolveSkillStats(
       sizeMul *= 1 + GAME_CONFIG.SKILLS.SCORCH_FLAME.RAGING_SIZE_PER_OVERFLOW * overflow;
     }
   }
+  if (spec.id === "satellite" && attrs.has("nova")) {
+    const novaFactor = 1 + GAME_CONFIG.SKILLS.SATELLITE.NOVA_PER_QTY * quantity;
+    totals.factors.push(novaFactor);
+    sizeMul *= novaFactor;
+  }
   const legionReductionSec =
     spec.id === "wingman" && attrs.has("legion")
       ? quantity * GAME_CONFIG.SKILLS.WINGMAN.LEGION_COOLDOWN_REDUCTION_PER_QTY_SEC
@@ -217,6 +226,7 @@ export function resolveSkillStats(
     sizeMul,
     rangeMul: Math.max(0.1, 1 + totals.rangeBonus),
     speedMul: Math.max(0.1, 1 + totals.speedBonus),
+    durationMul: Math.max(0.1, 1 + totals.durationBonus),
     durationAddSec: totals.durationAddSec,
     attrs
   };

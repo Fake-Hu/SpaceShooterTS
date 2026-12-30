@@ -13,8 +13,14 @@ const sound = new SoundManager();
 const ui = new GameUI(sound);
 
 const bootScene = new BootScene();
+bootScene.setProgressHandler((p, label) => ui.updateBootProgress(p, label));
 const gameScene = new GameScene();
-gameScene.setDependencies({ sound, ui });
+gameScene.setDependencies({
+  sound,
+  ui,
+  onBootProgress: (p, label) => ui.updateBootProgress(p, label),
+  onBootReady: () => ui.finishBootLoading()
+});
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -58,7 +64,6 @@ setupFullscreen();
 const controls = setupMenuControls(sound, ui, gameScene);
 setupKeyboardInput({
   gameScene,
-  onToggleAutoFire: controls.toggleAutoFire,
   onToggleSound: controls.toggleSound,
   onPauseOrEscape: controls.handlePauseOrEscape
 });
@@ -73,4 +78,3 @@ if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
 controls.syncSettingsUI();
 ui.setSideTrackName(sound.getMenuTrack().title);
 ui.showScreen("start", false);
-ui.changelog.checkAndShowUpdatePopup();

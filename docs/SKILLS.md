@@ -1,8 +1,8 @@
-# SKILLS: kỹ năng đang dùng (11 phép)
+# SKILLS: kỹ năng đang dùng (14 phép)
 
-Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi của 11 kỹ năng đang dùng (`src/data/skills.ts`, `src/game/systems/skills/`, `GAME_CONFIG.SKILLS`). Quyết định liên quan ở `docs/DESIGN.md` §2 (mục 4, 5, 15, 20, 21, 22).
+Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi của 14 kỹ năng đang dùng (`src/data/skills.ts`, `src/game/systems/skills/`, `GAME_CONFIG.SKILLS`). Quyết định liên quan ở `docs/DESIGN.md` §2 (mục 4, 5, 15, 20, 21, 22).
 
-## 9. Kỹ năng đang dùng (11 phép)
+## 9. Kỹ năng đang dùng (14 phép)
 
 **Quy ước đọc:**
 - "Sát thương gốc" là bội số gốc (% Atk). "Sát thương +X%" tách thành 2 biến cộng dồn riêng: nâng cấp (`upgradeDamageBonus`) và thuộc tính (`attrDamageBonus`), rồi nhân `(1 + upgradeDamageBonus) × (1 + attrDamageBonus)` (§2 mục 4). "Sát thương xN" nhân tiếp vào bội số thực tế.
@@ -155,8 +155,8 @@ Thuộc tính Lv7:
 | 7 | **Chọn 1 thuộc tính** |
 
 Thuộc tính Lv7:
-1. **Chân Trời**: Tia trung tâm rộng **1/5 bề rộng dải sáng** gây **×8** sát thương; Kích cỡ +30%.
-2. **Xoá Sổ**: Phóng liên tiếp các tia sáng từ hướng ngẫu nhiên; Số lượng +5, Kích cỡ +10%, Hồi chiêu +100% (`cooldownSlow = 1`).
+1. **Chân Trời**: Tia trung tâm rộng **1/5 bề rộng dải sáng** gây **×9** sát thương; Kích cỡ +30%.
+2. **Xoá Sổ**: Phóng liên tiếp các tia sáng từ hướng ngẫu nhiên; Số lượng +7, Kích cỡ +10%, Hồi chiêu +100% (`cooldownSlow = 1`).
 3. **Đoạ Thiên**: Độ dài **620px**; khóa kẻ địch ngẫu nhiên và chém từ hướng ngẫu nhiên; Số lượng **+1 mỗi lần dùng** (đặt lại sau 4 lần sử dụng `[+0,+1,+2,+3]`); Hồi chiêu −40%, Sát thương +25%, Kích cỡ −50%.
 
 ### 9.9 Thiên Thể (Lv7)
@@ -190,11 +190,11 @@ Thuộc tính Lv7:
 
 Thuộc tính Lv7:
 1. **Hàn Băng**: Tạo một dải khí lạnh **3,5s** giảm **25%** tốc độ di chuyển của địch nơi sóng quét qua (xuất hiện mượt theo sóng đầu); Sát thương −20%.
-2. **Bức Xạ Nhiệt**: Mỗi đợt sinh số lượng ngẫu nhiên **100%–170%**; Hồi chiêu −60%, Số lượng −50%, Giãn cách chuỗi ×2.
+2. **Bức Xạ Nhiệt**: Mỗi đợt sinh số lượng ngẫu nhiên **100%–200%**; Hồi chiêu −65%, Số lượng −50%, Giãn cách chuỗi ×2.
 3. **Gió Mặt Trời**: Hợp nhất thành 1 sóng (có thể vượt ngoài 2 biên), Kích cỡ **×2**, sát thương nhân tuyến tính `1 + 0,4 × số lượng`; Sát thương +50%, Hồi chiêu +25% (`cooldownSlow = 0.25`).
 
 ### 9.11 Lửa Thiêu (Lv7)
-- Gốc: sát thương **120%**, kích cỡ ×1, số lượng **15**, hồi chiêu gốc **4s**. Cơ chế: phun lửa hình nón về phía trước (bán kính gốc **400 px**), luồng lưỡi lửa răng cưa sắc nét 4 tầng màu nằm dưới quái/tàu (`depth 3.1 → 3.88`).
+- Gốc: sát thương **90%**, kích cỡ ×1, số lượng **15**, hồi chiêu gốc **4,5s**. Cơ chế: phun lửa hình nón về phía trước (bán kính gốc **360 px**), luồng lưỡi lửa răng cưa sắc nét 4 tầng màu nằm dưới quái/tàu (`depth 3.1 → 3.88`).
 
 | Cấp | Nâng cấp |
 |---|---|
@@ -209,4 +209,51 @@ Thuộc tính Lv7:
 1. **Hoả Diệm**: Sát thương và kích thước tăng tuyến tính **+3%** với mỗi số lượng được tung ra trong cùng 1 đợt (đặt lại ở đợt kế tiếp); Sát thương +35%.
 2. **Khí Đốt**: Tạo thêm hai cột lửa phụ nhỏ gây **60%** sát thương chính; Phạm vi +30%, Sát thương +20%, Chiều rộng −35%, Số lượng −30%.
 3. **Cuồng Lửa**: Số lượng cố định **10**, mỗi số lượng vượt quá tăng tuyến tính kích cỡ **+10%**; Sát thương **×2,5**, Hồi chiêu +100% (`cooldownSlow = 1`).
+
+### 9.12 Tia Bí Ẩn (Lv7)
+- Gốc: sát thương **70%**, giãn cách sát thương **0,25s**, kích cỡ ×1, thời lượng **1s**, hồi chiêu gốc **3,5s**. Cơ chế: bắn tia laser về phía trước gây sát thương định kỳ, xuyên qua mọi thứ.
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2 | Thời lượng +25% |
+| 3 | Sát thương +50% |
+| 4 | Hồi chiêu −30% |
+| 5 | Thời lượng +25% |
+| 6 | Sát thương +50% |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Phản Quang**: Khóa hướng kẻ địch gần nhất lúc bắt đầu bắn, bám theo tàu và cập nhật nảy bật tối đa **2 lần** khi chạm rìa màn hình; Sát thương +50%.
+2. **Quét Laser**: Xoay quét phía trước 1 lượt (hình nón **85°**) trong suốt thời gian tồn tại (đảo chiều giữa các lần dùng); Giãn cách sát thương −50%, Sát thương −25%.
+3. **Tia Phân Rã**: Tia không cố định ở tàu và tạo ra theo chuỗi **0,3s**; Số lượng +4, Hồi chiêu +200% (`cooldownSlow = 2`).
+
+### 9.13 Vệ Tinh (Lv7)
+- Gốc: sát thương **180%**, kích cỡ ×1, số lượng **1**, hồi chiêu gốc **3s**. Cơ chế: triệu hồi quả cầu bay ngang trong **1/3 phía trên** màn hình, xuyên kẻ địch (mỗi quả cầu gây sát thương 1 lần mỗi kẻ địch).
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2–6 | Sát thương +20%, Số lượng +1 (mỗi cấp) |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Phản Trọng Lực**: Vệ tinh bay lặp (wrap cùng chiều, reset mục tiêu đã trúng) tổng cộng **3 lượt**; Hồi chiêu +25% (`cooldownSlow = 0.25`).
+2. **Đá Vũ Trụ**: Không còn xuyên thấu, tất cả vệ tinh bay cùng một hướng; Số lượng ×3, Kích cỡ −60%.
+3. **Tân Tinh**: Hợp nhất toàn bộ vệ tinh thành **1 khối cầu duy nhất** gây sát thương mỗi **0,3s**; Sát thương và Kích cỡ nhân tuyến tính `1 + 0,7 × số lượng`; Tốc độ −40%.
+
+### 9.14 Vùng Điện Từ (Lv7)
+- Gốc: sát thương **35%**, giãn cách sát thương **0,25s**, kích cỡ ×1, hồi chiêu gốc **0s** (luôn bật quanh tàu). Cơ chế: tạo một vòng điện cố định quanh tàu.
+
+| Cấp | Nâng cấp |
+|---|---|
+| 2 | Kích cỡ +15% |
+| 3 | Sát thương +50% |
+| 4 | Kích cỡ +15% |
+| 5 | Kích cỡ +15% |
+| 6 | Sát thương +50% |
+| 7 | **Chọn 1 thuộc tính** |
+
+Thuộc tính Lv7:
+1. **Sóng Cao Áp**: Vùng điện từ kích hoạt định kỳ **3s**, hồi chiêu **2s** (qua CDR); Sát thương ×2, Kích cỡ +35%.
+2. **EMP**: Làm choáng (bất động) kẻ địch **0,5s** sau mỗi **4 lần** nhận sát thương; Giãn cách sát thương −15%.
+3. **Nhà Vua**: Vùng điện từ chỉ gây sát thương **1 lần duy nhất** suốt đời mỗi kẻ địch; Sát thương ×5, Kích cỡ +20%.
 

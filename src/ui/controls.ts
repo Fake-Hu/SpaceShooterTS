@@ -13,7 +13,6 @@ import type { GameUI } from "./GameUI";
 
 export interface MenuControlsHandle {
   syncSettingsUI: () => void;
-  toggleAutoFire: () => void;
   toggleSound: () => void;
   handlePauseOrEscape: (isEscape: boolean) => void;
 }
@@ -54,7 +53,6 @@ export function setupMenuControls(
   const sfxVolumeSlider = getOptionalElement<HTMLInputElement>("sfxVolumeSlider");
   const sfxVolumeValueText = getOptionalElement<HTMLElement>("sfxVolumeValueText");
   const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
-  const settingsAutoFireBtn = getOptionalElement<HTMLButtonElement>("settingsAutoFireBtn");
   const settingsBloomBtn = getOptionalElement<HTMLButtonElement>("settingsBloomBtn");
   const settingsShakeBtn = getOptionalElement<HTMLButtonElement>("settingsShakeBtn");
   const settingsDevModeBtn = getOptionalElement<HTMLButtonElement>("settingsDevModeBtn");
@@ -353,11 +351,6 @@ export function setupMenuControls(
       settingsMuteBtn.textContent = sound.muted ? "BẬT" : "TẮT";
       settingsMuteBtn.classList.toggle("active", sound.muted);
     }
-    if (settingsAutoFireBtn) {
-      const autoFire = gameScene.isAutoFire();
-      settingsAutoFireBtn.textContent = autoFire ? "BẬT" : "TẮT";
-      settingsAutoFireBtn.classList.toggle("active", autoFire);
-    }
     if (settingsBloomBtn) {
       const bloom = gameScene.isBloomEnabled();
       settingsBloomBtn.textContent = bloom ? "BẬT" : "TẮT";
@@ -572,11 +565,6 @@ export function setupMenuControls(
 
   setupDevTools();
 
-  function toggleAutoFire(): void {
-    gameScene.toggleAutoFire();
-    syncSettingsUI();
-  }
-
   function toggleSound(): void {
     sound.toggleMute();
     syncSettingsUI();
@@ -591,7 +579,10 @@ export function setupMenuControls(
     }
   }
 
+  let matchStarting = false;
+
   function handlePauseOrEscape(isEscape: boolean): void {
+    if (ui.isBootLoading() || matchStarting) return;
     if (isEscape && ui.isUpdatePopupOpen()) {
       ui.closeUpdatePopup();
       sound.playUIBack();
@@ -654,10 +645,20 @@ export function setupMenuControls(
   }
 
   function startNewGame(mode?: GameMode): void {
+    if (matchStarting || ui.isBootLoading() || !gameScene.isReady()) return;
+    matchStarting = true;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    gameScene.startNewGame(gameScene.getSelectedStage(), mode);
+    const stageId = gameScene.getSelectedStage();
+    ui.showMatchLoading("ĐANG XUẤT KÍCH...");
+    window.requestAnimationFrame(() => {
+      gameScene.startNewGame(stageId, mode);
+      window.requestAnimationFrame(() => {
+        ui.hideMatchLoading();
+        matchStarting = false;
+      });
+    });
   }
 
   function openStageSelect(): void {
@@ -769,10 +770,6 @@ export function setupMenuControls(
   settingsMuteBtn?.addEventListener("click", () => {
     toggleSound();
     settingsMuteBtn.blur();
-  });
-  settingsAutoFireBtn?.addEventListener("click", () => {
-    toggleAutoFire();
-    settingsAutoFireBtn.blur();
   });
   settingsBloomBtn?.addEventListener("click", () => {
     gameScene.toggleBloom();
@@ -1138,7 +1135,6 @@ export function setupMenuControls(
     const defaultTrack = sound.setRandomMenuTrackMode();
     ui.setSideTrackName(defaultTrack.title);
 
-    gameScene.setAutoFire(true);
     gameScene.setBloomEnabled(true);
     gameScene.setDevMode(false);
     gameScene.setSelectedShip(DEFAULT_SHIP_ID);
@@ -1157,7 +1153,6 @@ export function setupMenuControls(
 
   return {
     syncSettingsUI,
-    toggleAutoFire,
     toggleSound,
     handlePauseOrEscape
   };

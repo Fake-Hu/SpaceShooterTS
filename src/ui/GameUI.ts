@@ -77,6 +77,14 @@ export class GameUI {
 
   private readonly musicToast = getOptionalElement<HTMLElement>("musicToast");
   private musicToastTimer: number | null = null;
+  private readonly loadingScreen = getOptionalElement<HTMLElement>("loadingScreen");
+  private readonly loadingBarFill = getOptionalElement<HTMLElement>("loadingBarFill");
+  private readonly loadingStatusText = getOptionalElement<HTMLElement>("loadingStatusText");
+  private readonly loadingPercentText = getOptionalElement<HTMLElement>("loadingPercentText");
+  private readonly matchLoadingOverlay = getOptionalElement<HTMLElement>("matchLoadingOverlay");
+  private readonly matchLoadingText = getOptionalElement<HTMLElement>("matchLoadingText");
+  private bootLoadingActive = true;
+  private matchLoadingHideTimer: number | null = null;
 
   private readonly sideTrackName = getOptionalElement<HTMLElement>("sideTrackName");
   private readonly menuNowPlayingTitle = getOptionalElement<HTMLElement>("menuNowPlayingTitle");
@@ -261,8 +269,69 @@ export class GameUI {
     this.changelog.closeUpdatePopup();
   }
 
+  updateBootProgress(percent: number, label?: string): void {
+    const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+    if (this.loadingBarFill) {
+      this.loadingBarFill.style.width = `${clamped}%`;
+    }
+    if (this.loadingPercentText) {
+      this.loadingPercentText.textContent = `${clamped}%`;
+    }
+    if (label && this.loadingStatusText) {
+      this.loadingStatusText.textContent = label;
+    }
+  }
+
+  finishBootLoading(): void {
+    if (!this.bootLoadingActive) return;
+    this.bootLoadingActive = false;
+    this.updateBootProgress(100, "SẴN SÀNG!");
+    if (this.loadingScreen) {
+      this.loadingScreen.classList.add("is-hidden");
+      window.setTimeout(() => {
+        this.loadingScreen?.classList.remove("active", "is-hidden");
+        if (this.loadingScreen) this.loadingScreen.hidden = true;
+      }, 240);
+    }
+    this.changelog.checkAndShowUpdatePopup();
+  }
+
+  isBootLoading(): boolean {
+    return this.bootLoadingActive;
+  }
+
+  showMatchLoading(label = "ĐANG XUẤT KÍCH..."): void {
+    if (this.matchLoadingHideTimer !== null) {
+      window.clearTimeout(this.matchLoadingHideTimer);
+      this.matchLoadingHideTimer = null;
+    }
+    if (this.matchLoadingText) {
+      this.matchLoadingText.textContent = label;
+    }
+    if (this.matchLoadingOverlay) {
+      this.matchLoadingOverlay.classList.remove("is-fading");
+      this.matchLoadingOverlay.hidden = false;
+    }
+  }
+
+  hideMatchLoading(): void {
+    if (!this.matchLoadingOverlay) return;
+    this.matchLoadingOverlay.classList.add("is-fading");
+    if (this.matchLoadingHideTimer !== null) {
+      window.clearTimeout(this.matchLoadingHideTimer);
+    }
+    this.matchLoadingHideTimer = window.setTimeout(() => {
+      if (this.matchLoadingOverlay) {
+        this.matchLoadingOverlay.hidden = true;
+        this.matchLoadingOverlay.classList.remove("is-fading");
+      }
+      this.matchLoadingHideTimer = null;
+    }, 190);
+  }
+
   isMainMenuIdleReady(): boolean {
     return (
+      !this.bootLoadingActive &&
       this.router.getActiveScreen() === "start" &&
       !this.changelog.isUpdatePopupOpen()
     );
@@ -522,7 +591,8 @@ export class GameUI {
 
       const meta = document.createElement("div");
       meta.className = "pause-skill-meta";
-      meta.textContent = `Sát thương ${Math.round(sk.damageMultiplier * 100)}% • Số lượng ${sk.quantity} • Hồi chiêu ${sk.cooldownSec.toFixed(2)}s`;
+      const cdLabel = sk.cooldownSec <= 0 ? "Liên tục" : `${sk.cooldownSec.toFixed(2)}s`;
+      meta.textContent = `Sát thương ${Math.round(sk.damageMultiplier * 100)}% • Số lượng ${sk.quantity} • Hồi chiêu ${cdLabel}`;
 
       box.append(head, meta);
 

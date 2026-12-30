@@ -15,8 +15,6 @@ export function resolveDirectionFromEvent(e: KeyboardEvent): InputAction | null 
     case "ArrowDown":
     case "KeyS":
       return "down";
-    case "Space":
-      return "shoot";
   }
 
   const k = (e.key || "").toLowerCase();
@@ -24,13 +22,11 @@ export function resolveDirectionFromEvent(e: KeyboardEvent): InputAction | null 
   if (["d", "đ"].includes(k)) return "right";
   if (["w", "ư", "ứ", "ừ", "ử", "ữ", "ự"].includes(k)) return "up";
   if (["s"].includes(k)) return "down";
-  if (k === " ") return "shoot";
   return null;
 }
 
 export interface KeyboardCallbacks {
   gameScene: GameScene;
-  onToggleAutoFire: () => void;
   onToggleSound: () => void;
   onPauseOrEscape: (isEscape: boolean) => void;
 }
@@ -42,7 +38,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export function setupKeyboardInput({
   gameScene,
-  onToggleAutoFire,
   onToggleSound,
   onPauseOrEscape
 }: KeyboardCallbacks): void {
@@ -72,10 +67,6 @@ export function setupKeyboardInput({
       if (action) {
         e.preventDefault();
         gameScene.setInputAction(action, true);
-      }
-
-      if (e.code === "KeyF" || (e.key || "").toLowerCase() === "f") {
-        onToggleAutoFire();
       }
 
       if (e.code === "KeyM" || (e.key || "").toLowerCase() === "m") {

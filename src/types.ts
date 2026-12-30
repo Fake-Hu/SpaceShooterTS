@@ -111,7 +111,10 @@ export type SkillId =
   | "flashShock"
   | "celestialBody"
   | "heatWave"
-  | "scorchFlame";
+  | "scorchFlame"
+  | "arcaneBeam"
+  | "satellite"
+  | "emField";
 
 export type PassiveSkillId =
   | "attack_up"
@@ -166,6 +169,8 @@ export interface SkillEffect {
   speedBonus?: number;
   // Chỉnh thẳng thời lượng hiệu ứng theo giây ("Thời lượng +0.5s" là 0.5).
   durationAddSec?: number;
+  // Cộng % vào hệ số thời lượng hiệu ứng ("Thời lượng +25%" là 0.25).
+  durationBonus?: number;
 }
 
 type SkillAttrTone = "mechanic" | "buff" | "debuff";
@@ -252,14 +257,6 @@ export interface BossWaveSpec {
   guardTier: EnemyTier;
   bossWaveDifficulty: number;
   isFinal: boolean;
-}
-
-export interface InputState {
-  left: boolean;
-  right: boolean;
-  up: boolean;
-  down: boolean;
-  shoot: boolean;
 }
 
 export interface AchievementStats {

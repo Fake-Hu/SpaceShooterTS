@@ -34,7 +34,7 @@ src/
     enemies.ts             # 5 hình quái: màu neon, có nhắm mục tiêu, hệ số sát thương
     passives.ts            # Dữ liệu 6 kỹ năng bị động (PASSIVE_SPECS, PASSIVE_IDS)
     ships.ts               # 8 chiến cơ tương ứng 8 kỹ năng khởi đầu Lv 2 + ×1,1 ST (SHIPS, SHIP_IDS)
-    skills.ts              # Dữ liệu 11 kỹ năng (SKILL_SPECS, SKILL_IDS) cho thẻ chọn khi lên cấp
+    skills.ts              # Dữ liệu 14 kỹ năng (SKILL_SPECS, SKILL_IDS) cho thẻ chọn khi lên cấp
     stages.ts              # Định nghĩa màn chơi (Màn 1: Biển Ngân Hà 9p; Màn 2: Ánh Sao Trôi 12p ×1,5)
     waves.ts               # Túi quái theo màn (Màn 2 không Vuông, Hình chữ nhật từ phút 4), Format Wave & Boss Wave
   input/
@@ -51,9 +51,9 @@ src/
     changelogPanel.ts      # Danh sách Change log & Pop up cập nhật phiên bản mới
     dom.ts                 # Tiện ích truy xuất phần tử DOM
   game/
-    BootScene.ts           # Nạp font, sinh texture theo lát ~8ms/frame lúc khởi động
-    GameScene.ts           # Điều phối vòng lặp game, hit-stop, bloom neon, Dev Mode & trạng thái
-    PhaserBackground.ts    # Nền không gian theo màn (Biển Ngân Hà & Ánh Sao Trôi với dải sao trôi, hành tinh lưỡi liềm)
+    BootScene.ts           # Nạp font, sinh texture theo lát ~8ms/frame, báo tiến độ màn tải
+    GameScene.ts           # Điều phối vòng lặp game, warm-up WebGL, hit-stop, bloom neon, Dev Mode & trạng thái
+    PhaserBackground.ts    # Nền không gian theo màn (pool cố định, zero-alloc khi reset)
     textures.ts            # Sinh texture Canvas2D theo lát & BitmapFont số (8 tàu, 3 power-up, đạn, quái, Boss, nền, hiệu ứng)
     shipShape.ts           # Hàm vẽ 8 hình dáng tàu phong cách giáp phân mảng + lõi trắng
     enemyShape.ts          # Hàm vẽ 5 hình quái vector phân mảng + viền neon (gồm Hình chữ nhật tường chắn)
@@ -64,12 +64,12 @@ src/
       EffectsSystem.ts     # Cầu lửa/sóng xung kích pooled, tia lửa thoi & tro, chớp trắng Boss, số sát thương
       HudOverlay.ts        # HUD canvas (boss HP, cảnh báo, viền đỏ khi HP thấp) & DOM dirty-check
       PlayerSystem.ts      # Di chuyển, nghiêng tàu, lửa đẩy, lóe nòng, hào quang bất tử, né & va chạm
-      EnemySystem.ts       # Sinh 5 hình quái theo bậc số quái, HP, hành vi theo pha (gồm tường chắn, bất động/làm chậm), screen wrap
+      EnemySystem.ts       # Sinh 5 hình quái theo bậc số quái, HP, hành vi theo pha (gồm tường chắn, bất động/làm chậm, spawnSeq), screen wrap
       BossSystem.ts        # Spawn, di chuyển, pattern đạn, hit punch của Boss
       CollisionSystem.ts   # Quản lý Arcade overlap giữa người chơi và quái/Boss/đạn địch
       DamageSystem.ts      # Nơi duy nhất gây sát thương lên quái/Boss, số nhảy, hiệu ứng chết, rơi hạt
-      SkillSystem.ts       # Điều phối hồi chiêu theo simTime và 11 hành vi kỹ năng trong skills/
-      skills/              # 11 kỹ năng (energyBolt, sniperShot, electricShock, fireBomb, wingman, energyOrb, artillerySupport, flashShock, celestialBody, heatWave, scorchFlame) + skillTargets.ts
+      SkillSystem.ts       # Điều phối hồi chiêu theo simTime và 14 hành vi kỹ năng trong skills/
+      skills/              # 14 kỹ năng (energyBolt, sniperShot, electricShock, fireBomb, wingman, energyOrb, artillerySupport, flashShock, celestialBody, heatWave, scorchFlame, arcaneBeam, satellite, emField) + skillTargets.ts
       ExpOrbSystem.ts      # Hạt EXP 3 cỡ (pool 50, không physics body): văng rồi hút cong vào tàu
       PowerUpSystem.ts     # 3 power-up hiếm (pool 8): Hồi 30 HP, +40% Atk & -15% hồi chiêu 10s, Bất tử 10s
       LevelUpSystem.ts     # Cộng EXP, hàng đợi lên cấp, dừng game để chọn thẻ
@@ -83,4 +83,4 @@ src/
 - **Zero per-frame allocation**: Đạn, địch, vật phẩm, hạt nổ và chữ bay dùng object pool (`Group.get()` / `enableBody()` / `disableBody(true, true)`).
 - **Thời gian mô phỏng (`simTime`)**: Mọi cooldown, buff, cảnh báo và nhấp nháy chạy theo `simTime` (chỉ tăng khi `gameState === "playing"`), đảm bảo tạm dừng (`paused`) không làm trôi bộ đếm.
 - **Dirty-check DOM**: `HudOverlay.syncDomHUD` chỉ ghi DOM khi máu, đồng hồ, cấp/EXP hoặc buff thay đổi; HUD thời gian/HP/EXP tự ẩn ngoài trận đấu.
-- **Lõi roguelite (v0.7.3)**: hỗ trợ Chọn màn (Màn 1: Biển Ngân Hà 9p; Màn 2: Ánh Sao Trôi 12p ×1,5 mở khi thắng Màn 1 hoặc bật Dev Mode, lưu kỷ lục, nền & bộ quái riêng & mở khóa Vô tận), 8 chiến cơ (Lv 2 + ×1,1 ST), 11 kỹ năng chủ động + 6 kỹ năng bị động, +200% hiệu suất EXP ở 2 Lv đầu, 3 power-up hiếm, Pause 2 tab, Dev Mode, 12 thành tựu roguelite, màn hình Change log & Pop up cập nhật. Quy tắc làm việc ở `AGENTS.md`, trạng thái ở `docs/STATE.md`, thiết kế ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`.
+- **Lõi roguelite (v0.7.3)**: hỗ trợ Chọn màn (Màn 1: Biển Ngân Hà 9p; Màn 2: Ánh Sao Trôi 12p ×1,5 mở khi thắng Màn 1 hoặc bật Dev Mode, lưu kỷ lục, nền & bộ quái riêng & mở khóa Vô tận), tự động bắn luôn bật, 8 chiến cơ (Lv 2 + ×1,1 ST), 14 kỹ năng chủ động + 6 kỹ năng bị động, +200% hiệu suất EXP ở 2 Lv đầu, 3 power-up hiếm, Pause 2 tab, Dev Mode, 12 thành tựu roguelite, màn hình Change log & Pop up cập nhật. Quy tắc làm việc ở `AGENTS.md`, trạng thái ở `docs/STATE.md`, thiết kế ở `docs/DESIGN.md`, kỹ năng ở `docs/SKILLS.md`.

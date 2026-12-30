@@ -20,11 +20,28 @@ export class EnemySystem {
   readonly group: Phaser.Physics.Arcade.Group;
   // Nhãn HP: mỗi sprite trong pool giữ một BitmapText suốt đời (không vẽ lại Canvas 2D khi đổi HP).
   private readonly hpLabels = new Map<Phaser.Physics.Arcade.Sprite, Phaser.GameObjects.BitmapText>();
+  private nextSpawnSeq = 1;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
     this.ctx = ctx;
     this.group = scene.physics.add.group();
+  }
+
+  // Tạo sẵn pool quái & nhãn HP BitmapText ẩn lúc boot để đợt quái đầu tiên không khựng khung hình.
+  prewarm(count = 24): void {
+    const texKey = enemyTextureKey("circle", "normal");
+    const fontPx = GAME_CONFIG.ENEMY.HP_LABEL_FONT_PX;
+    while (this.group.getLength() < count) {
+      const sprite = this.group.create(-200, -200, texKey) as Phaser.Physics.Arcade.Sprite;
+      sprite.disableBody(true, true);
+      const label = this.scene.add
+        .bitmapText(-200, -200, BITMAP_FONT_HP_KEY, "", fontPx)
+        .setOrigin(0.5)
+        .setDepth(6)
+        .setVisible(false);
+      this.hpLabels.set(sprite, label);
+    }
   }
 
   reset(): void {
@@ -620,6 +637,7 @@ export class EnemySystem {
     });
 
     const data: EnemyData = {
+      spawnSeq: this.nextSpawnSeq++,
       shape,
       tier,
       hp,

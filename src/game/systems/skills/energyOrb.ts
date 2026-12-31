@@ -79,7 +79,7 @@ export class EnergyOrbSkill implements SkillBehavior {
 
   constructor(private readonly rt: SkillRuntime) {
     const cfg = GAME_CONFIG.SKILLS.ENERGY_ORB;
-    this.trailGraphics = rt.scene.add.graphics().setDepth(4).setBlendMode(Phaser.BlendModes.ADD);
+    this.trailGraphics = rt.scene.add.graphics().setDepth(4.1).setBlendMode(Phaser.BlendModes.ADD);
     this.zapGraphics = rt.scene.add.graphics().setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
     for (let i = 0; i < cfg.CHARGED_ZAP_BOLT_POOL_SIZE; i++) {
       const ptsX: number[] = [];
@@ -100,7 +100,7 @@ export class EnergyOrbSkill implements SkillBehavior {
     for (let i = 0; i < cfg.POOL_SIZE; i++) {
       const obj = rt.scene.add
         .image(0, 0, SKILL_ENERGY_ORB_TEXTURE_KEY)
-        .setDepth(5)
+        .setDepth(5.1)
         .setBlendMode("ADD")
         .setVisible(false);
       this.pool.push({

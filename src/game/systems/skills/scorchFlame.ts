@@ -212,12 +212,10 @@ export class ScorchFlameSkill implements SkillBehavior {
         // Lõi nòng trắng ấm đặc dịu mắt, chuyển nhanh sang vàng đào ở rìa sau.
         color = t < 0.55 ? p[0] : lerpColor(p[0], p[1], (t - 0.55) / 0.45);
         alpha = t < 0.68 ? 0.9 : Math.max(0, 0.9 * (1 - (t - 0.68) / 0.32));
-        tongue.obj.setDepth(3.88 - t * 0.14);
       } else if (tongue.kind === "ember") {
         // Tàn lửa rìa và đuôi: cam cháy -> đỏ thẫm rách rời rõ nét.
         color = t < 0.35 ? lerpColor(p[1], p[2], t / 0.35) : lerpColor(p[2], p[3], Math.min(1, (t - 0.35) / 0.4));
         alpha = t < 0.72 ? 0.74 : Math.max(0, 0.74 * (1 - (t - 0.72) / 0.28));
-        tongue.obj.setDepth(3.4 - t * 0.3);
       } else {
         // Dải màu sắc nét 4 chặng: trắng ấm -> vàng đào -> cam cháy -> đỏ thẫm.
         if (t < 0.18) {
@@ -239,7 +237,6 @@ export class ScorchFlameSkill implements SkillBehavior {
             : t < 0.78
               ? 0.84 - (0.22 * (t - 0.45)) / 0.33
               : Math.max(0, 0.62 * (1 - (t - 0.78) / 0.22));
-        tongue.obj.setDepth(3.78 - t * 0.68);
       }
 
       tongue.obj.setTint(color);

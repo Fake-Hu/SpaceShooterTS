@@ -24,38 +24,51 @@ import type { SkillBehavior, SkillRuntime } from "./skills/types";
 import { VoidRiftSkill } from "./skills/voidRift";
 import { WingmanSkill } from "./skills/wingman";
 
+const SKILL_FACTORIES: Record<SkillId, (rt: SkillRuntime) => SkillBehavior> = {
+  energyBolt: (rt) => new EnergyBoltSkill(rt),
+  wingman: (rt) => new WingmanSkill(rt),
+  fireBomb: (rt) => new FireBombSkill(rt),
+  energyOrb: (rt) => new EnergyOrbSkill(rt),
+  electricShock: (rt) => new ElectricShockSkill(rt),
+  sniperShot: (rt) => new SniperShotSkill(rt),
+  artillerySupport: (rt) => new ArtillerySupportSkill(rt),
+  flashShock: (rt) => new FlashShockSkill(rt),
+  celestialBody: (rt) => new CelestialBodySkill(rt),
+  heatWave: (rt) => new HeatWaveSkill(rt),
+  scorchFlame: (rt) => new ScorchFlameSkill(rt),
+  arcaneBeam: (rt) => new ArcaneBeamSkill(rt),
+  satellite: (rt) => new SatelliteSkill(rt),
+  emField: (rt) => new EmFieldSkill(rt),
+  magneticWave: (rt) => new MagneticWaveSkill(rt),
+  voidRift: (rt) => new VoidRiftSkill(rt),
+  overclock: (rt) => new OverclockSkill(rt),
+  shield: (rt) => new ShieldSkill(rt)
+};
+
 // GĐ5+: điều phối toàn bộ 18 kỹ năng. Giữ chỉ số đã tính (`resolveSkillStats`) của từng kỹ năng đang có,
+// khởi tạo lười (lazy-init) pool hình ảnh chỉ khi người chơi thực sự sở hữu kỹ năng để giữ DisplayList gọn nhẹ,
 // đếm hồi chiêu riêng theo `ctx.simTime` và gọi hành vi tương ứng trong `systems/skills/`.
 export class SkillSystem {
+  private readonly runtime: SkillRuntime;
   private readonly ctx: GameContext;
-  private readonly behaviors: Record<SkillId, SkillBehavior>;
+  private readonly behaviors: Partial<Record<SkillId, SkillBehavior>> = {};
   private readonly stats = new Map<SkillId, ResolvedSkillStats>();
   // Mốc simTime kỹ năng được thi triển lần tiếp theo; chưa có mục = thi triển ngay.
   private readonly nextFireAt = new Map<SkillId, number>();
 
   constructor(runtime: SkillRuntime) {
+    this.runtime = runtime;
     this.ctx = runtime.ctx;
-    this.behaviors = {
-      energyBolt: new EnergyBoltSkill(runtime),
-      wingman: new WingmanSkill(runtime),
-      fireBomb: new FireBombSkill(runtime),
-      energyOrb: new EnergyOrbSkill(runtime),
-      electricShock: new ElectricShockSkill(runtime),
-      sniperShot: new SniperShotSkill(runtime),
-      artillerySupport: new ArtillerySupportSkill(runtime),
-      flashShock: new FlashShockSkill(runtime),
-      celestialBody: new CelestialBodySkill(runtime),
-      heatWave: new HeatWaveSkill(runtime),
-      scorchFlame: new ScorchFlameSkill(runtime),
-      arcaneBeam: new ArcaneBeamSkill(runtime),
-      satellite: new SatelliteSkill(runtime),
-      emField: new EmFieldSkill(runtime),
-      magneticWave: new MagneticWaveSkill(runtime),
-      voidRift: new VoidRiftSkill(runtime),
-      overclock: new OverclockSkill(runtime),
-      shield: new ShieldSkill(runtime)
-    };
     this.refresh();
+  }
+
+  private getOrCreateBehavior(id: SkillId): SkillBehavior {
+    let behavior = this.behaviors[id];
+    if (!behavior) {
+      behavior = SKILL_FACTORIES[id](this.runtime);
+      this.behaviors[id] = behavior;
+    }
+    return behavior;
   }
 
   // Tính lại chỉ số mọi kỹ năng đang có (gọi sau khi chọn thẻ, khi buff/Dev thay đổi và khi bắt đầu/kết thúc ván).
@@ -69,8 +82,12 @@ export class SkillSystem {
       const resolved = owned
         ? resolveSkillStats(SKILL_SPECS[id], owned, sharedCdrRaw, shipFactor)
         : undefined;
-      if (resolved) this.stats.set(id, resolved);
-      this.behaviors[id].onStatsChanged?.(resolved);
+      if (resolved) {
+        this.stats.set(id, resolved);
+        this.getOrCreateBehavior(id).onStatsChanged?.(resolved);
+      } else {
+        this.behaviors[id]?.onStatsChanged?.(undefined);
+      }
     }
   }
 
@@ -84,7 +101,7 @@ export class SkillSystem {
     this.ctx.activeSkillId = null;
     this.ctx.skillDamageTotals.clear();
     for (const id of SKILL_IDS) {
-      this.behaviors[id].reset();
+      this.behaviors[id]?.reset();
     }
     this.refresh();
   }
@@ -94,8 +111,8 @@ export class SkillSystem {
     const now = this.ctx.simTime;
     for (const id of SKILL_IDS) {
       const resolved = this.stats.get(id);
-      const behavior = this.behaviors[id];
       if (!resolved) continue;
+      const behavior = this.getOrCreateBehavior(id);
 
       this.ctx.activeSkillId = id;
       try {

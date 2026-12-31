@@ -405,17 +405,13 @@ export class GameUI {
   }
 
   updateHUD(hp: number, maxHp: number): void {
-    const percent = Math.max(0, (hp / maxHp) * 100);
-    this.hpBarFill.style.width = `${percent}%`;
+    const ratio = maxHp > 0 ? Math.min(1, Math.max(0, hp / maxHp)) : 0;
+    const percent = ratio * 100;
+    this.hpBarFill.style.transform = `scaleX(${ratio})`;
     this.hpText.textContent = `${hp}/${maxHp}`;
 
-    if (percent > 60) {
-      this.hpBarFill.style.background = "linear-gradient(90deg, #06b6d4, #22d3ee)";
-    } else if (percent > 30) {
-      this.hpBarFill.style.background = "linear-gradient(90deg, #eab308, #facc15)";
-    } else {
-      this.hpBarFill.style.background = "linear-gradient(90deg, #dc2626, #f87171)";
-    }
+    this.hpBarFill.classList.toggle("is-warn", percent <= 60 && percent > 30);
+    this.hpBarFill.classList.toggle("is-critical", percent <= 30);
   }
 
   updateRunClock(runClockMs: number): void {
@@ -429,8 +425,8 @@ export class GameUI {
       this.levelText.textContent = formatPlayerLevel(level, isMaxLevel);
     }
     if (this.expBarFill) {
-      const percent = isMaxLevel ? 100 : Math.min(100, Math.max(0, (exp / Math.max(1, expToNext)) * 100));
-      this.expBarFill.style.width = `${percent}%`;
+      const ratio = isMaxLevel ? 1 : Math.min(1, Math.max(0, exp / Math.max(1, expToNext)));
+      this.expBarFill.style.transform = `scaleX(${ratio})`;
     }
   }
 

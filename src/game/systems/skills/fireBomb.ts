@@ -79,11 +79,11 @@ export class FireBombSkill implements SkillBehavior {
 
   constructor(private readonly rt: SkillRuntime) {
     const cfg = GAME_CONFIG.SKILLS.FIRE_BOMB;
-    this.trailGraphics = rt.scene.add.graphics().setDepth(4).setBlendMode(Phaser.BlendModes.ADD);
+    this.trailGraphics = rt.scene.add.graphics().setDepth(4.1).setBlendMode(Phaser.BlendModes.ADD);
     for (let i = 0; i < cfg.POOL_SIZE; i++) {
       const obj = rt.scene.add
         .image(0, 0, SKILL_FIRE_BOMB_TEXTURE_KEY)
-        .setDepth(5)
+        .setDepth(5.1)
         .setBlendMode("ADD")
         .setVisible(false);
       this.bombs.push({

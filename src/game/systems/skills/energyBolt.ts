@@ -59,7 +59,7 @@ export class EnergyBoltSkill implements SkillBehavior {
       const obj = rt.scene.add
         .image(0, 0, BULLET_TEXTURE_KEY)
         .setOrigin(0.5, originY)
-        .setDepth(4)
+        .setDepth(4.15)
         .setBlendMode("ADD")
         .setVisible(false);
       this.pool.push({

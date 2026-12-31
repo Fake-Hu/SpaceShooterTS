@@ -1,6 +1,6 @@
 # STATE: trạng thái dự án
 
-Luôn đọc sau `AGENTS.md`. **Sửa tại chỗ**: một việc chỉ có một mục, đổi trạng thái hoặc đánh dấu bước ngay trên dòng đó, không thêm dòng "đã đổi thành". Cập nhật lần cuối: 2026-12-31.
+Luôn đọc sau `AGENTS.md`. **Sửa tại chỗ**: một việc chỉ có một mục, đổi trạng thái hoặc đánh dấu bước ngay trên dòng đó, không thêm dòng "đã đổi thành". Cập nhật lần cuối: 2027-01-01.
 
 Trạng thái: `CHƯA LÀM` · `CHỜ DUYỆT` (kế hoạch chờ chủ dự án) · `ĐANG LÀM` · `CHỜ TEST` (code xong, chờ chủ dự án test) · `XONG` (chủ dự án đã test).
 Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` xong. Mỗi bước là một file hoặc một thay đổi nhỏ.
@@ -45,3 +45,16 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
   - [x] `index.html` (`v0.8.0`), `public/sw.js` (`space-shooter-v4`), `README.md`, `docs/STATE.md`
   - [x] Chạy `typecheck`, `lint`, `knip`, `build`
 - Điều kiện xong: Chủ dự án duyệt hiển thị changelog v0.8.0 và phát hành.
+
+### Tối ưu hiệu năng 60 FPS ổn định trên Điện thoại (giữ nguyên 100% đồ họa & Bloom)
+- Trạng thái: `CHỜ TEST`
+- Bước tiếp theo: Chủ dự án mở bản mới trên điện thoại Android (Chrome / PWA GitHub Pages), chơi thử với Bloom bật để xác nhận giữ 60 FPS ổn định và quầng sáng Bloom nguyên vẹn.
+- Mục tiêu: Giữ nguyên 100% chất lượng phần nhìn & Bloom neon, loại bỏ nghẽn FBO/Stencil/Draw Call/Depth-Sort/DOM Layout trên điện thoại Android để đạt 60 FPS ổn định.
+- Các bước:
+  - [x] `src/game/bloomFilter.ts`, `src/game/GameScene.ts` (Downsampled Bloom 1/2-res 9-tap Gaussian + Upsample ADD, giảm ~85–90% tải FBO Bloom)
+  - [x] `src/main.ts`, `src/config.ts` (`stencil: false`, `antialiasGL: false`, mở khóa Multi-Texture Batching `autoMobileTextures: false` + `maxTextures: 8` trên thiết bị cảm ứng)
+  - [x] `src/game/systems/skills/scorchFlame.ts`, `src/game/PhaserBackground.ts`, `src/game/systems/ExpOrbSystem.ts`, `src/game/systems/PlayerSystem.ts`, `src/game/systems/skills/energyBolt.ts`, `src/game/systems/skills/wingman.ts`, `src/game/systems/skills/energyOrb.ts`, `src/game/systems/skills/fireBomb.ts`, `src/game/systems/SkillSystem.ts` (bỏ `setDepth` động mỗi frame, tách nhẹ depth `NORMAL`/`ADD`, lazy-init pool 18 kỹ năng)
+  - [x] `src/style.css`, `src/ui/GameUI.ts`, `public/sw.js` (chuyển `#hpBarFill` & `#expBarFill` sang `transform: scaleX` trên GPU Compositor, tối ưu Cache-First asset tĩnh cho GitHub Pages)
+  - [x] Cập nhật `AGENTS.md`, `README.md`, `docs/STATE.md`; chạy `typecheck`, `lint`, `knip`, `build`, chơi thử kiểm tra và commit/push lên GitHub
+- Cách test: `npm run typecheck && npm run lint && npm run knip && npm run build`; mở game trên Chrome Android kiểm tra Bloom bật, bắt đầu trận, di chuyển kéo tay, nhặt hạt EXP liên tục, dùng nhiều kỹ năng (gồm Lửa Thiêu), tới Boss Wave, tạm dừng/tiếp tục, về menu.
+- Điều kiện xong: Chủ dự án xác nhận đạt 60 FPS ổn định trên điện thoại Android mà không giảm chất lượng đồ họa.

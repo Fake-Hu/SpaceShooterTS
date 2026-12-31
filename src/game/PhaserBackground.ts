@@ -239,10 +239,11 @@ export class PhaserBackground {
         .setScale((radius * 2) / 220);
     }
 
+    const microMoteLimit = Math.floor(this.microStars.length / 3);
     for (let i = 0; i < this.microStars.length; i++) {
       const spread = (Math.random() + Math.random() - 1) * bandWidth * 0.65;
       const baseAlpha = isStage2 ? this.rand(0.22, 0.52) : this.rand(0.14, 0.38);
-      const texKey = isStage2 && i % 3 === 0 ? "bg_starlight_mote" : "bg_star";
+      const texKey = isStage2 && i < microMoteLimit ? "bg_starlight_mote" : "bg_star";
       const item = this.microStars[i];
       item.sprite
         .setTexture(texKey)
@@ -259,12 +260,13 @@ export class PhaserBackground {
       item.speed = isStage2 ? this.rand(0.025, 0.06) : this.rand(0.015, 0.04);
     }
 
-    // Cập nhật trường sao parallax theo màn
+    // Cập nhật trường sao parallax theo màn (gom các sao cùng texture liền nhau để gộp batch)
+    const starMoteLimit = Math.floor(this.stars.length / 5);
     for (let i = 0; i < this.stars.length; i++) {
       const star = this.stars[i];
       const large = i % 3 === 0;
       if (isStage2) {
-        const useMote = i % 5 === 0;
+        const useMote = i < starMoteLimit;
         star.sprite
           .setTexture(useMote ? "bg_starlight_mote" : "bg_star")
           .setTint(STAGE_2_STAR_TINTS[i % STAGE_2_STAR_TINTS.length])

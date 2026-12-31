@@ -474,7 +474,18 @@ body {
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg, #06b6d4, #22d3ee);
-  transition: width 0.2s ease, background 0.2s ease;
+  transform-origin: left center;
+  transform: scaleX(1);
+  will-change: transform;
+  transition: transform 0.2s ease;
+}
+
+.hp-bar-fill.is-warn {
+  background: linear-gradient(90deg, #eab308, #facc15);
+}
+
+.hp-bar-fill.is-critical {
+  background: linear-gradient(90deg, #dc2626, #f87171);
 }
 
 .hp-text {
@@ -544,11 +555,14 @@ body {
 }
 
 .exp-bar-fill {
-  width: 0%;
+  width: 100%;
   height: 100%;
   background: linear-gradient(90deg, #22d3ee 0%, #818cf8 55%, #c084fc 100%);
   box-shadow: 0 0 8px rgba(192, 132, 252, 0.55);
-  transition: width 0.18s ease;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+  transition: transform 0.18s ease;
 }
 
 /* ===== Thanh Buff tạm thời (Power-up & God Mode) ===== */

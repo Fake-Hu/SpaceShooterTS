@@ -74,7 +74,7 @@ export class PlayerSystem {
       .image(0, 0, FX_THRUSTER_TEXTURE_KEY)
       .setOrigin(0.5, 0)
       .setBlendMode("ADD")
-      .setDepth(4)
+      .setDepth(4.15)
       .setVisible(false);
 
     this.sprite = scene.physics.add.sprite(

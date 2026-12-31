@@ -42,7 +42,7 @@ export class ExpOrbSystem {
   constructor(scene: Phaser.Scene, ctx: GameContext, callbacks: ExpOrbCallbacks) {
     this.ctx = ctx;
     this.callbacks = callbacks;
-    this.trail = scene.add.graphics().setDepth(3).setBlendMode("ADD");
+    this.trail = scene.add.graphics().setDepth(2.95).setBlendMode("ADD");
     for (let i = 0; i < GAME_CONFIG.EXP_ORBS.MAX_ACTIVE; i++) {
       const image = scene.add
         .image(0, 0, expOrbTextureKey("small"))

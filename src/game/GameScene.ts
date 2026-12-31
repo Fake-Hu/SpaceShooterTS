@@ -28,6 +28,7 @@ import type {
   StageId
 } from "../types";
 import type { GameUI } from "../ui/GameUI";
+import { addDownsampleBloomFilter } from "./bloomFilter";
 import { PhaserBackground } from "./PhaserBackground";
 import {
   calculateDifficultyExpBonus,
@@ -106,12 +107,12 @@ export class GameScene extends Phaser.Scene {
   // Hit-stop (Juice-1): khựng hình ảnh theo thời gian thật. Xem `startHitStop`.
   private hitStopActive = false;
   private hitStopUntil = 0;
-  // Bloom neon (ParallelFilters trên camera chính, tắt được trong Cài đặt).
+  // Bloom neon (Downsampled Half-Res Gaussian trên camera chính, tắt được trong Cài đặt).
   private bloomEnabled =
     getString(STORAGE_KEYS.BLOOM) === null
       ? GAME_CONFIG.JUICE.BLOOM.ENABLED_DEFAULT
       : getString(STORAGE_KEYS.BLOOM) !== "off";
-  private bloomFilter: Phaser.Filters.ParallelFilters | null = null;
+  private bloomFilter: Phaser.Filters.Controller | null = null;
   private devMode = getString(STORAGE_KEYS.DEV_MODE) === "on";
   private menuIdleMs = 0;
 
@@ -284,21 +285,15 @@ export class GameScene extends Phaser.Scene {
   private setupBloom(): void {
     if (this.game.renderer.type !== Phaser.WEBGL) return;
     const bloom = GAME_CONFIG.JUICE.BLOOM;
-    const pf = this.cameras.main.filters.internal.addParallelFilters();
-    // Chỉ threshold 3 kênh RGB, giữ nguyên kênh alpha (= 0) để không tạo viền tối quanh vùng mờ.
-    pf.top.addThreshold([bloom.THRESHOLD, bloom.THRESHOLD, bloom.THRESHOLD, 0], 1);
-    pf.top.addBlur(
-      bloom.BLUR_QUALITY,
-      bloom.BLUR_RADIUS,
-      bloom.BLUR_RADIUS,
-      1,
-      0xffffff,
-      bloom.BLUR_STEPS
-    );
-    pf.blend.blendMode = Phaser.BlendModes.ADD;
-    pf.blend.amount = bloom.BLEND_AMOUNT;
-    pf.setActive(this.bloomEnabled);
-    this.bloomFilter = pf;
+    const filter = addDownsampleBloomFilter(this, {
+      threshold: bloom.THRESHOLD,
+      blurRadius: bloom.BLUR_RADIUS,
+      blurSteps: bloom.BLUR_STEPS,
+      blendAmount: bloom.BLEND_AMOUNT,
+      resolutionScale: bloom.RESOLUTION_SCALE
+    });
+    filter?.setActive(this.bloomEnabled);
+    this.bloomFilter = filter;
   }
 
   // ===== Public API cho main.ts / UI =====

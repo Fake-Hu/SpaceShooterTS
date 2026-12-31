@@ -28,6 +28,11 @@ export const GAME_CONFIG = {
     FPS_SCALE: 60
   },
 
+  RENDER: {
+    // Mở khóa Multi-Texture Batching trên iOS/Android ở ngưỡng tối thiểu chuẩn WebGL1 (8 texture/batch) thay vì bị khóa 1.
+    MOBILE_MAX_TEXTURES: 8
+  },
+
   PLAYER: {
     // Kích cỡ gốc 64x70 (các số đo trong shipShape.ts tính theo kích cỡ này), nhân với PLAYER_SCALE.
     SCALE: PLAYER_SCALE,
@@ -560,15 +565,16 @@ export const GAME_CONFIG = {
       BOSS_VIGNETTE_COLOR: 0xfacc15,
       SCREEN_FLASH_MIN_GAP_MS: 340
     },
-    // Bloom neon toàn màn hình (ParallelFilters trên camera chính: Threshold + Blur + ADD).
-    // Có công tắc tắt trong Cài đặt nếu tụt FPS.
+    // Bloom neon toàn màn hình (Downsampled Half-Res Gaussian: Threshold 2x2 + 9-tap Blur + Upsample ADD).
+    // Có công tắc tắt trong Cài đặt nếu muốn.
     BLOOM: {
       ENABLED_DEFAULT: true,
       THRESHOLD: 0.61,
       BLUR_RADIUS: 2.4,
       BLUR_STEPS: 4,
       BLUR_QUALITY: 0,
-      BLEND_AMOUNT: 0.62
+      BLEND_AMOUNT: 0.62,
+      RESOLUTION_SCALE: 0.5
     },
     // J1c: ánh lóe ở nòng súng khi bắn (đặt MS = 0 để tắt).
     MUZZLE: {

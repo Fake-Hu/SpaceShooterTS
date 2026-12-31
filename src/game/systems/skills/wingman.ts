@@ -76,7 +76,7 @@ export class WingmanSkill implements SkillBehavior {
 
   constructor(private readonly rt: SkillRuntime) {
     const cfg = GAME_CONFIG.SKILLS.WINGMAN;
-    this.fxGraphics = rt.scene.add.graphics().setDepth(4).setBlendMode(Phaser.BlendModes.ADD);
+    this.fxGraphics = rt.scene.add.graphics().setDepth(4.1).setBlendMode(Phaser.BlendModes.ADD);
     for (let i = 0; i < cfg.POOL_MAX_DRONES; i++) {
       const obj = rt.scene.add
         .image(0, 0, SKILL_WINGMAN_TEXTURE_KEY)
@@ -104,7 +104,7 @@ export class WingmanSkill implements SkillBehavior {
     for (let i = 0; i < cfg.BULLET_POOL_SIZE; i++) {
       const obj = rt.scene.add
         .image(0, 0, SKILL_WINGMAN_BULLET_TEXTURE_KEY)
-        .setDepth(4)
+        .setDepth(4.15)
         .setBlendMode("ADD")
         .setVisible(false);
       this.bullets.push({

@@ -53,6 +53,7 @@ src/
   game/
     BootScene.ts           # Nạp font, sinh texture theo lát ~8ms/frame, báo tiến độ màn tải
     GameScene.ts           # Điều phối vòng lặp game, warm-up WebGL, hit-stop, bloom neon, Dev Mode & trạng thái
+    bloomFilter.ts         # RenderNode Bloom neon hạ độ phân giải (Half-Res 9-tap Gaussian + Upsample ADD)
     PhaserBackground.ts    # Nền không gian theo màn (pool cố định, dịu nền khi vào trận, parallax nhẹ)
     textures.ts            # Sinh texture Canvas2D theo lát & BitmapFont số (8 tàu, 6 power-up, đạn, quái, Boss, nền, hiệu ứng)
     shipShape.ts           # Hàm vẽ 8 hình dáng tàu phong cách giáp phân mảng + lõi trắng
@@ -68,7 +69,7 @@ src/
       BossSystem.ts        # Spawn, di chuyển, pattern đạn, đuôi đạn, vòng nạp lực, xì tia cuồng nộ, hit punch của Boss
       CollisionSystem.ts   # Quản lý Arcade overlap giữa người chơi và quái/Boss/đạn địch
       DamageSystem.ts      # Nơi duy nhất gây sát thương lên quái/Boss, đếm tổng ST kỹ năng (overkill), số nhảy, hiệu ứng chết, rơi hạt
-      SkillSystem.ts       # Điều phối hồi chiêu theo simTime và 18 hành vi kỹ năng trong skills/
+      SkillSystem.ts       # Điều phối hồi chiêu theo simTime và khởi tạo lười (lazy-init) 18 hành vi kỹ năng trong skills/
       skills/              # 18 kỹ năng (energyBolt, sniperShot, electricShock, fireBomb, wingman, energyOrb, artillerySupport, flashShock, celestialBody, heatWave, scorchFlame, arcaneBeam, satellite, emField, magneticWave, voidRift, overclock, shield) + skillTargets.ts
       ExpOrbSystem.ts      # Hạt EXP 3 cỡ (pool 50, không physics body): văng rồi hút cong vào tàu
       PowerUpSystem.ts     # 6 power-up hiếm (pool 8): Hồi 30 HP, -40% CD, +50% Atk, +30% Crit/+60% ST, +50% EXP, Bất tử (10s)

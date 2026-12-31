@@ -1,22 +1,176 @@
+type ChangelogCategory = "feature" | "system" | "visual" | "performance" | "balance";
+
+interface ChangelogItem {
+  label?: string;
+  text: string;
+}
+
+interface ChangelogChip {
+  name: string;
+  tag?: string;
+}
+
+interface ChangelogSection {
+  category: ChangelogCategory;
+  badge: string;
+  title: string;
+  summary?: string;
+  chips?: readonly ChangelogChip[];
+  items?: readonly ChangelogItem[];
+}
+
 export interface ChangelogEntry {
   version: string;
   title?: string;
   isLatest?: boolean;
+  highlights?: readonly { value: string; label: string }[];
+  sections?: readonly ChangelogSection[];
   content: string;
 }
 
-export const CURRENT_APP_VERSION = "v0.7.3";
+export const CURRENT_APP_VERSION = "v0.8.0";
 
 /**
  * Lịch sử thay đổi (Change Log):
  * - Từ v0.1.0 -> v0.6.0 tương ứng với 6 giai đoạn trong file docs/STATE.md.
- * - Từ v0.7.0 trở đi được giữ nguyên văn theo nội dung chủ dự án cung cấp (không chỉnh sửa).
+ * - Từ v0.7.0 -> v0.7.3 được giữ nguyên văn theo nội dung chủ dự án cung cấp (không chỉnh sửa).
+ * - Từ v0.8.0 hỗ trợ bố cục chia mục trực quan (`highlights` + `sections`).
  */
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: "v0.8.0",
+    title: "10 Kỹ năng mới, Lv 100 + Vượt cấp, Power-up mới, Đồ họa & Hiệu năng",
+    isLatest: true,
+    highlights: [
+      { value: "+10", label: "Kỹ năng mới" },
+      { value: "100+25", label: "Giới hạn Lv" },
+      { value: "6", label: "Power-up" }
+    ],
+    sections: [
+      {
+        category: "feature",
+        badge: "MỚI",
+        title: "10 Kỹ năng chủ động mới (8 → 18)",
+        summary: "Mỗi kỹ năng đều có 3 nhánh thuộc tính riêng khi đạt cấp tối đa.",
+        chips: [
+          { name: "Thiên Thể", tag: "Mưa rơi" },
+          { name: "Sóng Nhiệt", tag: "Quét chéo" },
+          { name: "Lửa Thiêu", tag: "Phun nón" },
+          { name: "Tia Bí Ẩn", tag: "Laser" },
+          { name: "Vệ Tinh", tag: "Bay ngang" },
+          { name: "Vùng Điện Từ", tag: "Quanh tàu" },
+          { name: "Sóng Từ Trường", tag: "Bùng nổ" },
+          { name: "Hố Không Gian", tag: "DoT vùng" },
+          { name: "Ép Xung", tag: "Cường hoá" },
+          { name: "Khiên", tag: "Chặn đòn" }
+        ]
+      },
+      {
+        category: "system",
+        badge: "HỆ THỐNG",
+        title: "Giới hạn Lv 100 & Cấp vượt mức",
+        items: [
+          { label: "Lv tối đa", text: "Nâng từ 70 → 100." },
+          {
+            label: "Vượt cấp (+25)",
+            text: "Mở rộng Lv 101–125 với 6 bị động vượt cấp riêng (≈ 1/4 hiệu quả gốc, Max Lv ×2)."
+          },
+          {
+            label: "EXP độ khó",
+            text: "Thưởng ẩn +10% EXP mỗi +0,5 độ khó màn tính từ mốc 1,0."
+          }
+        ]
+      },
+      {
+        category: "feature",
+        badge: "MỚI",
+        title: "Hệ thống Power-up (6 loại mới)",
+        summary: "Hiển thị trực tiếp trên Buff HUD cùng Ép Xung, Khiên và Rào Cản.",
+        chips: [
+          { name: "Hồi máu", tag: "+30 HP" },
+          { name: "Giảm hồi chiêu", tag: "−40% · 10s" },
+          { name: "Tăng tấn công", tag: "+50% · 10s" },
+          { name: "Chí mạng", tag: "+30% / +60%" },
+          { name: "Tăng EXP", tag: "+50% · 10s" },
+          { name: "Bất tử", tag: "10s" }
+        ]
+      },
+      {
+        category: "visual",
+        badge: "ĐỒ HỌA",
+        title: "Nâng cấp hiệu ứng hình ảnh",
+        items: [
+          {
+            label: "Phong cách Nova Drift",
+            text: "Mảnh vỡ giáp vector, hạt phản lực đuôi tàu, đuôi đạn & vòng nạp lực / cuồng nộ Boss."
+          },
+          {
+            label: "Camera & Môi trường",
+            text: "Rung màn hình kiểu trauma, nền tự dịu khi vào trận + parallax nhẹ theo tàu."
+          },
+          {
+            label: "Filter WebGL",
+            text: "Bloom, sóng bẻ cong, viền đỏ/vàng khi trúng đòn hoặc hạ Boss; thêm tùy chọn Cao / Tiết kiệm."
+          },
+          {
+            label: "Rõ ràng hơn",
+            text: "Vòng khóa telegraph, dấu hiệu băng/làm chậm trên quái, tinh chỉnh màu sắc nhiều kỹ năng."
+          }
+        ]
+      },
+      {
+        category: "performance",
+        badge: "HIỆU NĂNG",
+        title: "Tối ưu khởi động & FPS",
+        items: [
+          {
+            label: "BitmapFont",
+            text: "Số sát thương & HP quái dùng BitmapFont, giảm tải vẽ chữ mỗi frame."
+          },
+          {
+            label: "Tải mượt hơn",
+            text: "Sinh texture chia lát (~8ms/frame), màn hình tải tiến độ thật & warm-up WebGL lúc boot."
+          },
+          {
+            label: "VFX & Âm thanh",
+            text: "Ngân sách hạt tự tiết chế khi đông hiệu ứng; tối ưu cache và nạp trước âm thanh."
+          }
+        ]
+      },
+      {
+        category: "balance",
+        badge: "CÂN BẰNG",
+        title: "Tái cân bằng & Tiện ích mới",
+        items: [
+          {
+            label: "Thẻ nâng cấp",
+            text: "Đổi tỉ lệ rút thẻ sang 40% đã có / 60% mới, kèm trọng số theo cấp độ hiện tại."
+          },
+          {
+            label: "Bắn & Thống kê",
+            text: "Tự động bắn luôn bật; thêm bộ đếm tổng sát thương kỹ năng (gồm overkill) trong Pause & Tổng kết."
+          },
+          {
+            label: "Cân bằng",
+            text: "Điều chỉnh Tia Bí Ẩn, Vệ Tinh, Vùng Điện Từ, Sóng Từ Trường, Khiên (vẫn diệt quái va chạm), HP quái & thời gian bất tử."
+          },
+          {
+            label: "Gọn nhẹ",
+            text: "Gỡ bỏ Intro Splash & Ghi công cũ để vào thẳng menu."
+          }
+        ]
+      }
+    ],
+    content: `- Thêm 10 kĩ năng chủ động mới (Thiên Thể, Sóng Nhiệt, Lửa Thiêu, Tia Bí Ẩn, Vệ Tinh, Vùng Điện Từ, Sóng Từ Trường, Hố Không Gian, Ép Xung, Khiên)
+- Tăng giới hạn Lv lên 100, thêm Lv vượt mức (+25 với 6 bị động vượt cấp riêng)
+- Nâng cấp hiệu ứng hình ảnh phong cách Nova Drift & filter WebGL Phaser 4
+- Tối ưu hiệu năng (BitmapFont, tải texture chia lát, VFX budget, cache âm thanh)
+- Hệ thống Power-up với 6 power-up mới
+- Tái cân bằng rút thẻ 40/60, kỹ năng, HP quái và thêm bộ đếm sát thương kỹ năng`
+  },
+  {
     version: "v0.7.3",
     title: "Cân bằng Màn 2 & EXP, Quái Chữ Nhật, Pop up & Change log",
-    isLatest: true,
     content: `Thêm mục Change log vào game cùng pop up cập nhật
 Thêm số phiên bản vào game
 

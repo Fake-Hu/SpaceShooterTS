@@ -17,9 +17,17 @@ interface PowerUpSlot {
   ageMs: number;
 }
 
-const POWERUP_KINDS: readonly PowerUpKind[] = ["heal", "atkBoost", "invincible"];
+const POWERUP_KINDS: readonly PowerUpKind[] = [
+  "heal",
+  "cdrBoost",
+  "atkBoost",
+  "critBoost",
+  "expBoost",
+  "invincible"
+];
 
-// GĐ6 (§8.3): 3 power-up mới hiếm hơn hẳn hạt EXP (Hồi máu +30 HP, Tăng tấn công +40% Atk & -15% CD 10s, Bất tử 10s).
+// GĐ6 (§8.3): 6 power-up hiếm (Hồi 30 HP, Giảm hồi chiêu 40% 10s, Tăng 50% Atk 10s,
+// +30% tỉ lệ chí mạng & +60% ST chí mạng 10s, +50% hiệu suất EXP 10s, Bất tử 10s).
 // Pool cố định, không cấp phát trong update(), mọi thời lượng chạy theo ctx.simTime.
 export class PowerUpSystem {
   private readonly scene: Phaser.Scene;
@@ -54,8 +62,14 @@ export class PowerUpSystem {
     }
     this.activeCount = 0;
     this.ctx.atkBoostUntil = 0;
+    this.ctx.cdrBoostUntil = 0;
+    this.ctx.critBoostUntil = 0;
+    this.ctx.expBoostUntil = 0;
     this.ctx.powerupInvincibleUntil = 0;
     this.ctx.stats.setAtkBoostActive(false);
+    this.ctx.stats.setCdrBoostActive(false);
+    this.ctx.stats.setCritBoostActive(false);
+    this.ctx.stats.setExpBoostActive(false);
   }
 
   maybeSpawnDrop(tier: EnemyTier, x: number, y: number): void {
@@ -82,9 +96,11 @@ export class PowerUpSystem {
   update(playerX: number, playerY: number, dtMs: number): void {
     const c = this.ctx;
 
-    // Kiểm tra hết hạn buff Tăng tấn công theo ctx.simTime
-    const boostActive = c.simTime < c.atkBoostUntil;
-    if (c.stats.setAtkBoostActive(boostActive)) {
+    // Kiểm tra hết hạn các buff chỉ số theo ctx.simTime
+    c.stats.setAtkBoostActive(c.simTime < c.atkBoostUntil);
+    c.stats.setCritBoostActive(c.simTime < c.critBoostUntil);
+    c.stats.setExpBoostActive(c.simTime < c.expBoostUntil);
+    if (c.stats.setCdrBoostActive(c.simTime < c.cdrBoostUntil)) {
       this.callbacks.onBuffStatsChanged();
     }
 
@@ -157,12 +173,24 @@ export class PowerUpSystem {
         gained > 0 ? `+${gained} HP` : "HP ĐẦY",
         "#4ade80"
       );
-    } else if (slot.kind === "atkBoost") {
-      c.atkBoostUntil = Math.max(c.atkBoostUntil, c.simTime + cfg.ATK_BOOST_MS);
-      if (c.stats.setAtkBoostActive(true)) {
+    } else if (slot.kind === "cdrBoost") {
+      c.cdrBoostUntil = Math.max(c.cdrBoostUntil, c.simTime + cfg.CDR_BOOST_MS);
+      if (c.stats.setCdrBoostActive(true)) {
         this.callbacks.onBuffStatsChanged();
       }
-      this.callbacks.onFloatingText(px, py - 16, "ATK +40% • CD -15% (10s)", "#fb923c");
+      this.callbacks.onFloatingText(px, py - 16, "CD -40% (10s)", "#22d3ee");
+    } else if (slot.kind === "atkBoost") {
+      c.atkBoostUntil = Math.max(c.atkBoostUntil, c.simTime + cfg.ATK_BOOST_MS);
+      c.stats.setAtkBoostActive(true);
+      this.callbacks.onFloatingText(px, py - 16, "ATK +50% (10s)", "#fb923c");
+    } else if (slot.kind === "critBoost") {
+      c.critBoostUntil = Math.max(c.critBoostUntil, c.simTime + cfg.CRIT_BOOST_MS);
+      c.stats.setCritBoostActive(true);
+      this.callbacks.onFloatingText(px, py - 16, "CRIT +30% • +60% ST (10s)", "#f43f5e");
+    } else if (slot.kind === "expBoost") {
+      c.expBoostUntil = Math.max(c.expBoostUntil, c.simTime + cfg.EXP_BOOST_MS);
+      c.stats.setExpBoostActive(true);
+      this.callbacks.onFloatingText(px, py - 16, "EXP +50% (10s)", "#c084fc");
     } else {
       c.powerupInvincibleUntil = Math.max(
         c.powerupInvincibleUntil,

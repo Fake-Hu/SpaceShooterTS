@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
-import { calculateEndlessCycle } from "../formulas";
+import { calculateEndlessCycle, getMaxTotalLevel } from "../formulas";
+import type { ActiveBuffsView } from "../../ui/GameUI";
 import { FX_LOW_HP_TEXTURE_KEY } from "../textures";
 import type { GameContext } from "./GameContext";
 
@@ -29,6 +30,21 @@ export class HudOverlay {
   private lastDomExp = -1;
   private lastDomExpToNext = -1;
   private lastDomBuffKey = "";
+  private readonly buffView: ActiveBuffsView = {
+    atkSec: 0,
+    cdrSec: 0,
+    critSec: 0,
+    expSec: 0,
+    invSec: 0,
+    overclockSec: 0,
+    overclockBonusPct: 0,
+    barrierSec: 0,
+    shieldLayers: 0,
+    shieldMaxLayers: 0,
+    devGodMode: false,
+    isEndless: false,
+    endlessCycle: 0
+  };
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -124,19 +140,41 @@ export class HudOverlay {
         c.playerLevel,
         c.playerExp,
         c.expToNext,
-        c.playerLevel >= GAME_CONFIG.LEVEL_CAP_TEMP
+        c.playerLevel >= getMaxTotalLevel()
       );
     }
 
     const atkSec = Math.max(0, Math.ceil((c.atkBoostUntil - c.simTime) / 1000));
+    const cdrSec = Math.max(0, Math.ceil((c.cdrBoostUntil - c.simTime) / 1000));
+    const critSec = Math.max(0, Math.ceil((c.critBoostUntil - c.simTime) / 1000));
+    const expSec = Math.max(0, Math.ceil((c.expBoostUntil - c.simTime) / 1000));
     const invSec = Math.max(0, Math.ceil((c.powerupInvincibleUntil - c.simTime) / 1000));
+    const overclockSec = Math.max(0, Math.ceil((c.overclockUntil - c.simTime) / 1000));
+    const overclockBonusPct = overclockSec > 0 ? Math.round(c.overclockDamageBonus * 100) : 0;
+    const barrierSec = Math.max(0, Math.ceil((c.shieldBarrierUntil - c.simTime) / 1000));
+    const shieldLayers = c.shieldLayers;
+    const shieldMaxLayers = c.shieldMaxLayers;
     const isEndless = c.gameMode === "endless";
     const bossesPassed = c.bossSprite ? c.bossCount - 1 : c.bossCount;
     const endlessCycle = isEndless ? calculateEndlessCycle(bossesPassed) : 0;
-    const buffKey = `${atkSec}|${invSec}|${c.devGodMode ? 1 : 0}|${isEndless ? 1 : 0}|${endlessCycle}`;
+    const buffKey = `${atkSec}|${cdrSec}|${critSec}|${expSec}|${invSec}|${overclockSec}|${overclockBonusPct}|${barrierSec}|${shieldLayers}/${shieldMaxLayers}|${c.devGodMode ? 1 : 0}|${isEndless ? 1 : 0}|${endlessCycle}`;
     if (force || buffKey !== this.lastDomBuffKey) {
       this.lastDomBuffKey = buffKey;
-      c.ui.updateBuffHUD(atkSec, invSec, c.devGodMode, isEndless, endlessCycle);
+      const bv = this.buffView;
+      bv.atkSec = atkSec;
+      bv.cdrSec = cdrSec;
+      bv.critSec = critSec;
+      bv.expSec = expSec;
+      bv.invSec = invSec;
+      bv.overclockSec = overclockSec;
+      bv.overclockBonusPct = overclockBonusPct;
+      bv.barrierSec = barrierSec;
+      bv.shieldLayers = shieldLayers;
+      bv.shieldMaxLayers = shieldMaxLayers;
+      bv.devGodMode = c.devGodMode;
+      bv.isEndless = isEndless;
+      bv.endlessCycle = endlessCycle;
+      c.ui.updateBuffHUD(bv);
     }
   }
 

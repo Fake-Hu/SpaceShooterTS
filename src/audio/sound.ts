@@ -29,6 +29,10 @@ type ScorchFlameSoundVariant = "normal" | "blazing" | "gas" | "raging";
 type ArcaneBeamSoundVariant = "normal" | "reflection" | "sweep" | "disintegration";
 type SatelliteSoundVariant = "normal" | "antigravity" | "rock" | "nova";
 type EmFieldSoundVariant = "pulse" | "surge" | "empStun" | "monarch";
+type MagneticWaveSoundVariant = "normal" | "frost" | "bloom" | "polarity";
+type VoidRiftSoundVariant = "spawn" | "fracture";
+type OverclockSoundVariant = "normal" | "algorithm" | "shortBurst" | "overheat";
+type ShieldSoundVariant = "gain" | "break" | "barrier";
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -1204,6 +1208,76 @@ export class SoundManager {
     this.playTone("sine", 340 * this.jitter(0.06), 240, 0.08, 0.025);
   }
 
+  playSkillMagneticWave(variant: MagneticWaveSoundVariant): void {
+    if (!this.canPlaySfx("skill_mag_wave", 120)) return;
+    const p = this.jitter(0.06);
+    if (variant === "frost") {
+      this.playTone("triangle", 760 * p, 260 * p, 0.2, 0.048);
+      this.playNoiseBurst(0.16, 2800, 900, 0.048, "bandpass");
+      return;
+    }
+    if (variant === "bloom") {
+      this.playTone("sawtooth", 210 * p, 480 * p, 0.18, 0.046);
+      this.playNoiseBurst(0.14, 1600, 320, 0.052, "bandpass");
+      return;
+    }
+    if (variant === "polarity") {
+      this.playTone("square", 320 * p, 110 * p, 0.18, 0.042);
+      this.playNoiseBurst(0.12, 1200, 260, 0.05);
+      return;
+    }
+    this.playTone("sine", 260 * p, 88 * p, 0.22, 0.06);
+    this.playNoiseBurst(0.14, 1400, 300, 0.042, "bandpass");
+  }
+
+  playSkillVoidRift(variant: VoidRiftSoundVariant): void {
+    if (!this.canPlaySfx("skill_void_rift", 160)) return;
+    const p = this.jitter(0.05);
+    if (variant === "fracture") {
+      this.playTone("sawtooth", 140 * p, 58 * p, 0.34, 0.058);
+      this.playNoiseBurst(0.24, 980, 180, 0.058, "bandpass");
+      return;
+    }
+    this.playTone("triangle", 190 * p, 92 * p, 0.26, 0.048);
+    this.playNoiseBurst(0.16, 760, 220, 0.036, "bandpass");
+  }
+
+  playSkillOverclock(variant: OverclockSoundVariant): void {
+    if (!this.canPlaySfx("skill_overclock", 220)) return;
+    const p = this.jitter(0.04);
+    if (variant === "overheat") {
+      this.playTone("sawtooth", 240 * p, 680 * p, 0.26, 0.052);
+      this.playTone("triangle", 360 * p, 960 * p, 0.22, 0.036);
+      return;
+    }
+    if (variant === "shortBurst") {
+      this.playTone("square", 320 * p, 840 * p, 0.16, 0.04);
+      return;
+    }
+    if (variant === "algorithm") {
+      this.playTone("sine", 480 * p, 960 * p, 0.22, 0.046);
+      this.playTone("triangle", 720 * p, 1280 * p, 0.14, 0.03);
+      return;
+    }
+    this.playTone("triangle", 300 * p, 640 * p, 0.2, 0.048);
+  }
+
+  playSkillShield(variant: ShieldSoundVariant): void {
+    if (!this.canPlaySfx(`skill_shield_${variant}`, 120)) return;
+    const p = this.jitter(0.05);
+    if (variant === "gain") {
+      this.playTone("sine", 420 * p, 780 * p, 0.18, 0.046);
+      return;
+    }
+    if (variant === "barrier") {
+      this.playTone("triangle", 680 * p, 1220 * p, 0.22, 0.055);
+      this.playNoiseBurst(0.16, 2600, 720, 0.05, "bandpass");
+      return;
+    }
+    this.playTone("sawtooth", 560 * p, 180 * p, 0.16, 0.05);
+    this.playNoiseBurst(0.12, 2200, 520, 0.048, "bandpass");
+  }
+
   // ===== Âm trúng đòn & hạ địch theo cỡ sát thương / bậc quái (không âm chí mạng) =====
   playHit(damageRatio = 1): void {
     if (!this.canPlaySfx("hit", 30)) return;
@@ -1253,16 +1327,31 @@ export class SoundManager {
     this.playTone("sine", baseFreq, baseFreq * 1.35, 0.065, 0.055);
   }
 
-  // GĐ6 (§8.3): âm thanh khi nhặt 3 loại Power-up mới.
+  // GĐ6 (§8.3): âm thanh khi nhặt 6 loại Power-up.
   playPowerUp(kind: PowerUpKind): void {
     if (kind === "heal") {
       this.playTone("sine", 523, 784, 0.09, 0.08, 0);
       this.playTone("sine", 659, 1046, 0.12, 0.08, 0.07);
       return;
     }
+    if (kind === "cdrBoost") {
+      this.playTone("sine", 698, 1046, 0.07, 0.07, 0);
+      this.playTone("triangle", 988, 1480, 0.11, 0.07, 0.05);
+      return;
+    }
     if (kind === "atkBoost") {
       this.playTone("triangle", 440, 660, 0.08, 0.08, 0);
       this.playTone("triangle", 660, 990, 0.12, 0.08, 0.06);
+      return;
+    }
+    if (kind === "critBoost") {
+      this.playTone("sawtooth", 587, 880, 0.06, 0.05, 0);
+      this.playTone("triangle", 880, 1397, 0.13, 0.07, 0.05);
+      return;
+    }
+    if (kind === "expBoost") {
+      this.playTone("sine", 659, 988, 0.08, 0.07, 0);
+      this.playTone("sine", 880, 1318, 0.12, 0.07, 0.06);
       return;
     }
     this.playTone("sine", 587, 880, 0.09, 0.08, 0);

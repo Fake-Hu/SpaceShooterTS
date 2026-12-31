@@ -1,4 +1,4 @@
-const CACHE_NAME = "space-shooter-v3";
+const CACHE_NAME = "space-shooter-v4";
 const CORE_ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 function isAudioOrRangeRequest(request, url) {

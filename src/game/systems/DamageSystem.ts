@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
+import { ENEMY_SPECS } from "../../data/enemies";
 import type { EnemyTier } from "../../types";
 import type { EnemySystem } from "./EnemySystem";
 import type { EnemyData, GameContext } from "./GameContext";
@@ -18,8 +19,8 @@ export interface DamageCallbacks {
   ) => void;
   // Khựng hình ảnh `ms` mili giây thời gian thật (Juice-1).
   onHitStop: (ms: number) => void;
-  // Hiệu ứng khi quái chết (Juice-1): cầu lửa cam vàng, sóng xung kích, tàn lửa, rung theo bậc.
-  onEnemyDeath: (tier: EnemyTier, x: number, y: number) => void;
+  // Hiệu ứng khi quái chết (Juice-1/3): cầu lửa cam vàng, sóng xung kích, tàn lửa, mảnh vỡ, rung theo bậc.
+  onEnemyDeath: (tier: EnemyTier, x: number, y: number, colorHex?: string) => void;
   // Quái bị người chơi hạ (không gọi khi quái chết do va chạm tàu): nơi rơi hạt EXP.
   onEnemyKilled: (tier: EnemyTier, x: number, y: number) => void;
   onBossDeath: (x: number, y: number) => void;
@@ -49,6 +50,7 @@ export class DamageSystem {
 
     const c = this.ctx;
     const damage = c.stats.rollDamage(multiplier, Math.random());
+    this.recordSkillDamage(damage);
     const isCrit = c.stats.lastRollWasCrit;
     const damageRatio = damage / c.stats.getEffectiveAtk();
     this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
@@ -59,7 +61,13 @@ export class DamageSystem {
       c.runKills += 1;
       c.ui.achievements.notify("kill");
 
-      this.callbacks.onEnemyDeath(data.tier, ex, ey);
+      const shardColor =
+        data.tier === "super"
+          ? "#ef4444"
+          : data.tier === "elite"
+            ? "#c084fc"
+            : ENEMY_SPECS[data.shape].color;
+      this.callbacks.onEnemyDeath(data.tier, ex, ey, shardColor);
       this.callbacks.onEnemyKilled(data.tier, ex, ey);
       c.soundMgr.playEnemyDeath(data.tier);
       return true;
@@ -78,6 +86,7 @@ export class DamageSystem {
     if (!boss || !bossData || !boss.active || bossData.state !== "fighting") return false;
 
     const damage = c.stats.rollDamage(multiplier, Math.random());
+    this.recordSkillDamage(damage);
     const isCrit = c.stats.lastRollWasCrit;
     const damageRatio = damage / c.stats.getEffectiveAtk();
     this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
@@ -106,5 +115,13 @@ export class DamageSystem {
     this.callbacks.onHit(x, y);
     c.soundMgr.playHit(damageRatio);
     return false;
+  }
+
+  // Cộng tổng sát thương gây ra (gồm cả overkill) cho kỹ năng đang thực thi.
+  private recordSkillDamage(damage: number): void {
+    const skillId = this.ctx.activeSkillId;
+    if (!skillId || damage <= 0) return;
+    const totals = this.ctx.skillDamageTotals;
+    totals.set(skillId, (totals.get(skillId) ?? 0) + damage);
   }
 }

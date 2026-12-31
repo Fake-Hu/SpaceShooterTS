@@ -1,5 +1,10 @@
 import { STORAGE_KEYS, getString, setString } from "../core/storage";
-import { CHANGELOG_ENTRIES, CURRENT_APP_VERSION, getLatestChangelog } from "../data/changelog";
+import {
+  CHANGELOG_ENTRIES,
+  CURRENT_APP_VERSION,
+  getLatestChangelog,
+  type ChangelogEntry
+} from "../data/changelog";
 import type { ScreenState } from "../types";
 import { getOptionalElement } from "./dom";
 
@@ -92,9 +97,124 @@ export class ChangelogManager {
       this.updatePopupVersion.textContent = latest.version;
     }
     if (this.updatePopupBody) {
-      this.updatePopupBody.textContent = latest.content;
+      this.renderEntryBody(this.updatePopupBody, latest);
     }
     this.updatePopup.hidden = false;
+  }
+
+  private renderEntryBody(container: HTMLElement, entry: ChangelogEntry): void {
+    while (container.firstChild) {
+      container.removeChild(container.firstChild);
+    }
+
+    if (!entry.sections || entry.sections.length === 0) {
+      container.classList.remove("is-structured");
+      container.textContent = entry.content;
+      return;
+    }
+
+    container.classList.add("is-structured");
+
+    if (entry.highlights && entry.highlights.length > 0) {
+      const strip = document.createElement("div");
+      strip.className = "cl-highlights";
+      for (const h of entry.highlights) {
+        const stat = document.createElement("div");
+        stat.className = "cl-highlight-item";
+
+        const val = document.createElement("span");
+        val.className = "cl-highlight-value";
+        val.textContent = h.value;
+
+        const lbl = document.createElement("span");
+        lbl.className = "cl-highlight-label";
+        lbl.textContent = h.label;
+
+        stat.append(val, lbl);
+        strip.appendChild(stat);
+      }
+      container.appendChild(strip);
+    }
+
+    const sectionsWrap = document.createElement("div");
+    sectionsWrap.className = "cl-sections";
+
+    for (const sec of entry.sections) {
+      const sectionEl = document.createElement("section");
+      sectionEl.className = `cl-section cl-cat-${sec.category}`;
+
+      const secHeader = document.createElement("div");
+      secHeader.className = "cl-section-header";
+
+      const badge = document.createElement("span");
+      badge.className = "cl-section-badge";
+      badge.textContent = sec.badge;
+
+      const title = document.createElement("h4");
+      title.className = "cl-section-title";
+      title.textContent = sec.title;
+
+      secHeader.append(badge, title);
+      sectionEl.appendChild(secHeader);
+
+      if (sec.summary) {
+        const summary = document.createElement("p");
+        summary.className = "cl-section-summary";
+        summary.textContent = sec.summary;
+        sectionEl.appendChild(summary);
+      }
+
+      if (sec.chips && sec.chips.length > 0) {
+        const grid = document.createElement("div");
+        grid.className = "cl-chip-grid";
+        for (const chip of sec.chips) {
+          const chipEl = document.createElement("div");
+          chipEl.className = "cl-chip";
+
+          const name = document.createElement("span");
+          name.className = "cl-chip-name";
+          name.textContent = chip.name;
+          chipEl.appendChild(name);
+
+          if (chip.tag) {
+            const tag = document.createElement("span");
+            tag.className = "cl-chip-tag";
+            tag.textContent = chip.tag;
+            chipEl.appendChild(tag);
+          }
+
+          grid.appendChild(chipEl);
+        }
+        sectionEl.appendChild(grid);
+      }
+
+      if (sec.items && sec.items.length > 0) {
+        const list = document.createElement("ul");
+        list.className = "cl-item-list";
+        for (const item of sec.items) {
+          const li = document.createElement("li");
+          li.className = "cl-item";
+
+          if (item.label) {
+            const strong = document.createElement("strong");
+            strong.className = "cl-item-label";
+            strong.textContent = `${item.label}: `;
+            li.appendChild(strong);
+          }
+
+          const span = document.createElement("span");
+          span.textContent = item.text;
+          li.appendChild(span);
+
+          list.appendChild(li);
+        }
+        sectionEl.appendChild(list);
+      }
+
+      sectionsWrap.appendChild(sectionEl);
+    }
+
+    container.appendChild(sectionsWrap);
   }
 
   isUpdatePopupOpen(): boolean {
@@ -246,7 +366,7 @@ export class ChangelogManager {
 
       const content = document.createElement("div");
       content.className = "changelog-card-content";
-      content.textContent = entry.content;
+      this.renderEntryBody(content, entry);
 
       card.append(header, content);
       this.list.appendChild(card);

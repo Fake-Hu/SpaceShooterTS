@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import Phaser from "phaser";
 import { GAME_CONFIG } from "../../config";
 import { ENEMY_SPECS } from "../../data/enemies";
 import { STAGES } from "../../data/stages";
@@ -20,12 +20,18 @@ export class EnemySystem {
   readonly group: Phaser.Physics.Arcade.Group;
   // Nhãn HP: mỗi sprite trong pool giữ một BitmapText suốt đời (không vẽ lại Canvas 2D khi đổi HP).
   private readonly hpLabels = new Map<Phaser.Physics.Arcade.Sprite, Phaser.GameObjects.BitmapText>();
+  private readonly overlayGraphics: Phaser.GameObjects.Graphics;
+  private hasDrawnOverlay = false;
   private nextSpawnSeq = 1;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
     this.ctx = ctx;
     this.group = scene.physics.add.group();
+    this.overlayGraphics = scene.add
+      .graphics()
+      .setDepth(6.5)
+      .setBlendMode(Phaser.BlendModes.ADD);
   }
 
   // Tạo sẵn pool quái & nhãn HP BitmapText ẩn lúc boot để đợt quái đầu tiên không khựng khung hình.
@@ -50,6 +56,10 @@ export class EnemySystem {
       if (s.active) this.release(s);
     }
     for (const label of this.hpLabels.values()) label.setVisible(false);
+    if (this.hasDrawnOverlay) {
+      this.overlayGraphics.clear();
+      this.hasDrawnOverlay = false;
+    }
   }
 
   activeCount(): number {
@@ -75,6 +85,13 @@ export class EnemySystem {
     const c = this.ctx;
 
     this.separateEnemies(dtMs);
+
+    if (this.hasDrawnOverlay) {
+      this.overlayGraphics.clear();
+      this.hasDrawnOverlay = false;
+    }
+    const g = this.overlayGraphics;
+    const evfx = GAME_CONFIG.JUICE.ENEMY_VFX;
 
     for (const child of this.group.getChildren()) {
       const enemy = child as Phaser.Physics.Arcade.Sprite;
@@ -153,6 +170,72 @@ export class EnemySystem {
         data.shownHp = data.hp;
         label.setText(formatCompactNumber(data.hp));
       }
+
+      const sz = GAME_CONFIG.ENEMY.SIZE[data.shape];
+      if (c.simTime < data.knockbackUntil && data.knockbackDurationMs > 0) {
+        const remainRatio = Math.max(0, (data.knockbackUntil - c.simTime) / data.knockbackDurationMs);
+        const padX = sz.WIDTH * 0.5 + 8;
+        const padY = sz.HEIGHT * 0.5 + 8;
+        const nx = Phaser.Math.Clamp(
+          enemy.x + data.knockbackVx * remainRatio * dtMs,
+          padX,
+          this.scene.scale.width - padX
+        );
+        const ny = Phaser.Math.Clamp(
+          enemy.y + data.knockbackVy * remainRatio * dtMs,
+          padY,
+          this.scene.scale.height - padY
+        );
+        enemy.setPosition(nx, ny);
+      }
+
+      const baseR = (sz.WIDTH + sz.HEIGHT) * 0.28;
+      if (data.phase === "telegraph") {
+        const p = data.phaseMs > 0 ? Math.min(1, (c.simTime - data.phaseStart) / data.phaseMs) : 1;
+        const ringR = baseR * (1.85 - 0.8 * p);
+        const alpha = 0.45 + 0.45 * p;
+        g.lineStyle(2, evfx.TELEGRAPH_RING_COLOR, alpha);
+        g.strokeCircle(enemy.x, enemy.y, ringR);
+        const tick = 8;
+        g.beginPath();
+        g.moveTo(enemy.x - ringR - tick * 0.5, enemy.y);
+        g.lineTo(enemy.x - ringR + tick * 0.5, enemy.y);
+        g.moveTo(enemy.x + ringR - tick * 0.5, enemy.y);
+        g.lineTo(enemy.x + ringR + tick * 0.5, enemy.y);
+        g.moveTo(enemy.x, enemy.y - ringR - tick * 0.5);
+        g.lineTo(enemy.x, enemy.y - ringR + tick * 0.5);
+        g.moveTo(enemy.x, enemy.y + ringR - tick * 0.5);
+        g.lineTo(enemy.x, enemy.y + ringR + tick * 0.5);
+        g.strokePath();
+        this.hasDrawnOverlay = true;
+      }
+
+      if (isImmobilized) {
+        const r = baseR * 1.15;
+        g.lineStyle(2, evfx.CC_ICE_COLOR, 0.8);
+        g.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (Math.PI / 3) * k + Math.PI / 6;
+          const vx = enemy.x + Math.cos(ang) * r;
+          const vy = enemy.y + Math.sin(ang) * r;
+          if (k === 0) g.moveTo(vx, vy);
+          else g.lineTo(vx, vy);
+        }
+        g.closePath();
+        g.strokePath();
+        this.hasDrawnOverlay = true;
+      } else if (isSlowed) {
+        const r = baseR * 1.1;
+        const rot = c.simTime * 0.0022;
+        g.lineStyle(1.8, evfx.CC_SLOW_COLOR, 0.65);
+        for (let k = 0; k < 4; k++) {
+          const start = rot + k * (Math.PI / 2);
+          g.beginPath();
+          g.arc(enemy.x, enemy.y, r, start, start + 0.72, false);
+          g.strokePath();
+        }
+        this.hasDrawnOverlay = true;
+      }
     }
   }
 
@@ -203,6 +286,36 @@ export class EnemySystem {
     }
     const until = now + durationMs;
     if (until > data.slowUntil) data.slowUntil = until;
+  }
+
+  // Đẩy lùi quái khỏi tâm (fromX, fromY) theo quãng đường `distancePx` trong `durationMs` (giảm tốc tuyến tính).
+  // Boss không đi qua EnemySystem nên tự động miễn nhiễm.
+  applyKnockback(
+    enemy: Phaser.Physics.Arcade.Sprite,
+    fromX: number,
+    fromY: number,
+    distancePx: number,
+    durationMs: number
+  ): void {
+    if (!enemy.active || distancePx <= 0 || durationMs <= 0) return;
+    const data = enemy.getData("enemy") as EnemyData | undefined;
+    if (!data) return;
+    let dx = enemy.x - fromX;
+    let dy = enemy.y - fromY;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-3) {
+      dx = 0;
+      dy = -1;
+    } else {
+      dx /= len;
+      dy /= len;
+    }
+    // Tích phân vận tốc giảm tuyến tính (1 - t) trên [0, 1] bằng 0.5 -> nhân 2 để đi đúng distancePx.
+    const speed0 = (2 * distancePx) / durationMs;
+    data.knockbackVx = dx * speed0;
+    data.knockbackVy = dy * speed0;
+    data.knockbackDurationMs = durationMs;
+    data.knockbackUntil = this.ctx.simTime + durationMs;
   }
 
   // Hành vi theo pha (§6.1). Tam giác/Vuông: dive ngay từ lúc xuất hiện, không báo hiệu. Quái nhắm: enter (trượt xuống
@@ -667,7 +780,11 @@ export class EnemySystem {
       slowUntil: 0,
       slowMultiplier: 1,
       appliedSpeedFactor: 1,
-      ccTint: 0
+      ccTint: 0,
+      knockbackVx: 0,
+      knockbackVy: 0,
+      knockbackUntil: 0,
+      knockbackDurationMs: 0
     };
     enemy.setData("enemy", data);
     // Quái nhắm trượt xuống hàng chờ; Tam giác/Vuông đi xuống ngay, không báo hiệu (§6.1).

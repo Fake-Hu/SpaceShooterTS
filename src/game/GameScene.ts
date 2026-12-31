@@ -8,7 +8,12 @@ import {
   recordStageRun,
   setString
 } from "../core/storage";
-import { PASSIVE_IDS, PASSIVE_SPECS } from "../data/passives";
+import {
+  OVERLEVEL_PASSIVE_IDS,
+  OVERLEVEL_PASSIVE_SPECS,
+  PASSIVE_IDS,
+  PASSIVE_SPECS
+} from "../data/passives";
 import { DEFAULT_SHIP_ID, isValidShipId } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../data/skills";
 import { DEFAULT_STAGE_ID, STAGES } from "../data/stages";
@@ -24,7 +29,14 @@ import type {
 } from "../types";
 import type { GameUI } from "../ui/GameUI";
 import { PhaserBackground } from "./PhaserBackground";
-import { calculateEndlessCycle, isStageUnlocked } from "./formulas";
+import {
+  calculateDifficultyExpBonus,
+  calculateEndlessCycle,
+  calculateOverclockDamageBonus,
+  calculateShieldLayerSpec,
+  getMaxTotalLevel,
+  isStageUnlocked
+} from "./formulas";
 import { BossSystem } from "./systems/BossSystem";
 import { CardSystem } from "./systems/CardSystem";
 import { CollisionSystem } from "./systems/CollisionSystem";
@@ -51,6 +63,7 @@ import { SpawnSystem } from "./systems/SpawnSystem";
 import {
   BITMAP_FONT_DAMAGE_KEY,
   BULLET_TEXTURE_KEY,
+  FX_SHARD_TEXTURE_KEY,
   PLAYER_TEXTURE_KEY
 } from "./textures";
 
@@ -136,6 +149,14 @@ export class GameScene extends Phaser.Scene {
       onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
       onFloatingText: (x, y, text, color) => this.effects.addFloatingText(x, y, text, color),
       onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
+      onPlayerDamaged: () => {
+        const pf = GAME_CONFIG.JUICE.POST_FX;
+        this.effects.triggerImpactVignette(
+          pf.HIT_VIGNETTE_COLOR,
+          pf.HIT_VIGNETTE_STRENGTH,
+          pf.HIT_VIGNETTE_MS
+        );
+      },
       onGameOver: () => this.triggerGameOver()
     };
     this.enemySystem = new EnemySystem(this, this.ctx);
@@ -157,7 +178,9 @@ export class GameScene extends Phaser.Scene {
     this.bossSystem = new BossSystem(this, this.ctx, this.enemyBullets, {
       onInvalidateBossHp: () => this.hud.invalidateBossHp(),
       onShake: (intensity, durationMs) => this.effects.triggerShake(intensity, durationMs),
-      onBossSpawned: (bossSprite) => this.collisionSystem.attachBoss(bossSprite)
+      onBossSpawned: (bossSprite) => this.collisionSystem.attachBoss(bossSprite),
+      onEnragedSpark: (x, y) => this.effects.spawnEnragedBossSparks(x, y),
+      onEnragedAsh: (x, y) => this.effects.spawnEnragedBossAsh(x, y)
     });
     this.spawnSystem = new SpawnSystem(this, this.ctx, this.enemySystem, this.bossSystem, {
       onVictory: () => this.triggerVictory()
@@ -169,7 +192,7 @@ export class GameScene extends Phaser.Scene {
       onDamageNumber: (x, y, damage, isCrit, damageRatio) =>
         this.effects.addDamageNumber(x, y, damage, isCrit, damageRatio),
       onHitStop: (ms) => this.startHitStop(ms),
-      onEnemyDeath: (tier, x, y) => this.effects.spawnEnemyDeath(tier, x, y),
+      onEnemyDeath: (tier, x, y, colorHex) => this.effects.spawnEnemyDeath(tier, x, y, colorHex),
       onEnemyKilled: (tier, x, y) => {
         this.expOrbSystem.spawnDrops(tier, x, y);
         this.powerUpSystem.maybeSpawnDrop(tier, x, y);
@@ -190,7 +213,8 @@ export class GameScene extends Phaser.Scene {
       player: this.playerSystem,
       enemies: this.enemySystem,
       damage: damageSystem,
-      effects: this.effects
+      effects: this.effects,
+      onStatsRefreshNeeded: () => this.skillSystem.refresh()
     });
     this.collisionSystem = new CollisionSystem(
       this,
@@ -203,7 +227,7 @@ export class GameScene extends Phaser.Scene {
       },
       {
         onExplosion: (x, y, color, count) => this.effects.spawnExplosion(x, y, color, count),
-        onEnemyDeath: (tier, x, y) => this.effects.spawnEnemyDeath(tier, x, y),
+        onEnemyDeath: (tier, x, y, colorHex) => this.effects.spawnEnemyDeath(tier, x, y, colorHex),
         onPlayerHit: (source) => this.handlePlayerHit(source)
       }
     );
@@ -226,6 +250,7 @@ export class GameScene extends Phaser.Scene {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.001)
       .setDepth(1);
+    const warmShard = this.add.image(32, 32, FX_SHARD_TEXTURE_KEY).setAlpha(0.001).setDepth(1);
     const warmBmp = this.add
       .bitmapText(32, 32, BITMAP_FONT_DAMAGE_KEY, "0", 16)
       .setAlpha(0.001)
@@ -241,6 +266,7 @@ export class GameScene extends Phaser.Scene {
       window.requestAnimationFrame(() => {
         warmSpriteNormal.destroy();
         warmSpriteAdd.destroy();
+        warmShard.destroy();
         warmBmp.destroy();
         warmGfx.destroy();
         this.effects.reset();
@@ -296,6 +322,21 @@ export class GameScene extends Phaser.Scene {
     setString(STORAGE_KEYS.BLOOM, this.bloomEnabled ? "on" : "off");
     this.bloomFilter?.setActive(this.bloomEnabled);
     return this.bloomEnabled;
+  }
+
+  isAdvancedFxEnabled(): boolean {
+    return this.ctx?.advancedFxEnabled ?? getString(STORAGE_KEYS.ADVANCED_FX) !== "off";
+  }
+
+  setAdvancedFxEnabled(value: boolean): boolean {
+    setString(STORAGE_KEYS.ADVANCED_FX, value ? "on" : "off");
+    if (this.ctx) this.ctx.advancedFxEnabled = value;
+    this.effects?.syncAdvancedFxSetting();
+    return value;
+  }
+
+  toggleAdvancedFx(): boolean {
+    return this.setAdvancedFxEnabled(!this.isAdvancedFxEnabled());
   }
 
   getSelectedShip(): ShipId {
@@ -384,10 +425,11 @@ export class GameScene extends Phaser.Scene {
   devLevelUp(): number {
     if (!this.devMode || !this.ctx) return 0;
     const c = this.ctx;
-    if (c.playerLevel >= GAME_CONFIG.LEVEL_CAP_TEMP) return c.levelUpQueue;
+    if (c.playerLevel >= getMaxTotalLevel()) return c.levelUpQueue;
     const need = Math.max(1, c.expToNext - c.playerExp);
     const effMul = 1 + c.stats.getEffectiveExpEfficiency(c.playerLevel);
-    const rawBase = Math.ceil(need / Math.max(0.1, effMul));
+    const diffMul = 1 + calculateDifficultyExpBonus(STAGES[c.selectedStage].difficulty);
+    const rawBase = Math.ceil(need / Math.max(0.1, effMul * diffMul));
     this.levelUpSystem.gainExp(rawBase, true);
     this.hud.syncDomHUD(true);
     return c.levelUpQueue;
@@ -459,6 +501,7 @@ export class GameScene extends Phaser.Scene {
   getRunSnapshot(): RunSnapshot {
     const c = this.ctx;
     const skills: OwnedSkillSummary[] = [];
+    let totalSkillDamage = 0;
     for (const id of SKILL_IDS) {
       const owned = c.ownedSkills.get(id);
       if (!owned) continue;
@@ -481,6 +524,31 @@ export class GameScene extends Phaser.Scene {
         if (opt) dualPickLabels.push(`Lv ${lv}: ${opt.name}`);
       }
 
+      const totalDamage = c.skillDamageTotals.get(id) ?? 0;
+      totalSkillDamage += totalDamage;
+      const cooldownSec = resolved ? resolved.cooldownMs / 1000 : spec.baseCooldownSec;
+      let utilityMeta: string | undefined;
+      if (id === "overclock") {
+        const ocCfg = GAME_CONFIG.SKILLS.OVERCLOCK;
+        const bonusPct = Math.round(calculateOverclockDamageBonus(owned) * 100);
+        const durSec = resolved
+          ? Math.max(0.5, (ocCfg.BASE_DURATION_MS * resolved.durationMul) / 1000 + resolved.durationAddSec)
+          : ocCfg.BASE_DURATION_MS / 1000;
+        const extras: string[] = [];
+        if (resolved?.attrs.has("algorithm")) extras.push("+15% CDR");
+        if (resolved?.attrs.has("shortBurst")) extras.push("+40% Atk");
+        const extraText = extras.length > 0 ? ` (${extras.join(", ")})` : "";
+        utilityMeta = `+${bonusPct}% Tăng ST${extraText} • Thời lượng ${durSec.toFixed(1)}s • Hồi chiêu ${cooldownSec.toFixed(2)}s`;
+      } else if (id === "shield") {
+        const attrs = resolved?.attrs ?? new Set<string>();
+        const { maxLayers, rechargeLayers } = calculateShieldLayerSpec(attrs);
+        const extras: string[] = [];
+        if (attrs.has("barrier")) extras.push("Rào Cản 4s");
+        if (rechargeLayers > 1) extras.push(`Nạp +${rechargeLayers} lớp`);
+        const extraText = extras.length > 0 ? ` • ${extras.join(", ")}` : "";
+        utilityMeta = `Khiên ${c.shieldLayers}/${maxLayers}${extraText} • Hồi chiêu ${cooldownSec.toFixed(2)}s`;
+      }
+
       skills.push({
         id,
         name: spec.name,
@@ -488,7 +556,9 @@ export class GameScene extends Phaser.Scene {
         maxLevel: spec.maxLevel,
         damageMultiplier: resolved?.damageMultiplier ?? spec.baseDamageMul,
         quantity: resolved?.quantity ?? spec.baseQuantity,
-        cooldownSec: resolved ? resolved.cooldownMs / 1000 : spec.baseCooldownSec,
+        cooldownSec,
+        totalDamage,
+        utilityMeta,
         chosenAttrNames,
         dualPickLabels
       });
@@ -500,6 +570,21 @@ export class GameScene extends Phaser.Scene {
       if (level && level > 0) {
         const spec = PASSIVE_SPECS[id];
         passives.push({
+          id,
+          name: spec.name,
+          level,
+          maxLevel: spec.maxLevel,
+          desc: `${spec.desc} (Hiện tại: Lv ${level})`
+        });
+      }
+    }
+
+    const overlevelPassives: RunSnapshot["overlevelPassives"] = [];
+    for (const id of OVERLEVEL_PASSIVE_IDS) {
+      const level = c.ownedOverlevelPassives.get(id);
+      if (level && level > 0) {
+        const spec = OVERLEVEL_PASSIVE_SPECS[id];
+        overlevelPassives.push({
           id,
           name: spec.name,
           level,
@@ -529,15 +614,27 @@ export class GameScene extends Phaser.Scene {
       effectiveExpEfficiency: c.stats.getEffectiveExpEfficiency(c.playerLevel),
       effectiveAtk: c.stats.getEffectiveAtk(),
       addedAtk: c.stats.getAddedAtk(),
-      atkBoostActive: c.stats.isAtkBoostActive(),
+      effectiveDamageBonus: c.stats.getEffectiveDamageBonus(),
+      effectiveCritChance: c.stats.getEffectiveCritChance(),
+      effectiveCritDamage: c.stats.getEffectiveCritDamage(),
       atkBoostRemainingSec: Math.max(0, (c.atkBoostUntil - c.simTime) / 1000),
+      cdrBoostRemainingSec: Math.max(0, (c.cdrBoostUntil - c.simTime) / 1000),
+      critBoostRemainingSec: Math.max(0, (c.critBoostUntil - c.simTime) / 1000),
+      expBoostRemainingSec: Math.max(0, (c.expBoostUntil - c.simTime) / 1000),
       invincibleRemainingSec: Math.max(0, (c.powerupInvincibleUntil - c.simTime) / 1000),
+      overclockRemainingSec: Math.max(0, (c.overclockUntil - c.simTime) / 1000),
+      overclockDamageBonus: c.overclockDamageBonus,
+      shieldLayers: c.shieldLayers,
+      shieldMaxLayers: c.shieldMaxLayers,
+      barrierRemainingSec: Math.max(0, (c.shieldBarrierUntil - c.simTime) / 1000),
       sharedCdrRaw: c.stats.sharedCdrRaw,
       effectiveSharedCdrRaw: c.stats.getEffectiveSharedCdrRaw(),
       devGodMode: c.devGodMode,
       devNoLevelUp: c.devNoLevelUp,
+      totalSkillDamage,
       skills,
-      passives
+      passives,
+      overlevelPassives
     };
   }
 
@@ -601,6 +698,7 @@ export class GameScene extends Phaser.Scene {
     this.clearInputs();
     this.setGameState("paused");
     this.resetHitStop();
+    this.effects.resetCameraEffects();
     this.physics.world.pause();
     this.tweens.pauseAll();
     this.soundMgr.pauseMusic();
@@ -631,6 +729,7 @@ export class GameScene extends Phaser.Scene {
     this.clearInputs();
     this.setGameState("start");
     this.resetHitStop();
+    this.effects.resetCameraEffects();
     this.physics.world.resume();
     this.tweens.resumeAll();
     const menuTrack = this.soundMgr.startMenuMusic();
@@ -661,6 +760,7 @@ export class GameScene extends Phaser.Scene {
     this.clearInputs();
     this.setGameState("paused");
     this.resetHitStop();
+    this.effects.resetCameraEffects();
     this.physics.world.pause();
     this.tweens.pauseAll();
   }
@@ -697,7 +797,9 @@ export class GameScene extends Phaser.Scene {
     const clampedDelta = Math.min(GAME_CONFIG.PHYSICS.MAX_DELTA_MS, delta);
     const dtFactor = clampedDelta / GAME_CONFIG.PHYSICS.FRAME_MS;
 
-    this.spaceBg.update(dtFactor, this.ctx.gameState === "playing");
+    const normX = this.playerSystem ? this.playerSystem.sprite.x / this.scale.width : 0.5;
+    const normY = this.playerSystem ? this.playerSystem.sprite.y / this.scale.height : 0.5;
+    this.spaceBg.update(dtFactor, this.ctx.gameState === "playing", normX, normY);
 
     if (this.ctx.gameState !== "playing") {
       if (this.ctx.gameState === "start" && this.ui.isMainMenuIdleReady()) {
@@ -733,6 +835,7 @@ export class GameScene extends Phaser.Scene {
     this.expOrbSystem.update(this.playerSystem.sprite.x, this.playerSystem.sprite.y, clampedDelta);
     this.powerUpSystem.update(this.playerSystem.sprite.x, this.playerSystem.sprite.y, clampedDelta);
     this.effects.updateFloatingTexts(clampedDelta);
+    this.effects.updateRealTime(clampedDelta);
     this.cleanupOffscreen();
     this.hud.updateCanvasOverlays();
     this.hud.syncDomHUD(false);
@@ -773,6 +876,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.setGameState("gameover");
     this.clearInputs();
+    this.effects.resetCameraEffects();
     this.powerUpSystem.reset();
     this.skillSystem.reset();
     this.playerSystem.hide();
@@ -797,6 +901,7 @@ export class GameScene extends Phaser.Scene {
     this.setGameState("victory");
     this.clearInputs();
     this.resetHitStop();
+    this.effects.resetCameraEffects();
     this.physics.world.resume();
     this.powerUpSystem.reset();
     this.skillSystem.reset();

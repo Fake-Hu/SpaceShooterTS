@@ -4,9 +4,11 @@ import type { EnemyTier } from "../../types";
 import { calculateDamageNumberDuration, formatCompactNumber } from "../formulas";
 import {
   BITMAP_FONT_DAMAGE_KEY,
+  FX_DISPLACEMENT_MAP_KEY,
   FX_FIREBALL_TEXTURE_KEY,
   FX_RING_TEXTURE_KEY,
   FX_SCREEN_FLASH_TEXTURE_KEY,
+  FX_SHARD_TEXTURE_KEY,
   FX_SPARK_TEXTURE_KEY
 } from "../textures";
 import type { GameContext } from "./GameContext";
@@ -89,12 +91,33 @@ export class EffectsSystem {
     Phaser.GameObjects.Particles.ParticleEmitter
   >();
   private readonly ashEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly shardEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly fireballPool: FxItem[] = [];
   private readonly ringPool: FxItem[] = [];
   private readonly pendingFireballs: PendingFireball[] = [];
   private readonly screenFlash: Phaser.GameObjects.Image;
   private screenFlashActive = false;
   private screenFlashElapsed = 0;
+  private lastScreenFlashAt = -Infinity;
+
+  // Trauma-based camera shake (real-time, không treo khi hit-stop Boss).
+  private shakeTrauma = 0;
+  private shakeTime = 0;
+  private shakeApplied = false;
+
+  // Phaser 4 WebGL post-FX cấp Camera (chỉ bật thoáng qua khi nổ lớn / trúng đòn, tuyệt đối không gắn lên quái/đạn).
+  private readonly shockBarrel: Phaser.Filters.Barrel | null = null;
+  private readonly shockDisplace: Phaser.Filters.Displacement | null = null;
+  private readonly impactVignette: Phaser.Filters.Vignette | null = null;
+  private shockwaveActive = false;
+  private shockwaveElapsed = 0;
+  private shockwaveDurationMs = 0;
+  private shockwaveBarrelPeak = 0;
+  private shockwaveDisplacePeak = 0;
+  private vignetteActive = false;
+  private vignetteElapsed = 0;
+  private vignetteDurationMs = 0;
+  private vignettePeakStrength = 0;
 
   constructor(scene: Phaser.Scene, ctx: GameContext) {
     this.scene = scene;
@@ -192,6 +215,22 @@ export class EffectsSystem {
       this.ashEmitter.addParticleProcessor(new DragProcessor(ash.DRAG));
     }
 
+    const sh = GAME_CONFIG.JUICE.SHARDS;
+    this.shardEmitter = scene.add
+      .particles(0, 0, FX_SHARD_TEXTURE_KEY, {
+        speed: { min: sh.SPEED_MIN, max: sh.SPEED_MAX },
+        scale: { start: sh.SCALE_START, end: 0.25 },
+        alpha: { start: 1, end: 0 },
+        lifespan: { min: sh.LIFE_MIN_MS, max: sh.LIFE_MAX_MS },
+        rotate: { min: -240, max: 240 },
+        reserve: sh.RESERVE,
+        emitting: false
+      })
+      .setDepth(12.5);
+    if (sh.DRAG > 0) {
+      this.shardEmitter.addParticleProcessor(new DragProcessor(sh.DRAG));
+    }
+
     for (let i = 0; i < death.FIREBALL.POOL_SIZE; i++) {
       this.fireballPool.push(this.createFxItem(FX_FIREBALL_TEXTURE_KEY, 12));
     }
@@ -218,6 +257,18 @@ export class EffectsSystem {
       .setScrollFactor(0)
       .setDepth(20)
       .setVisible(false);
+
+    if (scene.game.renderer.type === Phaser.WEBGL) {
+      const pf = GAME_CONFIG.JUICE.POST_FX;
+      const cam = scene.cameras.main;
+      this.shockBarrel = cam.filters.internal.addBarrel(1).setActive(false);
+      this.shockDisplace = cam.filters.internal
+        .addDisplacement(FX_DISPLACEMENT_MAP_KEY, 0, 0)
+        .setActive(false);
+      this.impactVignette = cam.filters.external
+        .addVignette(0.5, 0.5, 0.88, 0, pf.HIT_VIGNETTE_COLOR, Phaser.BlendModes.ADD)
+        .setActive(false);
+    }
   }
 
   private createFxItem(textureKey: string, depth: number): FxItem {
@@ -233,6 +284,7 @@ export class EffectsSystem {
     this.explosionEmitter.killAll();
     for (const emitter of this.sparkEmitters.values()) emitter.killAll();
     this.ashEmitter.killAll();
+    this.shardEmitter.killAll();
     for (const item of this.pendingFireballs) item.active = false;
     for (const item of this.fireballPool) {
       item.active = false;
@@ -245,6 +297,7 @@ export class EffectsSystem {
     this.screenFlashActive = false;
     this.screenFlashElapsed = 0;
     this.screenFlash.setVisible(false);
+    this.resetCameraEffects();
     for (const item of this.floatingTextPool) {
       item.active = false;
       item.obj.setVisible(false);
@@ -253,6 +306,66 @@ export class EffectsSystem {
       item.active = false;
       item.obj.setVisible(false);
     }
+  }
+
+  resetCameraEffects(): void {
+    this.shakeTrauma = 0;
+    this.shakeTime = 0;
+    if (this.shakeApplied) {
+      this.shakeApplied = false;
+      this.scene.cameras.main.setScroll(0, 0);
+    }
+    this.clearPostFx();
+  }
+
+  syncAdvancedFxSetting(): void {
+    if (!this.ctx.advancedFxEnabled) {
+      this.clearPostFx();
+    }
+  }
+
+  private clearPostFx(): void {
+    this.shockwaveActive = false;
+    this.shockwaveElapsed = 0;
+    if (this.shockBarrel) {
+      this.shockBarrel.amount = 1;
+      this.shockBarrel.setActive(false);
+    }
+    if (this.shockDisplace) {
+      this.shockDisplace.x = 0;
+      this.shockDisplace.y = 0;
+      this.shockDisplace.setActive(false);
+    }
+    this.vignetteActive = false;
+    this.vignetteElapsed = 0;
+    if (this.impactVignette) {
+      this.impactVignette.strength = 0;
+      this.impactVignette.setActive(false);
+    }
+  }
+
+  private countActiveFx(): number {
+    let active = 0;
+    for (let i = 0; i < this.fireballPool.length; i++) {
+      if (this.fireballPool[i].active) active++;
+    }
+    for (let i = 0; i < this.ringPool.length; i++) {
+      if (this.ringPool[i].active) active++;
+    }
+    return active;
+  }
+
+  private getVfxBudgetScale(tier: EnemyTier): number {
+    if (tier === "boss") return 1;
+    const budget = GAME_CONFIG.JUICE.VFX_BUDGET;
+    let scale = this.ctx.advancedFxEnabled ? 1 : budget.LOW_MODE_SCALE;
+    const activeFx = this.countActiveFx();
+    if (activeFx >= budget.HARD_ACTIVE_FX) {
+      scale *= tier === "normal" ? 0.3 : 0.55;
+    } else if (activeFx >= budget.SOFT_ACTIVE_FX) {
+      scale *= tier === "normal" ? 0.55 : 0.8;
+    }
+    return scale;
   }
 
   spawnExplosion(x: number, y: number, colorHex: string, count = 12): void {
@@ -265,6 +378,12 @@ export class EffectsSystem {
   spawnBulletHit(x: number, y: number): void {
     const hit = GAME_CONFIG.JUICE.HIT_FIREBALL;
     if (hit.SIZE_PX <= 0 || hit.MS <= 0) return;
+    if (
+      !this.ctx.advancedFxEnabled &&
+      this.countActiveFx() >= GAME_CONFIG.JUICE.VFX_BUDGET.HARD_ACTIVE_FX
+    ) {
+      return;
+    }
     this.startFireball(x, y, hit.SIZE_PX, hit.MS);
   }
 
@@ -278,6 +397,8 @@ export class EffectsSystem {
     fireballPx = 0
   ): void {
     const death = GAME_CONFIG.JUICE.DEATH;
+    const budget = GAME_CONFIG.JUICE.VFX_BUDGET;
+    const pf = GAME_CONFIG.JUICE.POST_FX;
     if (radiusPx > 0 && durationMs > 0) {
       // Vòng vẽ trong texture chiếm ~0,8126 đường kính texture nên chia theo hệ số này để khớp bán kính thật.
       const ringTo = (radiusPx * 2) / (death.SHOCKWAVE.TEXTURE_PX * 0.8126);
@@ -291,26 +412,71 @@ export class EffectsSystem {
         colorNum,
         durationMs
       );
+      if (
+        radiusPx >= 80 &&
+        this.ctx.advancedFxEnabled &&
+        this.countActiveFx() < budget.SOFT_ACTIVE_FX
+      ) {
+        const innerTo = ringTo * 0.55;
+        this.startFx(
+          this.ringPool,
+          x,
+          y,
+          innerTo * death.SHOCKWAVE.START_RATIO,
+          innerTo,
+          0.62,
+          0xffffff,
+          Math.max(90, Math.round(durationMs * 0.65))
+        );
+      }
+      if (radiusPx >= pf.SHOCKWAVE_SKILL_MIN_RADIUS_PX) {
+        this.triggerShockwaveWarp(false);
+      }
     }
     if (fireballPx > 0) {
       this.startFireball(x, y, fireballPx, Math.min(220, durationMs));
     }
   }
 
-  // Quái chết (Juice-1): cầu lửa cam vàng + sóng xung kích mảnh + tàn lửa + rung, mức độ theo bậc quái.
-  spawnEnemyDeath(tier: EnemyTier, x: number, y: number): void {
-    this.spawnDeathExplosion(tier, x, y);
+  spawnEnragedBossSparks(x: number, y: number): void {
+    const emitter = this.sparkEmitters.get("normal");
+    if (!emitter) return;
+    emitter.explode(this.ctx.advancedFxEnabled ? 3 : 2, x, y);
   }
 
-  // Boss chết: nhiều cầu lửa nổ lệch nhau + 40 tia lửa + 40 hạt tro + sóng lớn + chớp trắng toàn màn hình + rung mạnh.
+  spawnEnragedBossAsh(x: number, y: number): void {
+    this.ashEmitter.explode(this.ctx.advancedFxEnabled ? 2 : 1, x, y);
+  }
+
+  // Quái chết (Juice-1/3): cầu lửa + sóng xung kích + tàn lửa + mảnh vỡ vector + rung, mức độ theo bậc quái.
+  spawnEnemyDeath(tier: EnemyTier, x: number, y: number, colorHex?: string): void {
+    this.spawnDeathExplosion(tier, x, y, colorHex);
+  }
+
+  // Boss chết: nhiều cầu lửa nổ lệch nhau + tia lửa + tro + mảnh vỡ + sóng bẻ cong + vignette + chớp trắng + rung mạnh.
   spawnBossDeath(x: number, y: number): void {
-    this.spawnDeathExplosion("boss", x, y);
+    const pf = GAME_CONFIG.JUICE.POST_FX;
+    this.spawnDeathExplosion("boss", x, y, "#facc15");
+    this.shardEmitter.setParticleTint(0xfb923c);
+    this.shardEmitter.explode(
+      Math.max(8, Math.round(GAME_CONFIG.JUICE.SHARDS.COUNT_BY_TIER.boss * 0.5)),
+      x,
+      y
+    );
     this.triggerScreenFlash();
+    this.triggerShockwaveWarp(true);
+    this.triggerImpactVignette(pf.BOSS_VIGNETTE_COLOR, pf.BOSS_VIGNETTE_STRENGTH, pf.BOSS_VIGNETTE_MS);
   }
 
-  private spawnDeathExplosion(tier: EnemyTier, x: number, y: number): void {
+  private spawnDeathExplosion(
+    tier: EnemyTier,
+    x: number,
+    y: number,
+    colorHex?: string
+  ): void {
     const death = GAME_CONFIG.JUICE.DEATH;
     const cfg = death.TIER[tier];
+    const budgetScale = this.getVfxBudgetScale(tier);
 
     for (let i = 0; i < cfg.FIREBALLS; i++) {
       const sizePx =
@@ -338,10 +504,20 @@ export class EffectsSystem {
     );
 
     if (cfg.SPARKS > 0) {
-      this.sparkEmitters.get(tier)?.explode(cfg.SPARKS, x, y);
+      const sparkCount = Math.max(tier === "boss" ? 16 : 1, Math.round(cfg.SPARKS * budgetScale));
+      this.sparkEmitters.get(tier)?.explode(sparkCount, x, y);
+    }
+    const baseShards = GAME_CONFIG.JUICE.SHARDS.COUNT_BY_TIER[tier];
+    if (baseShards > 0) {
+      const defaultHex =
+        tier === "super" ? "#ef4444" : tier === "elite" ? "#c084fc" : "#fb923c";
+      const shardCount = Math.max(tier === "boss" ? 12 : 1, Math.round(baseShards * budgetScale));
+      this.shardEmitter.setParticleTint(colorToNumber(colorHex ?? defaultHex));
+      this.shardEmitter.explode(shardCount, x, y);
     }
     if (cfg.ASH > 0) {
-      this.ashEmitter.explode(cfg.ASH, x, y);
+      const ashCount = this.ctx.advancedFxEnabled ? cfg.ASH : Math.round(cfg.ASH * 0.5);
+      this.ashEmitter.explode(ashCount, x, y);
     }
     this.triggerShake(cfg.SHAKE_INTENSITY, cfg.SHAKE_MS);
   }
@@ -386,10 +562,123 @@ export class EffectsSystem {
   private triggerScreenFlash(): void {
     const sf = GAME_CONFIG.JUICE.DEATH.SCREEN_FLASH;
     if (sf.ALPHA <= 0 || sf.MS <= 0) return;
+    const now = performance.now();
+    if (now - this.lastScreenFlashAt < GAME_CONFIG.JUICE.POST_FX.SCREEN_FLASH_MIN_GAP_MS) {
+      return;
+    }
+    this.lastScreenFlashAt = now;
     this.screenFlashActive = true;
     this.screenFlashElapsed = 0;
     this.screenFlash.setAlpha(sf.ALPHA);
     this.screenFlash.setVisible(true);
+  }
+
+  triggerShockwaveWarp(isBoss: boolean): void {
+    if (!this.ctx.advancedFxEnabled || (!this.shockBarrel && !this.shockDisplace)) return;
+    const pf = GAME_CONFIG.JUICE.POST_FX;
+    const durationMs = isBoss ? pf.SHOCKWAVE_BOSS_MS : pf.SHOCKWAVE_SKILL_MS;
+    const barrelPeak = isBoss ? pf.SHOCKWAVE_BARREL_BOSS : pf.SHOCKWAVE_BARREL_SKILL;
+    const displacePeak = isBoss ? pf.SHOCKWAVE_DISPLACE_BOSS : pf.SHOCKWAVE_DISPLACE_SKILL;
+    if (this.shockwaveActive && !isBoss && this.shockwaveBarrelPeak >= barrelPeak) return;
+
+    this.shockwaveActive = true;
+    this.shockwaveElapsed = 0;
+    this.shockwaveDurationMs = durationMs;
+    this.shockwaveBarrelPeak = barrelPeak;
+    this.shockwaveDisplacePeak = displacePeak;
+    this.shockBarrel?.setActive(true);
+    this.shockDisplace?.setActive(true);
+  }
+
+  triggerImpactVignette(colorNum: number, strength: number, durationMs: number): void {
+    if (!this.ctx.advancedFxEnabled || !this.impactVignette || durationMs <= 0 || strength <= 0) {
+      return;
+    }
+    this.vignetteActive = true;
+    this.vignetteElapsed = 0;
+    this.vignetteDurationMs = durationMs;
+    this.vignettePeakStrength = strength;
+    this.impactVignette.setColor(colorNum);
+    this.impactVignette.strength = strength;
+    this.impactVignette.setActive(true);
+  }
+
+  // Cập nhật các hiệu ứng theo thời gian thật (trauma shake & post-FX) để không bị khựng khi hit-stop Boss.
+  updateRealTime(realDeltaMs: number): void {
+    const dtSec = realDeltaMs / 1000;
+    const shakeCfg = GAME_CONFIG.JUICE.CAMERA_SHAKE;
+
+    if (!this.ctx.ui.shakeEnabled) {
+      this.shakeTrauma = 0;
+      if (this.shakeApplied) {
+        this.shakeApplied = false;
+        this.scene.cameras.main.setScroll(0, 0);
+      }
+    } else if (this.shakeTrauma > 0) {
+      this.shakeTrauma = Math.max(0, this.shakeTrauma - shakeCfg.DECAY_PER_SEC * dtSec);
+      if (this.shakeTrauma <= 0.001) {
+        this.shakeTrauma = 0;
+        if (this.shakeApplied) {
+          this.shakeApplied = false;
+          this.scene.cameras.main.setScroll(0, 0);
+        }
+      } else {
+        this.shakeTime += dtSec * shakeCfg.FREQ_SCALE;
+        const mag = this.shakeTrauma * this.shakeTrauma;
+        const ox =
+          shakeCfg.MAX_OFFSET_X *
+          mag *
+          (0.6 * Math.sin(this.shakeTime * 1.7) + 0.4 * Math.sin(this.shakeTime * 2.9));
+        const oy =
+          shakeCfg.MAX_OFFSET_Y *
+          mag *
+          (0.6 * Math.sin(this.shakeTime * 2.3 + 1.1) + 0.4 * Math.sin(this.shakeTime * 3.7));
+        this.shakeApplied = true;
+        this.scene.cameras.main.setScroll(ox, oy);
+      }
+    }
+
+    if (this.shockwaveActive) {
+      this.shockwaveElapsed += realDeltaMs;
+      const t = this.shockwaveDurationMs > 0 ? this.shockwaveElapsed / this.shockwaveDurationMs : 1;
+      if (t >= 1 || !this.ctx.advancedFxEnabled) {
+        this.shockwaveActive = false;
+        if (this.shockBarrel) {
+          this.shockBarrel.amount = 1;
+          this.shockBarrel.setActive(false);
+        }
+        if (this.shockDisplace) {
+          this.shockDisplace.x = 0;
+          this.shockDisplace.y = 0;
+          this.shockDisplace.setActive(false);
+        }
+      } else {
+        const pulse = Math.sin(t * Math.PI) * (1 - t * 0.45);
+        if (this.shockBarrel) {
+          this.shockBarrel.amount = 1 + this.shockwaveBarrelPeak * pulse;
+        }
+        if (this.shockDisplace) {
+          const disp = this.shockwaveDisplacePeak * (1 - t);
+          this.shockDisplace.x = disp;
+          this.shockDisplace.y = disp;
+        }
+      }
+    }
+
+    if (this.vignetteActive) {
+      this.vignetteElapsed += realDeltaMs;
+      const t = this.vignetteDurationMs > 0 ? this.vignetteElapsed / this.vignetteDurationMs : 1;
+      if (t >= 1 || !this.ctx.advancedFxEnabled) {
+        this.vignetteActive = false;
+        if (this.impactVignette) {
+          this.impactVignette.strength = 0;
+          this.impactVignette.setActive(false);
+        }
+      } else if (this.impactVignette) {
+        const inv = 1 - t;
+        this.impactVignette.strength = this.vignettePeakStrength * inv * inv;
+      }
+    }
   }
 
   // Lấy slot trống (không có thì dùng lại slot cũ nhất) rồi bật hiệu ứng.
@@ -581,9 +870,9 @@ export class EffectsSystem {
     }
   }
 
-  triggerShake(intensity: number, durationMs: number): void {
-    if (intensity > 0 && durationMs > 0 && this.ctx.ui.shakeEnabled) {
-      this.scene.cameras.main.shake(durationMs, intensity / 800);
-    }
+  triggerShake(intensity: number, _durationMs: number): void {
+    if (intensity <= 0 || !this.ctx.ui.shakeEnabled) return;
+    const cfg = GAME_CONFIG.JUICE.CAMERA_SHAKE;
+    this.shakeTrauma = Math.min(1, this.shakeTrauma + intensity / cfg.INTENSITY_TO_TRAUMA_DIVISOR);
   }
 }

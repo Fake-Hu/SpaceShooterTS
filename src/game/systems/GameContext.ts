@@ -10,6 +10,7 @@ import type {
   GameMode,
   GameState,
   OwnedSkillState,
+  OverlevelPassiveId,
   PassiveSkillId,
   PendingCardMode,
   ShipId,
@@ -63,6 +64,11 @@ export interface EnemyData {
   slowMultiplier: number;
   appliedSpeedFactor: number;
   ccTint: number;
+  // Đẩy lùi ngắn theo simTime (ví dụ Sóng Từ Trường — Trái Cực; Boss miễn nhiễm).
+  knockbackVx: number;
+  knockbackVy: number;
+  knockbackUntil: number;
+  knockbackDurationMs: number;
 }
 
 interface BossData {
@@ -91,6 +97,7 @@ export interface GameContext {
   selectedStage: StageId;
   gameMode: GameMode;
   gameState: GameState;
+  advancedFxEnabled: boolean;
   simTime: number;
   // Đồng hồ trận (ms): chạy khi đang chơi và KHÔNG ở trong Boss Wave (§7).
   runClockMs: number;
@@ -106,13 +113,28 @@ export interface GameContext {
   expToNext: number;
   ownedSkills: Map<SkillId, OwnedSkillState>;
   ownedPassives: Map<PassiveSkillId, number>;
+  ownedOverlevelPassives: Map<OverlevelPassiveId, number>;
+  activeSkillId: SkillId | null;
+  skillDamageTotals: Map<SkillId, number>;
   levelUpQueue: number;
   pendingCardMode: PendingCardMode;
 
   invincibleUntil: number;
   // GĐ6 (§8.3, §11): thời hạn buff Power-up theo simTime & cờ bất tử Dev Mode.
   atkBoostUntil: number;
+  cdrBoostUntil: number;
+  critBoostUntil: number;
+  expBoostUntil: number;
   powerupInvincibleUntil: number;
+  // Trạng thái kỹ năng Ép Xung & Khiên (chạy theo simTime).
+  overclockUntil: number;
+  overclockDamageBonus: number;
+  overclockAtkActive: boolean;
+  overclockCdrActive: boolean;
+  shieldLayers: number;
+  shieldMaxLayers: number;
+  shieldHasBarrier: boolean;
+  shieldBarrierUntil: number;
   devGodMode: boolean;
   devNoLevelUp: boolean;
 
@@ -150,6 +172,7 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     selectedStage: DEFAULT_STAGE_ID,
     gameMode: "normal",
     gameState: "start",
+    advancedFxEnabled: getString(STORAGE_KEYS.ADVANCED_FX) !== "off",
     simTime: 0,
     runClockMs: 0,
     runKills: 0,
@@ -162,11 +185,25 @@ export function createInitialGameContext(soundMgr: SoundManager, ui: GameUI): Ga
     expToNext: expToNextLevel(1),
     ownedSkills: createInitialOwnedSkills(selectedShip),
     ownedPassives: new Map<PassiveSkillId, number>(),
+    ownedOverlevelPassives: new Map<OverlevelPassiveId, number>(),
+    activeSkillId: null,
+    skillDamageTotals: new Map<SkillId, number>(),
     levelUpQueue: 0,
     pendingCardMode: "cards",
     invincibleUntil: 0,
     atkBoostUntil: 0,
+    cdrBoostUntil: 0,
+    critBoostUntil: 0,
+    expBoostUntil: 0,
     powerupInvincibleUntil: 0,
+    overclockUntil: 0,
+    overclockDamageBonus: 0,
+    overclockAtkActive: false,
+    overclockCdrActive: false,
+    shieldLayers: 0,
+    shieldMaxLayers: 0,
+    shieldHasBarrier: false,
+    shieldBarrierUntil: 0,
     devGodMode: false,
     devNoLevelUp: false,
     bossSprite: null,

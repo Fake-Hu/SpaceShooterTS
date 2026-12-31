@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   ACH_STATS: "space_shooter_cntt_stats_v1",
   SHAKE: "space_shooter_cntt_shake",
   BLOOM: "space_shooter_cntt_bloom",
+  ADVANCED_FX: "space_shooter_cntt_advanced_fx",
   DEV_MODE: "space_shooter_cntt_dev_mode",
   STAGE_RECORDS: "space_shooter_cntt_stage_records_v1",
   MENU_MUSIC_ID: "space_shooter_cntt_menu_music_id",

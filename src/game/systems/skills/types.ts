@@ -13,6 +13,7 @@ export interface SkillRuntime {
   enemies: EnemySystem;
   damage: DamageSystem;
   effects: EffectsSystem;
+  onStatsRefreshNeeded?: () => void;
 }
 
 export interface SkillBehavior {

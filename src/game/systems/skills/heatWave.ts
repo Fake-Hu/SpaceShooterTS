@@ -229,10 +229,20 @@ export class HeatWaveSkill implements SkillBehavior {
       wave.crestObj.setPosition(wx, wy);
 
       const fade = t < 0.08 ? t / 0.08 : t > 0.85 ? Math.max(0, (1 - t) / 0.15) : 1;
-      const bodyAlpha = (wave.variant === "solarWind" ? 0.84 : 0.78) * fade;
-      const crestAlpha = (wave.variant === "solarWind" ? 0.94 : 0.9) * fade;
-      wave.bodyObj.setAlpha(bodyAlpha);
-      wave.crestObj.setAlpha(crestAlpha);
+      const bodyPeak =
+        wave.variant === "solarWind"
+          ? 0.84
+          : wave.variant === "radiation"
+            ? 0.52
+            : 0.78;
+      const crestPeak =
+        wave.variant === "solarWind"
+          ? 0.94
+          : wave.variant === "radiation"
+            ? 0.62
+            : 0.9;
+      wave.bodyObj.setAlpha(bodyPeak * fade);
+      wave.crestObj.setAlpha(crestPeak * fade);
 
       if (wave.drivesFrost) {
         const revealed = Math.min(

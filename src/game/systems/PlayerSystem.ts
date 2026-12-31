@@ -22,6 +22,7 @@ export interface PlayerHitCallbacks {
   onShake: (intensity: number, durationMs: number) => void;
   onExplosion: (x: number, y: number, color: string, count: number) => void;
   onFloatingText: (x: number, y: number, text: string, color: string) => void;
+  onPlayerDamaged?: () => void;
   onGameOver: () => void;
 }
 
@@ -32,9 +33,9 @@ export interface PlayerHitSource {
   baseDamage?: number;
 }
 
-// damaged: đã trừ HP (quái va chạm sẽ chết). dodged: né, không nhận sát thương (quái không chết), bất tử ngắn.
-// ignored: đang bất tử (quái không chết).
-export type PlayerHitResult = "damaged" | "dodged" | "ignored";
+// damaged: đã trừ HP (quái va chạm sẽ chết). blocked: Khiên chặn đòn (quái va chạm vẫn chết như khi mất HP).
+// dodged: né, không nhận sát thương (quái không chết), bất tử ngắn. ignored: đang bất tử (quái không chết).
+export type PlayerHitResult = "damaged" | "blocked" | "dodged" | "ignored";
 
 export class PlayerSystem {
   private readonly scene: Phaser.Scene;
@@ -44,7 +45,9 @@ export class PlayerSystem {
   private readonly thruster: Phaser.GameObjects.Image;
   private readonly muzzle: Phaser.GameObjects.Image;
   private readonly shieldRing: Phaser.GameObjects.Graphics;
+  private readonly exhaustEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
 
+  private nextExhaustAt = 0;
   private muzzleUntil = 0;
   private hitFlashUntil = 0;
   private isHitFlashing = false;
@@ -102,6 +105,20 @@ export class PlayerSystem {
     this.shieldRing.lineStyle(1.4, 0xe879f9, 0.55);
     this.shieldRing.strokeCircle(0, 0, shieldRadius - 5);
 
+    const trailCfg = GAME_CONFIG.JUICE.PLAYER_TRAIL;
+    this.exhaustEmitter = scene.add
+      .particles(0, 0, "particle_dot", {
+        speed: { min: trailCfg.EXHAUST_SPEED_MIN, max: trailCfg.EXHAUST_SPEED_MAX },
+        angle: { min: 76, max: 104 },
+        scale: { start: 0.72, end: 0 },
+        alpha: { start: 0.7, end: 0 },
+        lifespan: trailCfg.EXHAUST_LIFE_MS,
+        blendMode: "ADD",
+        reserve: trailCfg.EXHAUST_RESERVE,
+        emitting: false
+      })
+      .setDepth(3.8);
+
     scene.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.ctx.gameState !== "playing") return;
       this.ctx.soundMgr.ensureContext();
@@ -145,6 +162,7 @@ export class PlayerSystem {
   reset(): void {
     this.muzzleUntil = 0;
     this.hitFlashUntil = 0;
+    this.nextExhaustAt = 0;
     this.tiltRad = 0;
     this.dragDeltaX = 0;
     this.dragDeltaY = 0;
@@ -158,6 +176,7 @@ export class PlayerSystem {
     this.thruster.setVisible(false);
     this.muzzle.setVisible(false);
     this.shieldRing.setVisible(false);
+    this.exhaustEmitter.killAll();
   }
 
   hide(): void {
@@ -165,6 +184,7 @@ export class PlayerSystem {
     this.thruster.setVisible(false);
     this.muzzle.setVisible(false);
     this.shieldRing.setVisible(false);
+    this.exhaustEmitter.killAll();
   }
 
   // Nhặt hạt EXP: tàu phình nhẹ rồi thu về (PLAYER.MICRO_PULSE_*), cùng cách với hit punch của quái.
@@ -205,12 +225,24 @@ export class PlayerSystem {
     c.invincibleUntil = 0;
     c.powerupInvincibleUntil = 0;
     c.atkBoostUntil = 0;
+    c.overclockUntil = 0;
+    c.overclockDamageBonus = 0;
+    c.overclockAtkActive = false;
+    c.overclockCdrActive = false;
+    c.shieldLayers = 0;
+    c.shieldMaxLayers = 0;
+    c.shieldHasBarrier = false;
+    c.shieldBarrierUntil = 0;
 
     const W = this.scene.scale.width;
     const H = this.scene.scale.height;
-    this.sprite.setTexture(playerTextureKey(c.selectedShip));
+    const texKey = playerTextureKey(c.selectedShip);
+    this.sprite.setTexture(texKey);
     this.thruster.setTint(ship.accentHex);
     this.muzzle.setTint(ship.accentHex);
+    this.exhaustEmitter.setParticleTint(ship.accentHex);
+    this.exhaustEmitter.killAll();
+    this.nextExhaustAt = 0;
     this.sprite.setPosition(W / 2, H - GAME_CONFIG.PLAYER.HEIGHT / 2 - 40);
     this.pulseStartMs = -1;
     this.sprite.setScale(1);
@@ -290,7 +322,7 @@ export class PlayerSystem {
     if (flashing !== this.isHitFlashing) {
       this.isHitFlashing = flashing;
       if (flashing) {
-        this.sprite.setTint(flashCfg.COLOR).setTintMode(Phaser.TintModes.FILL);
+        this.sprite.setTint(flashCfg.COLOR).setTintMode(Phaser.TintModes.ADD);
       } else {
         this.sprite.clearTint();
       }
@@ -307,12 +339,23 @@ export class PlayerSystem {
         ? thr.BACKWARD_SCALE_Y
         : thr.BASE_SCALE_Y;
     const flicker = 1 + Math.sin(c.simTime * thr.FLICKER_SPEED) * thr.FLICKER_AMP;
+    const thrX = this.sprite.x - thr.OFFSET_Y * sin;
+    const thrY = this.sprite.y + thr.OFFSET_Y * cos;
     this.thruster
-      .setPosition(this.sprite.x - thr.OFFSET_Y * sin, this.sprite.y + thr.OFFSET_Y * cos)
+      .setPosition(thrX, thrY)
       .setRotation(this.tiltRad)
       .setScale(0.9 + 0.1 * flicker, thrScaleY * flicker)
       .setAlpha(thr.ALPHA)
       .setVisible(!isBlinkHidden);
+
+    const trailCfg = GAME_CONFIG.JUICE.PLAYER_TRAIL;
+    const exhaustGap = c.advancedFxEnabled
+      ? trailCfg.EXHAUST_INTERVAL_MS
+      : trailCfg.EXHAUST_INTERVAL_MS * 2;
+    if (!isBlinkHidden && c.simTime >= this.nextExhaustAt) {
+      this.nextExhaustAt = c.simTime + exhaustGap;
+      this.exhaustEmitter.explode(1, thrX, thrY + 6);
+    }
 
     const muz = GAME_CONFIG.JUICE.MUZZLE;
     if (muz.MS > 0 && c.simTime < this.muzzleUntil && !isBlinkHidden) {
@@ -327,7 +370,10 @@ export class PlayerSystem {
       this.muzzle.setVisible(false);
     }
 
-    const shieldActive = c.devGodMode || c.simTime < c.powerupInvincibleUntil;
+    const shieldActive =
+      c.devGodMode ||
+      c.simTime < c.powerupInvincibleUntil ||
+      c.simTime < c.shieldBarrierUntil;
     if (shieldActive) {
       const shieldPulse = 1 + 0.045 * Math.sin(c.simTime * 0.008);
       const shieldAlpha = 0.65 + 0.25 * Math.sin(c.simTime * 0.011);
@@ -346,7 +392,12 @@ export class PlayerSystem {
 
   handleHit(source: PlayerHitSource, callbacks: PlayerHitCallbacks): PlayerHitResult {
     const c = this.ctx;
-    if (c.devGodMode || c.simTime < c.powerupInvincibleUntil || c.simTime < c.invincibleUntil) {
+    if (
+      c.devGodMode ||
+      c.simTime < c.powerupInvincibleUntil ||
+      c.simTime < c.shieldBarrierUntil ||
+      c.simTime < c.invincibleUntil
+    ) {
       return "ignored";
     }
 
@@ -356,6 +407,26 @@ export class PlayerSystem {
       c.ui.achievements.notify("dodge");
       callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, "NÉ", "#38bdf8");
       return "dodged";
+    }
+
+    // Khiên chặn 100% sát thương 1 đòn (sau khi xét Né). Quái va chạm bị chặn vẫn chết như khi mất HP.
+    if (c.shieldLayers > 0) {
+      const shCfg = GAME_CONFIG.SKILLS.SHIELD;
+      c.shieldLayers -= 1;
+      if (c.shieldHasBarrier) {
+        c.shieldBarrierUntil = Math.max(c.shieldBarrierUntil, c.simTime + shCfg.BARRIER_INVINCIBLE_MS);
+        c.soundMgr.playSkillShield("barrier");
+        callbacks.onShake(4, 180);
+        callbacks.onExplosion(this.sprite.x, this.sprite.y, "#fef08a", 14);
+        callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, "RÀO CẢN 4s", "#fef08a");
+      } else {
+        c.invincibleUntil = Math.max(c.invincibleUntil, c.simTime + shCfg.BREAK_INVINCIBLE_MS);
+        c.soundMgr.playSkillShield("break");
+        callbacks.onShake(4, 180);
+        callbacks.onExplosion(this.sprite.x, this.sprite.y, "#38bdf8", 12);
+        callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, "CHẶN", "#38bdf8");
+      }
+      return "blocked";
     }
 
     // Boss đang ở trên sân thì chưa tính là đã qua: ĐộKhóTrongTrận chỉ tăng sau khi hạ Boss (khớp BossSystem.spawn).
@@ -382,6 +453,7 @@ export class PlayerSystem {
     } else {
       this.hitFlashUntil = c.simTime + GAME_CONFIG.JUICE.PLAYER_HIT_FLASH.MS;
       c.soundMgr.playPlayerHit();
+      callbacks.onPlayerDamaged?.();
       callbacks.onFloatingText(this.sprite.x, this.sprite.y - 30, `-${damage} HP`, "#f87171");
     }
     return "damaged";

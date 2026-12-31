@@ -63,3 +63,18 @@ Chỉ ghi khi một **quyết định hoặc thiết kế đã bị thay** và c
 - Cũ: 11 thành tựu (chỉ tính trong trận); kho nhạc menu có 2 nút (`Nghe thử`, `Đặt làm nhạc menu`) kèm thanh bật nhạc ngẫu nhiên; Màn 2 dùng chung nền & bộ quái Màn 1; chỉ có 4 hình quái (`Tròn`, `Tam giác`, `Vuông`, `Máy bay giấy`).
 - Mới: Thêm thành tựu thứ 12 (`relax_menu` "Thư giãn": ở menu 180s không vào trận); kho nhạc menu chỉ còn 1 nút `Phát` tự gắn lặp lại hoặc phát tuần tự theo Chế độ phát; Màn 2 dùng nền riêng (dải ánh sao trôi, hành tinh lưỡi liềm, tinh vân hổ phách–lam) và bộ quái riêng không có `Vuông`; thêm quái thứ 5 `Hình chữ nhật` (750 HP, tốc độ 3,5, dừng giữa map làm tường chắn, không va chạm/xuyên quái khác, xuất hiện ở Màn 2 từ phút 4).
 - Lý do: mở rộng trải nghiệm nghe nhạc ở menu, tách bản sắc hình ảnh/nhịp quái giữa Màn 1 và Màn 2.
+
+## 2026-12-31: Tỉ lệ thẻ nâng cấp 40/60 và trọng số theo cấp độ
+- Cũ: Tỉ lệ 35% thẻ đã có / 65% thẻ mới; các thẻ trong pool nâng cấp (đã có) bốc đều nhau (`docs/DESIGN.md` §2 mục 7 cũ).
+- Mới: Tỉ lệ 40% thẻ đã có / 60% thẻ mới; khi chọn thẻ nâng cấp, tính tổng cấp độ các kỹ năng/bị động hợp lệ trong pool nâng cấp và chia trọng số theo cấp độ hiện tại của từng thẻ (`cấp / tổng cấp`).
+- Lý do: Chủ dự án điều chỉnh để người chơi dễ tập trung nâng cấp các kỹ năng đã đầu tư lên cấp cao hơn.
+
+## 2026-12-31: Bộ đếm sát thương kỹ năng, EXP độ khó ẩn, Overlevel (+25), 6 Power-up & rework tài liệu
+- Cũ: Không có bộ đếm sát thương từng kỹ năng; không có thưởng EXP theo độ khó màn; tạm khóa cấp ở `LEVEL_CAP_TEMP = 70` và chưa làm Overlevel; chỉ có 3 power-up (Hồi 30 HP, +40% Atk & −15% CD 10s, Bất tử 10s); trần `docs/DESIGN.md` 25 KB.
+- Mới: Cộng tổng sát thương từng kỹ năng (gồm overkill) hiện ở Pause & Kết thúc trận; thêm biến ẩn EXP độ khó (`+10%` mỗi `+0,5` độ khó từ mốc 1,0, nhân tách biệt với `% hiệu suất EXP`); Max Level 100 + Overlevel +25 (Lv 101–125) với 6 bị động vượt cấp riêng biệt (≈ 1/4 hiệu quả làm tròn lên, Max Lv ×2); mở rộng 6 power-up (Hồi 30 HP, −40% CD, +50% Atk, +30% Crit/+60% ST Crit, +50% EXP, Bất tử — đều 10s); nâng trần `docs/DESIGN.md` lên 30 KB và dọn bỏ ghi chú lịch sử lỗi thời.
+- Lý do: Hoàn thiện vòng lặp tiến trình dài, phản hồi sức mạnh kỹ năng rõ ràng và giữ tài liệu súc tích đúng trạng thái code.
+
+## 2026-12-31: Khiên chặn đòn vẫn giết quái va chạm
+- Cũ: Khi Khiên chặn đòn, `PlayerSystem.handleHit` trả `"ignored"` nên quái va chạm không tự chết (§2 mục 6 cũ).
+- Mới: `PlayerSystem.handleHit` trả `"blocked"` khi Khiên chặn; `CollisionSystem.onPlayerHitEnemy` tiêu diệt quái va chạm cho cả `"damaged"` và `"blocked"` (né/bất tử vẫn không giết quái).
+- Lý do: Chủ dự án yêu cầu Khiên hoạt động giống khi mất HP về việc xử lý quái va chạm.

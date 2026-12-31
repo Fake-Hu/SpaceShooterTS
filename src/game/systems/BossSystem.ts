@@ -8,6 +8,8 @@ export interface BossCallbacks {
   onInvalidateBossHp: () => void;
   onShake: (intensity: number, durationMs: number) => void;
   onBossSpawned: (bossSprite: Phaser.Physics.Arcade.Sprite) => void;
+  onEnragedSpark?: (x: number, y: number) => void;
+  onEnragedAsh?: (x: number, y: number) => void;
 }
 
 export class BossSystem {
@@ -15,6 +17,10 @@ export class BossSystem {
   private readonly ctx: GameContext;
   private readonly enemyBullets: Phaser.Physics.Arcade.Group;
   private readonly callbacks: BossCallbacks;
+  private readonly fxGraphics: Phaser.GameObjects.Graphics;
+  private hasDrawnFx = false;
+  private nextEnragedSparkAt = 0;
+  private nextEnragedAshAt = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -26,6 +32,10 @@ export class BossSystem {
     this.ctx = ctx;
     this.enemyBullets = enemyBullets;
     this.callbacks = callbacks;
+    this.fxGraphics = scene.add
+      .graphics()
+      .setDepth(13.5)
+      .setBlendMode(Phaser.BlendModes.ADD);
   }
 
   reset(): void {
@@ -34,6 +44,12 @@ export class BossSystem {
       this.ctx.bossSprite = null;
     }
     this.ctx.bossData = null;
+    this.nextEnragedSparkAt = 0;
+    this.nextEnragedAshAt = 0;
+    if (this.hasDrawnFx) {
+      this.fxGraphics.clear();
+      this.hasDrawnFx = false;
+    }
   }
 
   spawn(): void {
@@ -92,6 +108,10 @@ export class BossSystem {
   update(dtFactor: number, playerX: number, playerY: number): void {
     const c = this.ctx;
     const cfg = GAME_CONFIG.BOSS;
+    if (this.hasDrawnFx) {
+      this.fxGraphics.clear();
+      this.hasDrawnFx = false;
+    }
     this.spinActiveBullets(dtFactor);
     if (!c.bossSprite || !c.bossData) return;
     const b = c.bossData;
@@ -152,6 +172,48 @@ export class BossSystem {
     const shootInterval = enraged
       ? cfg.SHOOT_INTERVAL_MS * cfg.ENRAGED_SHOOT_INTERVAL_MUL
       : cfg.SHOOT_INTERVAL_MS;
+    const timeToShot = shootInterval - (c.simTime - b.lastShotTime);
+    const bvfx = GAME_CONFIG.JUICE.BOSS_VFX;
+    const g = this.fxGraphics;
+
+    if (timeToShot > 0 && timeToShot <= bvfx.CHARGE_WINDOW_MS) {
+      const p = 1 - timeToShot / bvfx.CHARGE_WINDOW_MS;
+      const chargeY = c.bossSprite.y + cfg.HEIGHT / 2 - 6;
+      const chargeColor = enraged ? 0xfde047 : 0xff2e63;
+      const outerR = 40 - 26 * p;
+      g.lineStyle(2.4, chargeColor, 0.35 + 0.55 * p);
+      g.strokeCircle(c.bossSprite.x, chargeY, outerR);
+      g.fillStyle(0xffffff, 0.25 + 0.65 * p);
+      g.fillCircle(c.bossSprite.x, chargeY, 4 + 9 * p);
+      this.hasDrawnFx = true;
+    }
+
+    if (enraged) {
+      const pulse = 0.5 + 0.5 * Math.sin(c.simTime * 0.014);
+      const auraR = Math.max(cfg.WIDTH, cfg.HEIGHT) * 0.54;
+      const arcRot = c.simTime * 0.0025;
+      g.lineStyle(2.6, pulse > 0.5 ? 0xfde047 : 0xef4444, 0.38 + 0.3 * pulse);
+      g.beginPath();
+      g.arc(c.bossSprite.x, c.bossSprite.y, auraR, arcRot, arcRot + 1.05, false);
+      g.strokePath();
+      g.beginPath();
+      g.arc(c.bossSprite.x, c.bossSprite.y, auraR, arcRot + Math.PI, arcRot + Math.PI + 1.05, false);
+      g.strokePath();
+      this.hasDrawnFx = true;
+
+      if (c.simTime >= this.nextEnragedSparkAt) {
+        this.nextEnragedSparkAt = c.simTime + bvfx.ENRAGED_SPARK_INTERVAL_MS;
+        const sx = c.bossSprite.x + (Math.random() - 0.5) * cfg.WIDTH * 0.72;
+        const sy = c.bossSprite.y + (Math.random() - 0.5) * cfg.HEIGHT * 0.58;
+        this.callbacks.onEnragedSpark?.(sx, sy);
+      }
+      if (c.simTime >= this.nextEnragedAshAt) {
+        this.nextEnragedAshAt = c.simTime + bvfx.ENRAGED_ASH_INTERVAL_MS;
+        const ax = c.bossSprite.x + (Math.random() - 0.5) * cfg.WIDTH * 0.6;
+        const ay = c.bossSprite.y + (Math.random() - 0.5) * cfg.HEIGHT * 0.45;
+        this.callbacks.onEnragedAsh?.(ax, ay);
+      }
+    }
 
     if (c.simTime - b.lastShotTime >= shootInterval) {
       this.firePattern(b.shotCounter + 1, enraged, playerX, playerY);
@@ -228,11 +290,29 @@ export class BossSystem {
   private spinActiveBullets(dtFactor: number): void {
     const step =
       (GAME_CONFIG.BOSS.BULLET_ROTATE_SPEED * dtFactor * GAME_CONFIG.PHYSICS.FRAME_MS) / 1000;
-    if (step <= 0) return;
+    const trailLen = GAME_CONFIG.JUICE.BOSS_VFX.BULLET_TRAIL_LEN_PX;
+    const g = this.fxGraphics;
+    const drawTrails = trailLen > 0;
     const children = this.enemyBullets.getChildren();
     for (let i = 0; i < children.length; i++) {
       const eb = children[i] as Phaser.Physics.Arcade.Sprite;
-      if (eb.active) eb.rotation += step;
+      if (!eb.active) continue;
+      if (step > 0) eb.rotation += step;
+      if (!drawTrails) continue;
+      const body = eb.body as Phaser.Physics.Arcade.Body | null;
+      if (!body) continue;
+      const vx = body.velocity.x;
+      const vy = body.velocity.y;
+      const len = Math.hypot(vx, vy);
+      if (len < 1) continue;
+      const tx = eb.x - (vx / len) * trailLen;
+      const ty = eb.y - (vy / len) * trailLen;
+      const color = eb.texture.key === "ebullet_orange" ? 0xf97316 : 0xff2e63;
+      g.lineStyle(5, color, 0.34);
+      g.lineBetween(eb.x, eb.y, tx, ty);
+      g.lineStyle(2, 0xffffff, 0.55);
+      g.lineBetween(eb.x, eb.y, (eb.x + tx) * 0.5, (eb.y + ty) * 0.5);
+      this.hasDrawnFx = true;
     }
   }
 }

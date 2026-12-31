@@ -1,8 +1,16 @@
 import { GAME_CONFIG } from "../../config";
 import { SKILL_SPECS } from "../../data/skills";
+import { STAGES } from "../../data/stages";
 import type { SkillAttrOption, SkillId, SkillLevelChoice } from "../../types";
 import type { LevelUpCardView } from "../../ui/GameUI";
-import { applyExpGain, expToNextLevel } from "../formulas";
+import {
+  applyExpGain,
+  calculateDifficultyExpBonus,
+  calculateExpGainAmount,
+  expToNextLevel,
+  getMaxTotalLevel,
+  isOverlevel
+} from "../formulas";
 import type { CardSystem } from "./CardSystem";
 import type { GameContext } from "./GameContext";
 
@@ -22,7 +30,8 @@ function toCardView(choice: SkillLevelChoice): LevelUpCardView {
     desc: choice.desc,
     isMilestone: choice.isMilestone,
     isUpgrade: choice.kind === "upgrade" || choice.kind === "dualChoice",
-    isPassive: choice.isPassive
+    isPassive: choice.isPassive,
+    isOverlevel: choice.isOverlevel
   };
 }
 
@@ -47,14 +56,15 @@ export class LevelUpSystem {
     this.opened = false;
   }
 
-  // `baseAmount`: EXP gốc của hạt; nhân thêm % hiệu suất EXP. Chạm LEVEL_CAP_TEMP hoặc bật Không lên cấp (Dev) thì bỏ qua.
+  // `baseAmount`: EXP gốc của hạt; nhân % hiệu suất EXP và biến ẩn EXP độ khó. Chạm tổng cấp tối đa (125) hoặc bật Không lên cấp (Dev) thì bỏ qua.
   gainExp(baseAmount: number, force = false): void {
     const c = this.ctx;
     if (c.devNoLevelUp && !force) return;
-    const cap = GAME_CONFIG.LEVEL_CAP_TEMP;
+    const cap = getMaxTotalLevel();
     if (c.playerLevel >= cap) return;
     const eff = c.stats.getEffectiveExpEfficiency(c.playerLevel);
-    const amount = Math.max(1, Math.round(baseAmount * (1 + eff)));
+    const diffBonus = calculateDifficultyExpBonus(STAGES[c.selectedStage].difficulty);
+    const amount = calculateExpGainAmount(baseAmount, eff, diffBonus);
     const result = applyExpGain(c.playerLevel, c.playerExp, amount, cap);
     c.playerLevel = result.level;
     c.playerExp = result.exp;
@@ -69,28 +79,36 @@ export class LevelUpSystem {
   update(): void {
     const c = this.ctx;
     if (this.opened || c.levelUpQueue <= 0 || c.gameState !== "playing") return;
-    const choices = this.rollNextChoices();
-    if (choices.length === 0) {
-      // Hết thẻ để chọn (mọi kỹ năng đã tối đa): bỏ qua các lượt còn lại.
-      c.levelUpQueue = 0;
-      return;
-    }
+    const next = this.consumeNextRollableChoices();
+    if (!next) return;
     this.opened = true;
     this.callbacks.onOpen();
-    this.showChoices(choices);
+    this.showChoices(next.level, next.choices);
   }
 
-  private rollNextChoices(): SkillLevelChoice[] {
-    return this.cards.canOfferCards() ? this.cards.rollChoices() : [];
-  }
-
-  private showChoices(choices: SkillLevelChoice[]): void {
+  private consumeNextRollableChoices(): { level: number; choices: SkillLevelChoice[] } | null {
     const c = this.ctx;
-    // Cấp của lượt đang chọn: các lượt chờ phía sau là những cấp cao hơn.
-    const level = c.playerLevel - c.levelUpQueue + 1;
+    while (c.levelUpQueue > 0) {
+      const level = c.playerLevel - c.levelUpQueue + 1;
+      const choices = this.cards.canOfferCards(level)
+        ? this.cards.rollChoices(Math.random, level)
+        : [];
+      if (choices.length > 0) {
+        return { level, choices };
+      }
+      c.levelUpQueue = Math.max(0, c.levelUpQueue - 1);
+    }
+    return null;
+  }
+
+  private showChoices(level: number, choices: SkillLevelChoice[]): void {
+    const c = this.ctx;
+    const over = isOverlevel(level);
+    const title = over ? `VƯỢT CẤP +${level - GAME_CONFIG.MAX_LEVEL}!` : `LÊN CẤP ${level}!`;
+    const subtitle = over ? "Chọn 1 bị động vượt cấp" : "Chọn 1 nâng cấp";
     c.ui.showLevelUpCards(
-      `LÊN CẤP ${level}!`,
-      "Chọn 1 nâng cấp",
+      title,
+      subtitle,
       choices.map(toCardView),
       (index) => this.onChoicePicked(choices[index])
     );
@@ -158,13 +176,10 @@ export class LevelUpSystem {
   private finishPick(): void {
     const c = this.ctx;
     c.levelUpQueue = Math.max(0, c.levelUpQueue - 1);
-    if (c.levelUpQueue > 0) {
-      const choices = this.rollNextChoices();
-      if (choices.length > 0) {
-        this.showChoices(choices);
-        return;
-      }
-      c.levelUpQueue = 0;
+    const next = this.consumeNextRollableChoices();
+    if (next) {
+      this.showChoices(next.level, next.choices);
+      return;
     }
     this.opened = false;
     this.callbacks.onClose();

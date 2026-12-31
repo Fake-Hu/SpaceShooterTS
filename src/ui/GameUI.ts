@@ -3,7 +3,13 @@ import { GAME_CONFIG } from "../config";
 import { STORAGE_KEYS, getString, remove, setString } from "../core/storage";
 import { SHIPS } from "../data/ships";
 import { STAGES } from "../data/stages";
-import { cdrFromRaw, clamp, formatRunClock } from "../game/formulas";
+import {
+  cdrFromRaw,
+  clamp,
+  formatCompactNumber,
+  formatPlayerLevel,
+  formatRunClock
+} from "../game/formulas";
 import type { RunSnapshot, ScreenState, SkillAttrDetailLine, StageRecord } from "../types";
 import { AchievementManager } from "./AchievementManager";
 import { AchievementsPanel } from "./achievementsPanel";
@@ -18,6 +24,23 @@ export interface LevelUpCardView {
   isMilestone: boolean;
   isUpgrade?: boolean;
   isPassive?: boolean;
+  isOverlevel?: boolean;
+}
+
+export interface ActiveBuffsView {
+  atkSec: number;
+  cdrSec: number;
+  critSec: number;
+  expSec: number;
+  invSec: number;
+  overclockSec: number;
+  overclockBonusPct: number;
+  barrierSec: number;
+  shieldLayers: number;
+  shieldMaxLayers: number;
+  devGodMode: boolean;
+  isEndless: boolean;
+  endlessCycle: number;
 }
 
 export interface AttributeOptionView {
@@ -241,6 +264,7 @@ export class GameUI {
     remove(STORAGE_KEYS.SFX_VOLUME);
     remove(STORAGE_KEYS.SHAKE);
     remove(STORAGE_KEYS.BLOOM);
+    remove(STORAGE_KEYS.ADVANCED_FX);
     remove(STORAGE_KEYS.DEV_MODE);
     remove(STORAGE_KEYS.MENU_MUSIC_ID);
     remove(STORAGE_KEYS.MENU_MUSIC_PINNED);
@@ -402,7 +426,7 @@ export class GameUI {
 
   updateExpHUD(level: number, exp: number, expToNext: number, isMaxLevel: boolean): void {
     if (this.levelText) {
-      this.levelText.textContent = isMaxLevel ? `LV ${level} MAX` : `LV ${level}`;
+      this.levelText.textContent = formatPlayerLevel(level, isMaxLevel);
     }
     if (this.expBarFill) {
       const percent = isMaxLevel ? 100 : Math.min(100, Math.max(0, (exp / Math.max(1, expToNext)) * 100));
@@ -410,43 +434,78 @@ export class GameUI {
     }
   }
 
-  updateBuffHUD(
-    atkSec: number,
-    invSec: number,
-    devGodMode: boolean,
-    isEndless = false,
-    endlessCycle = 0
-  ): void {
+  updateBuffHUD(buffs: ActiveBuffsView): void {
     if (!this.buffHud) return;
-    if (atkSec <= 0 && invSec <= 0 && !devGodMode && !isEndless) {
+    const {
+      atkSec,
+      cdrSec,
+      critSec,
+      expSec,
+      invSec,
+      overclockSec,
+      overclockBonusPct,
+      barrierSec,
+      shieldLayers,
+      shieldMaxLayers,
+      devGodMode,
+      isEndless,
+      endlessCycle
+    } = buffs;
+    if (
+      atkSec <= 0 &&
+      cdrSec <= 0 &&
+      critSec <= 0 &&
+      expSec <= 0 &&
+      invSec <= 0 &&
+      overclockSec <= 0 &&
+      barrierSec <= 0 &&
+      shieldMaxLayers <= 0 &&
+      !devGodMode &&
+      !isEndless
+    ) {
       this.buffHud.hidden = true;
       this.buffHud.replaceChildren();
       return;
     }
     const badges: HTMLSpanElement[] = [];
-    if (isEndless) {
+    const pushBadge = (cls: string, text: string): void => {
       const el = document.createElement("span");
-      el.className = "buff-badge is-endless";
-      el.textContent = endlessCycle > 0 ? `VÔ TẬN • CHU KỲ ${endlessCycle}` : "VÔ TẬN";
+      el.className = `buff-badge ${cls}`;
+      el.textContent = text;
       badges.push(el);
+    };
+    if (isEndless) {
+      pushBadge("is-endless", endlessCycle > 0 ? `VÔ TẬN • CHU KỲ ${endlessCycle}` : "VÔ TẬN");
+    }
+    if (shieldMaxLayers > 0) {
+      pushBadge(
+        shieldLayers > 0 ? "is-shield" : "is-shield is-empty",
+        `KHIÊN ${shieldLayers}/${shieldMaxLayers}`
+      );
+    }
+    if (barrierSec > 0) {
+      pushBadge("is-barrier", `RÀO CẢN • ${barrierSec}s`);
+    }
+    if (overclockSec > 0) {
+      pushBadge("is-overclock", `ÉP XUNG +${overclockBonusPct}% • ${overclockSec}s`);
     }
     if (atkSec > 0) {
-      const el = document.createElement("span");
-      el.className = "buff-badge is-atk";
-      el.textContent = `+40% ATK • ${atkSec}s`;
-      badges.push(el);
+      pushBadge("is-atk", `+50% ATK • ${atkSec}s`);
+    }
+    if (cdrSec > 0) {
+      pushBadge("is-cdr", `-40% CD • ${cdrSec}s`);
+    }
+    if (critSec > 0) {
+      pushBadge("is-crit", `+30% CRIT • ${critSec}s`);
+    }
+    if (expSec > 0) {
+      pushBadge("is-exp", `+50% EXP • ${expSec}s`);
     }
     if (invSec > 0) {
-      const el = document.createElement("span");
-      el.className = "buff-badge is-invincible";
-      el.textContent = `BẤT TỬ • ${invSec}s`;
-      badges.push(el);
+      pushBadge("is-invincible", `BẤT TỬ • ${invSec}s`);
     }
     if (devGodMode) {
-      const el = document.createElement("span");
-      el.className = "buff-badge is-god";
-      el.textContent = "DEV GOD";
-      badges.push(el);
+      pushBadge("is-god", "DEV GOD");
     }
     this.buffHud.replaceChildren(...badges);
     this.buffHud.hidden = false;
@@ -526,9 +585,9 @@ export class GameUI {
     });
     nodes.push(atkBtn);
 
-    addRow("% tăng sát thương", `+${formatPct(st.damageBonus)}`);
-    addRow("% chí mạng", formatPct(clamp(st.critChance, 0, GAME_CONFIG.STATS.MAX_CRIT_CHANCE)));
-    addRow("% sát thương chí mạng", `+${formatPct(st.critDamage)}`);
+    addRow("% tăng sát thương", `+${formatPct(snapshot.effectiveDamageBonus)}`);
+    addRow("% chí mạng", formatPct(snapshot.effectiveCritChance));
+    addRow("% sát thương chí mạng", `+${formatPct(snapshot.effectiveCritDamage)}`);
     addRow("% giảm HP kẻ địch", formatPct(clamp(st.enemyHpReduction, 0, GAME_CONFIG.ENEMY_HP.MAX_REDUCTION)));
     const expEffText =
       snapshot.playerLevel <= GAME_CONFIG.EXP.EARLY_LEVELS_MAX
@@ -543,15 +602,35 @@ export class GameUI {
       "Màn chơi",
       `${STAGES[snapshot.stageId].name} (${formatModeLabel(snapshot.gameMode, snapshot.endlessCycle)})`
     );
-    addRow("Chiến cơ", `${SHIPS[snapshot.selectedShip].name} • Lv ${snapshot.playerLevel}`);
+    addRow("Chiến cơ", `${SHIPS[snapshot.selectedShip].name} • ${formatPlayerLevel(snapshot.playerLevel)}`);
     addRow("Đã hạ", `${snapshot.runKills} quái • ${snapshot.bossCount} Boss`);
 
     const activeBuffs: string[] = [];
     if (snapshot.atkBoostRemainingSec > 0) {
-      activeBuffs.push(`+40% Atk (${Math.ceil(snapshot.atkBoostRemainingSec)}s)`);
+      activeBuffs.push(`+50% Atk (${Math.ceil(snapshot.atkBoostRemainingSec)}s)`);
+    }
+    if (snapshot.cdrBoostRemainingSec > 0) {
+      activeBuffs.push(`-40% CD (${Math.ceil(snapshot.cdrBoostRemainingSec)}s)`);
+    }
+    if (snapshot.critBoostRemainingSec > 0) {
+      activeBuffs.push(`+30% Crit / +60% ST (${Math.ceil(snapshot.critBoostRemainingSec)}s)`);
+    }
+    if (snapshot.expBoostRemainingSec > 0) {
+      activeBuffs.push(`+50% EXP (${Math.ceil(snapshot.expBoostRemainingSec)}s)`);
     }
     if (snapshot.invincibleRemainingSec > 0) {
       activeBuffs.push(`Bất tử (${Math.ceil(snapshot.invincibleRemainingSec)}s)`);
+    }
+    if (snapshot.overclockRemainingSec > 0) {
+      activeBuffs.push(
+        `Ép Xung +${Math.round(snapshot.overclockDamageBonus * 100)}% (${Math.ceil(snapshot.overclockRemainingSec)}s)`
+      );
+    }
+    if (snapshot.shieldMaxLayers > 0) {
+      activeBuffs.push(`Khiên ${snapshot.shieldLayers}/${snapshot.shieldMaxLayers}`);
+    }
+    if (snapshot.barrierRemainingSec > 0) {
+      activeBuffs.push(`Rào Cản (${Math.ceil(snapshot.barrierRemainingSec)}s)`);
     }
     if (snapshot.devGodMode) {
       activeBuffs.push("Dev God");
@@ -566,8 +645,9 @@ export class GameUI {
   private renderPauseSkills(snapshot: RunSnapshot): void {
     if (!this.pauseSkillsPanel) return;
     const hasSkills = snapshot.skills.length > 0;
-    const hasPassives = Boolean(snapshot.passives && snapshot.passives.length > 0);
-    if (!hasSkills && !hasPassives) {
+    const hasPassives = snapshot.passives.length > 0;
+    const hasOverlevel = snapshot.overlevelPassives.length > 0;
+    if (!hasSkills && !hasPassives && !hasOverlevel) {
       const empty = document.createElement("div");
       empty.className = "pause-stat-row";
       empty.textContent = "Chưa có kỹ năng nào.";
@@ -575,6 +655,7 @@ export class GameUI {
       return;
     }
 
+    const totalDmg = snapshot.totalSkillDamage;
     const items: HTMLElement[] = [];
     for (const sk of snapshot.skills) {
       const box = document.createElement("div");
@@ -591,10 +672,26 @@ export class GameUI {
 
       const meta = document.createElement("div");
       meta.className = "pause-skill-meta";
-      const cdLabel = sk.cooldownSec <= 0 ? "Liên tục" : `${sk.cooldownSec.toFixed(2)}s`;
-      meta.textContent = `Sát thương ${Math.round(sk.damageMultiplier * 100)}% • Số lượng ${sk.quantity} • Hồi chiêu ${cdLabel}`;
+      if (sk.utilityMeta) {
+        meta.textContent = sk.utilityMeta;
+      } else {
+        const cdLabel = sk.cooldownSec <= 0 ? "Liên tục" : `${sk.cooldownSec.toFixed(2)}s`;
+        meta.textContent = `Sát thương ${Math.round(sk.damageMultiplier * 100)}% • Số lượng ${sk.quantity} • Hồi chiêu ${cdLabel}`;
+      }
 
-      box.append(head, meta);
+      const dmgEl = document.createElement("div");
+      dmgEl.className = "pause-skill-dmg";
+      if (sk.utilityMeta) {
+        dmgEl.textContent = "Kỹ năng hỗ trợ";
+      } else {
+        const share = totalDmg > 0 ? sk.totalDamage / totalDmg : 0;
+        dmgEl.textContent =
+          totalDmg > 0
+            ? `Tổng ST: ${formatCompactNumber(sk.totalDamage)} (${formatPct(share)})`
+            : "Tổng ST: 0";
+      }
+
+      box.append(head, meta, dmgEl);
 
       const isShipSkill = sk.id === SHIPS[snapshot.selectedShip].skillId;
       if (isShipSkill || sk.chosenAttrNames.length > 0 || sk.dualPickLabels.length > 0) {
@@ -624,27 +721,46 @@ export class GameUI {
       items.push(box);
     }
 
-    if (snapshot.passives && snapshot.passives.length > 0) {
-      for (const p of snapshot.passives) {
-        const box = document.createElement("div");
-        box.className = "pause-skill-item is-passive";
+    for (const p of snapshot.passives) {
+      const box = document.createElement("div");
+      box.className = "pause-skill-item is-passive";
 
-        const head = document.createElement("div");
-        head.className = "pause-skill-head";
-        const nameEl = document.createElement("span");
-        nameEl.textContent = p.name;
-        const lvEl = document.createElement("span");
-        lvEl.className = "pause-skill-lv is-passive";
-        lvEl.textContent = p.level >= p.maxLevel ? `LV ${p.level} MAX` : `LV ${p.level}/${p.maxLevel}`;
-        head.append(nameEl, lvEl);
+      const head = document.createElement("div");
+      head.className = "pause-skill-head";
+      const nameEl = document.createElement("span");
+      nameEl.textContent = p.name;
+      const lvEl = document.createElement("span");
+      lvEl.className = "pause-skill-lv is-passive";
+      lvEl.textContent = p.level >= p.maxLevel ? `LV ${p.level} MAX` : `LV ${p.level}/${p.maxLevel}`;
+      head.append(nameEl, lvEl);
 
-        const meta = document.createElement("div");
-        meta.className = "pause-skill-meta";
-        meta.textContent = p.desc;
+      const meta = document.createElement("div");
+      meta.className = "pause-skill-meta";
+      meta.textContent = p.desc;
 
-        box.append(head, meta);
-        items.push(box);
-      }
+      box.append(head, meta);
+      items.push(box);
+    }
+
+    for (const op of snapshot.overlevelPassives) {
+      const box = document.createElement("div");
+      box.className = "pause-skill-item is-overlevel";
+
+      const head = document.createElement("div");
+      head.className = "pause-skill-head";
+      const nameEl = document.createElement("span");
+      nameEl.textContent = op.name;
+      const lvEl = document.createElement("span");
+      lvEl.className = "pause-skill-lv is-overlevel";
+      lvEl.textContent = op.level >= op.maxLevel ? `LV ${op.level} MAX` : `LV ${op.level}/${op.maxLevel}`;
+      head.append(nameEl, lvEl);
+
+      const meta = document.createElement("div");
+      meta.className = "pause-skill-meta";
+      meta.textContent = op.desc;
+
+      box.append(head, meta);
+      items.push(box);
     }
 
     this.pauseSkillsPanel.replaceChildren(...items);
@@ -676,6 +792,10 @@ export class GameUI {
         let cardClass = "skill-card";
         if (card.isMilestone) {
           cardClass = "skill-card is-milestone";
+        } else if (card.isOverlevel) {
+          cardClass = card.isUpgrade
+            ? "skill-card is-overlevel is-upgrade"
+            : "skill-card is-overlevel";
         } else if (card.isPassive) {
           cardClass = card.isUpgrade ? "skill-card is-passive is-upgrade" : "skill-card is-passive";
         } else if (card.isUpgrade) {
@@ -855,7 +975,7 @@ export class GameUI {
     const shipLeft = document.createElement("span");
     shipLeft.textContent = `${STAGES[snapshot.stageId].name} • ${formatModeLabel(snapshot.gameMode, snapshot.endlessCycle)}`;
     const shipRight = document.createElement("span");
-    shipRight.textContent = `${SHIPS[snapshot.selectedShip].name} • Lv ${snapshot.playerLevel}`;
+    shipRight.textContent = `${SHIPS[snapshot.selectedShip].name} • ${formatPlayerLevel(snapshot.playerLevel)}`;
     shipLine.append(shipLeft, shipRight);
     summaryNodes.push(shipLine);
 
@@ -863,7 +983,7 @@ export class GameUI {
     metrics.className = "summary-metrics";
     const metricItems: Array<[string, string]> = [
       ["THỜI GIAN SỐNG SÓT", formatRunClock(snapshot.runClockMs)],
-      ["CẤP ĐỘ ĐẠT ĐƯỢC", `LV ${snapshot.playerLevel}`],
+      ["CẤP ĐỘ ĐẠT ĐƯỢC", formatPlayerLevel(snapshot.playerLevel)],
       ["KẺ ĐỊCH ĐÃ HẠ", `${snapshot.runKills}`],
       ["BOSS ĐÃ HẠ", `${snapshot.bossCount}`]
     ];
@@ -879,14 +999,16 @@ export class GameUI {
     }
     summaryNodes.push(metrics);
 
+    const totalDmg = snapshot.totalSkillDamage;
     const skillsTitle = document.createElement("div");
     skillsTitle.className = "summary-skills-title";
-    skillsTitle.textContent = `KỸ NĂNG ĐÃ SỞ HỮU (${snapshot.skills.length})`;
+    skillsTitle.textContent = `KỸ NĂNG ĐÃ SỞ HỮU (${snapshot.skills.length}) • TỔNG ST ${formatCompactNumber(totalDmg)}`;
     summaryNodes.push(skillsTitle);
 
     const skillsList = document.createElement("div");
     skillsList.className = "summary-skills-list";
-    for (const sk of snapshot.skills) {
+    const sortedSkills = [...snapshot.skills].sort((a, b) => b.totalDamage - a.totalDamage);
+    for (const sk of sortedSkills) {
       const row = document.createElement("div");
       row.className = "summary-skill-row";
 
@@ -898,6 +1020,28 @@ export class GameUI {
       lv.textContent = sk.level >= sk.maxLevel ? `LV ${sk.level} MAX` : `LV ${sk.level}/${sk.maxLevel}`;
       head.append(n, lv);
       row.appendChild(head);
+
+      const share = totalDmg > 0 ? sk.totalDamage / totalDmg : 0;
+      const dmgLine = document.createElement("div");
+      dmgLine.className = "summary-skill-dmg";
+      if (sk.utilityMeta) {
+        dmgLine.textContent = "Hỗ trợ";
+        row.appendChild(dmgLine);
+      } else {
+        dmgLine.textContent =
+          totalDmg > 0
+            ? `${formatCompactNumber(sk.totalDamage)} • ${formatPct(share)}`
+            : "0";
+        row.appendChild(dmgLine);
+
+        const dmgBar = document.createElement("div");
+        dmgBar.className = "summary-dmg-bar";
+        const dmgFill = document.createElement("div");
+        dmgFill.className = "summary-dmg-fill";
+        dmgFill.style.width = `${Math.max(0, Math.min(100, share * 100)).toFixed(1)}%`;
+        dmgBar.appendChild(dmgFill);
+        row.appendChild(dmgBar);
+      }
 
       if (sk.chosenAttrNames.length > 0 || sk.dualPickLabels.length > 0) {
         const tags = document.createElement("div");

@@ -15,8 +15,8 @@ export interface CollisionTargets {
 
 export interface CollisionCallbacks {
   onExplosion: (x: number, y: number, color: string, count: number) => void;
-  // Hiệu ứng khi quái chết do va chạm tàu (Juice-1): cầu lửa cam vàng, sóng xung kích, tàn lửa, rung theo bậc.
-  onEnemyDeath: (tier: EnemyTier, x: number, y: number) => void;
+  // Hiệu ứng khi quái chết do va chạm tàu (Juice-1/3): cầu lửa cam vàng, sóng xung kích, tàn lửa, mảnh vỡ, rung theo bậc.
+  onEnemyDeath: (tier: EnemyTier, x: number, y: number, colorHex?: string) => void;
   onPlayerHit: (source: PlayerHitSource) => PlayerHitResult;
 }
 
@@ -90,7 +90,7 @@ export class CollisionSystem {
     this.bossColliders = [];
   }
 
-  // Quái chỉ chết nếu thật sự gây sát thương (§2 mục 6): né hay bất tử thì quái vẫn sống.
+  // Quái chết nếu gây sát thương hoặc bị Khiên chặn (§2 mục 6): né hay bất tử thì quái vẫn sống.
   private onPlayerHitEnemy(
     _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
@@ -105,9 +105,16 @@ export class CollisionSystem {
     const source = this.enemyContactSource;
     source.damageMul = ENEMY_SPECS[data.shape].damageMul;
     source.isBossWaveCollision = this.ctx.isBossWave;
-    if (this.callbacks.onPlayerHit(source) === "damaged") {
+    const hitResult = this.callbacks.onPlayerHit(source);
+    if (hitResult === "damaged" || hitResult === "blocked") {
       this.targets.enemySystem.release(enemy);
-      this.callbacks.onEnemyDeath(data.tier, ex, ey);
+      const shardColor =
+        data.tier === "super"
+          ? "#ef4444"
+          : data.tier === "elite"
+            ? "#c084fc"
+            : ENEMY_SPECS[data.shape].color;
+      this.callbacks.onEnemyDeath(data.tier, ex, ey, shardColor);
     }
   }
 

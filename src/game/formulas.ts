@@ -206,6 +206,9 @@ export function resolveSkillStats(
     totals.factors.push(novaFactor);
     sizeMul *= novaFactor;
   }
+  if (spec.id === "voidRift" && attrs.has("fracture")) {
+    sizeMul *= 1 + GAME_CONFIG.SKILLS.VOID_RIFT.FRACTURE_SIZE_PER_QTY * quantity;
+  }
   const legionReductionSec =
     spec.id === "wingman" && attrs.has("legion")
       ? quantity * GAME_CONFIG.SKILLS.WINGMAN.LEGION_COOLDOWN_REDUCTION_PER_QTY_SEC
@@ -543,6 +546,34 @@ export function canPickPassiveCard(
   return passivesChosen < maxPassivesPerRoll;
 }
 
+// GĐ4 (§2 mục 7): Chọn chỉ số theo trọng số dương (`roll` thuộc [0, 1)).
+// Ví dụ weights = [3, 5, 3] (tổng 11) -> xác suất từng phần tử là 3/11, 5/11, 3/11.
+export function pickWeightedIndex(weights: readonly number[], roll: number): number {
+  if (weights.length === 0) return -1;
+  let total = 0;
+  let lastPositiveIndex = -1;
+  for (let i = 0; i < weights.length; i++) {
+    const w = weights[i];
+    if (Number.isFinite(w) && w > 0) {
+      total += w;
+      lastPositiveIndex = i;
+    }
+  }
+  const clampedRoll = Number.isFinite(roll) ? clamp(roll, 0, 1) : 0;
+  if (total <= 0) {
+    return Math.min(weights.length - 1, Math.floor(clampedRoll * weights.length));
+  }
+  const target = clampedRoll * total;
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    const w = weights[i];
+    if (!Number.isFinite(w) || w <= 0) continue;
+    acc += w;
+    if (target < acc) return i;
+  }
+  return lastPositiveIndex;
+}
+
 export function isStageUnlocked(
   stageId: StageId,
   isStage1Cleared: boolean,
@@ -565,5 +596,68 @@ export function calculateDamageNumberDuration(
   const lv = Math.max(1, Math.floor(playerLevel));
   const reduction = Math.min(maxReduction, Math.floor(lv / 2) * reductionPerTwoLevels);
   return Math.max(50, Math.round(baseDurationMs * (1 - reduction)));
+}
+
+export function getMaxTotalLevel(): number {
+  return GAME_CONFIG.MAX_LEVEL + GAME_CONFIG.OVERLEVEL_MAX;
+}
+
+export function isOverlevel(level: number): boolean {
+  return level > GAME_CONFIG.MAX_LEVEL;
+}
+
+export function formatPlayerLevel(level: number, isMax = false): string {
+  const suffix = isMax ? " MAX" : "";
+  if (level > GAME_CONFIG.MAX_LEVEL) {
+    return `LV ${GAME_CONFIG.MAX_LEVEL} +${level - GAME_CONFIG.MAX_LEVEL}${suffix}`;
+  }
+  return `LV ${level}${suffix}`;
+}
+
+// Biến ẩn EXP độ khó: từ mốc 1.0, mỗi +0.5 độ khó tăng thêm +10% EXP nhận được.
+export function calculateDifficultyExpBonus(stageDifficulty: number): number {
+  const { DIFFICULTY_BASE, DIFFICULTY_STEP, DIFFICULTY_BONUS_PER_STEP } = GAME_CONFIG.EXP;
+  if (!Number.isFinite(stageDifficulty) || stageDifficulty <= DIFFICULTY_BASE) return 0;
+  return ((stageDifficulty - DIFFICULTY_BASE) / DIFFICULTY_STEP) * DIFFICULTY_BONUS_PER_STEP;
+}
+
+export function calculateExpGainAmount(
+  baseAmount: number,
+  expEfficiency: number,
+  difficultyExpBonus: number
+): number {
+  return Math.max(1, Math.round(baseAmount * (1 + expEfficiency) * (1 + difficultyExpBonus)));
+}
+
+// Tính phần trăm Tăng sát thương thô từ kỹ năng Ép Xung (Lv1: +20%, Lv2-5: +4%/cấp, Quá Nhiệt: ×2).
+export function calculateOverclockDamageBonus(state: OwnedSkillState): number {
+  const cfg = GAME_CONFIG.SKILLS.OVERCLOCK;
+  const upgrades = clamp(state.level - 1, 0, cfg.MAX_BONUS_UPGRADES);
+  const base = cfg.BASE_DAMAGE_BONUS + upgrades * cfg.PER_LEVEL_DAMAGE_BONUS;
+  return state.chosenAttrs[6] === "overheat" ? base * cfg.OVERHEAT_BONUS_MUL : base;
+}
+
+// Tính số lớp khiên tối đa và số lớp nạp mỗi chu kỳ theo thuộc tính Khiên.
+export function calculateShieldLayerSpec(attrs: ReadonlySet<string>): {
+  maxLayers: number;
+  rechargeLayers: number;
+} {
+  const cfg = GAME_CONFIG.SKILLS.SHIELD;
+  if (attrs.has("regenerate")) {
+    return {
+      maxLayers: cfg.BASE_MAX_LAYERS + cfg.REGEN_EXTRA_MAX_LAYERS,
+      rechargeLayers: cfg.BASE_RECHARGE_LAYERS + cfg.REGEN_EXTRA_RECHARGE_LAYERS
+    };
+  }
+  if (attrs.has("multiLayer")) {
+    return {
+      maxLayers: cfg.BASE_MAX_LAYERS + cfg.MULTI_LAYER_EXTRA_MAX_LAYERS,
+      rechargeLayers: cfg.BASE_RECHARGE_LAYERS
+    };
+  }
+  return {
+    maxLayers: cfg.BASE_MAX_LAYERS,
+    rechargeLayers: cfg.BASE_RECHARGE_LAYERS
+  };
 }
 

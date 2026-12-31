@@ -22,6 +22,8 @@ export const FX_FIREBALL_TEXTURE_KEY = "fx_fireball";
 export const FX_RING_TEXTURE_KEY = "fx_ring";
 export const FX_SCREEN_FLASH_TEXTURE_KEY = "fx_screen_flash";
 export const FX_SPARK_TEXTURE_KEY = "fx_spark";
+export const FX_SHARD_TEXTURE_KEY = "fx_shard";
+export const FX_DISPLACEMENT_MAP_KEY = "fx_displacement_map";
 export const FX_THRUSTER_TEXTURE_KEY = "fx_thruster";
 export const FX_MUZZLE_TEXTURE_KEY = "fx_muzzle";
 export const FX_LOW_HP_TEXTURE_KEY = "fx_low_hp";
@@ -74,6 +76,10 @@ export const SKILL_EM_FIELD_RING_KEY = "skill_em_field_ring";
 export const SKILL_EM_FIELD_SURGE_KEY = "skill_em_field_surge";
 export const SKILL_EM_FIELD_EMP_KEY = "skill_em_field_emp";
 export const SKILL_EM_FIELD_MONARCH_KEY = "skill_em_field_monarch";
+export const SKILL_VOID_RIFT_KEY = "skill_void_rift";
+export const SKILL_VOID_RIFT_COLLAPSE_KEY = "skill_void_rift_collapse";
+export const SKILL_VOID_RIFT_DEVOUR_KEY = "skill_void_rift_devour";
+export const SKILL_VOID_RIFT_FRACTURE_KEY = "skill_void_rift_fracture";
 
 export function enemyTextureKey(shape: EnemyShape, tier: EnemyTier = "normal", hit = false): string {
   const tierSuffix = tier === "elite" ? "_elite" : tier === "super" ? "_super" : "";
@@ -689,6 +695,60 @@ function generateGameTextures(scene: Phaser.Scene): void {
     ctx.restore();
   });
 
+  // Mảnh vỡ giáp hình học vector (Juice-3): lõi tối, viền trắng sáng để setParticleTint tô màu theo quái.
+  const shardPx = GAME_CONFIG.JUICE.SHARDS.TEXTURE_PX;
+  createCanvasTexture(scene, FX_SHARD_TEXTURE_KEY, shardPx, shardPx, (ctx) => {
+    ctx.save();
+    ctx.translate(shardPx / 2, shardPx / 2);
+    ctx.beginPath();
+    ctx.moveTo(shardPx * 0.42, -shardPx * 0.08);
+    ctx.lineTo(-shardPx * 0.34, -shardPx * 0.36);
+    ctx.lineTo(-shardPx * 0.14, shardPx * 0.38);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(6, 4, 18, 0.88)";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 3;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(shardPx * 0.32, -shardPx * 0.06, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Bản đồ bẻ cong sóng xung kích hướng tâm cho FilterDisplacement (Juice-3).
+  const dispPx = GAME_CONFIG.JUICE.POST_FX.DISPLACE_TEX_PX;
+  createCanvasTexture(scene, FX_DISPLACEMENT_MAP_KEY, dispPx, dispPx, (ctx) => {
+    const img = ctx.createImageData(dispPx, dispPx);
+    const data = img.data;
+    const half = dispPx / 2;
+    for (let y = 0; y < dispPx; y++) {
+      for (let x = 0; x < dispPx; x++) {
+        const dx = (x + 0.5 - half) / half;
+        const dy = (y + 0.5 - half) / half;
+        const r = Math.hypot(dx, dy);
+        let mag = 0;
+        if (r > 0.15 && r < 0.92) {
+          const t = (r - 0.15) / (0.92 - 0.15);
+          mag = Math.sin(t * Math.PI * 2) * (1 - t * 0.35);
+        }
+        const invR = r > 0.0001 ? 1 / r : 0;
+        const outR = Math.max(0, Math.min(255, Math.round(128 + dx * invR * mag * 127)));
+        const outG = Math.max(0, Math.min(255, Math.round(128 + dy * invR * mag * 127)));
+        const idx = (y * dispPx + x) * 4;
+        data[idx] = outR;
+        data[idx + 1] = outG;
+        data[idx + 2] = 128;
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+
   // 8. Hiệu ứng nổ & trúng đạn (Juice-1): cầu lửa cam vàng, vòng sóng xung kích trắng (tô bằng tint), chớp trắng phủ màn.
   const death = GAME_CONFIG.JUICE.DEATH;
   const fireballPx = death.FIREBALL.TEXTURE_PX;
@@ -704,16 +764,25 @@ function generateGameTextures(scene: Phaser.Scene): void {
     ctx.fillRect(0, 0, fireballPx, fireballPx);
   });
 
-  // Vòng mảnh có glow; bán kính vẽ 0,8125 nửa texture để glow không bị cắt ở mép.
+  // Vòng kép Nova Drift (hào quang ngoài mềm + lõi mảnh trắng rực); bán kính vẽ 0,8126 đường kính texture.
   const ringPx = death.SHOCKWAVE.TEXTURE_PX;
   createCanvasTexture(scene, FX_RING_TEXTURE_KEY, ringPx, ringPx, (ctx) => {
-    ctx.strokeStyle = "#ffffff";
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
     ctx.shadowColor = "#ffffff";
     ctx.shadowBlur = ringPx * 0.0625;
-    ctx.lineWidth = ringPx * 0.04;
+    ctx.lineWidth = ringPx * 0.055;
     ctx.beginPath();
     ctx.arc(ringPx / 2, ringPx / 2, ringPx * 0.4063, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = ringPx * 0.024;
+    ctx.beginPath();
+    ctx.arc(ringPx / 2, ringPx / 2, ringPx * 0.4063, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   });
 
   createCanvasTexture(scene, FX_SCREEN_FLASH_TEXTURE_KEY, 4, 4, (ctx) => {
@@ -2157,163 +2226,437 @@ function generateGameTextures(scene: Phaser.Scene): void {
     ctx.fillRect(0, 0, fmPx, fmPx);
   });
 
-  // Vệ Tinh: quả cầu thường, Phản trọng lực, Đá vũ trụ, Tân Tinh.
+  // Vệ Tinh: quả cầu năng lượng trắng thường và 3 biến thể đồng bộ ngôn ngữ ánh sáng.
   const satCfg = GAME_CONFIG.SKILLS.SATELLITE;
   const satPx = satCfg.TEXTURE_PX;
   const satC = satPx / 2;
-  const drawSatelliteOrb = (key: string, edgeHex: string, midRgb: string, ringHex: string): void => {
-    createCanvasTexture(scene, key, satPx, satPx, (ctx) => {
-      ctx.save();
-      const halo = ctx.createRadialGradient(satC, satC, 2, satC, satC, satC);
-      halo.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-      halo.addColorStop(0.28, `rgba(${midRgb}, 0.72)`);
-      halo.addColorStop(0.65, `rgba(${midRgb}, 0.2)`);
-      halo.addColorStop(1, `rgba(${midRgb}, 0)`);
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, satPx, satPx);
 
-      ctx.strokeStyle = ringHex;
-      ctx.shadowColor = edgeHex;
-      ctx.shadowBlur = 7;
-      ctx.lineWidth = 2;
+  // Vệ Tinh thường: quả cầu năng lượng trắng thuần, hào quang mịn, tâm trắng rực.
+  createCanvasTexture(scene, SKILL_SATELLITE_ORB_KEY, satPx, satPx, (ctx) => {
+    ctx.save();
+    const halo = ctx.createRadialGradient(satC, satC, satC * 0.08, satC, satC, satC);
+    halo.addColorStop(0, "rgba(255, 255, 255, 1)");
+    halo.addColorStop(0.32, "rgba(255, 255, 255, 0.88)");
+    halo.addColorStop(0.58, "rgba(241, 245, 249, 0.42)");
+    halo.addColorStop(0.84, "rgba(226, 232, 240, 0.12)");
+    halo.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, satPx, satPx);
+
+    const bodyR = satC * 0.56;
+    const bodyGrad = ctx.createRadialGradient(satC, satC, 1, satC, satC, bodyR);
+    bodyGrad.addColorStop(0, "#ffffff");
+    bodyGrad.addColorStop(0.6, "rgba(255, 255, 255, 0.94)");
+    bodyGrad.addColorStop(1, "rgba(248, 250, 252, 0.18)");
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.arc(satC, satC, bodyR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 7;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(satC, satC, bodyR * 0.94, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(satC, satC, satC * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Phản Trọng Lực: quả cầu năng lượng trắng–xanh ngọc kèm 2 cung vòng xoáy đối xứng.
+  createCanvasTexture(scene, SKILL_SATELLITE_ANTIGRAV_KEY, satPx, satPx, (ctx) => {
+    ctx.save();
+    const halo = ctx.createRadialGradient(satC, satC, satC * 0.08, satC, satC, satC);
+    halo.addColorStop(0, "rgba(255, 255, 255, 1)");
+    halo.addColorStop(0.32, "rgba(153, 246, 228, 0.84)");
+    halo.addColorStop(0.6, "rgba(45, 212, 191, 0.34)");
+    halo.addColorStop(1, "rgba(45, 212, 191, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, satPx, satPx);
+
+    const bodyR = satC * 0.54;
+    const bodyGrad = ctx.createRadialGradient(satC, satC, 1, satC, satC, bodyR);
+    bodyGrad.addColorStop(0, "#ffffff");
+    bodyGrad.addColorStop(0.55, "rgba(153, 246, 228, 0.92)");
+    bodyGrad.addColorStop(1, "rgba(45, 212, 191, 0.16)");
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.arc(satC, satC, bodyR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2 cung vòng xoáy phản trọng lực sáng đối xứng
+    const swirlR = satC * 0.78;
+    ctx.strokeStyle = "#99f6e4";
+    ctx.shadowColor = "#2dd4bf";
+    ctx.shadowBlur = 7;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 2; i++) {
+      const start = i * Math.PI - 0.55;
       ctx.beginPath();
-      ctx.ellipse(satC, satC, satC * 0.78, satC * 0.28, -0.32, 0, Math.PI * 2);
+      ctx.arc(satC, satC, swirlR, start, start + 1.65);
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(8, 15, 32, 0.88)";
-      ctx.strokeStyle = edgeHex;
-      ctx.lineWidth = 2.4;
+      const tipA = start + 1.65;
+      ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(satC, satC, satC * 0.42, 0, Math.PI * 2);
+      ctx.arc(satC + Math.cos(tipA) * swirlR, satC + Math.sin(tipA) * swirlR, 2.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
+    }
 
-      ctx.shadowBlur = 6;
-      ctx.shadowColor = "#ffffff";
-      ctx.fillStyle = "#f8fafc";
-      ctx.beginPath();
-      ctx.arc(satC, satC, satC * 0.19, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
-  };
-  drawSatelliteOrb(SKILL_SATELLITE_ORB_KEY, "#38bdf8", "56, 189, 248", "rgba(186, 230, 253, 0.85)");
-  drawSatelliteOrb(SKILL_SATELLITE_ANTIGRAV_KEY, "#2dd4bf", "45, 212, 191", "rgba(167, 243, 208, 0.9)");
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(satC, satC, satC * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
 
+  // Đá Vũ Trụ: khối năng lượng kết tinh đa giác rực sáng hổ phách–vàng trắng.
   const rockPx = satCfg.ROCK_TEXTURE_PX;
   const rockC = rockPx / 2;
   createCanvasTexture(scene, SKILL_SATELLITE_ROCK_KEY, rockPx, rockPx, (ctx) => {
     ctx.save();
     const glow = ctx.createRadialGradient(rockC, rockC, 2, rockC, rockC, rockC);
-    glow.addColorStop(0, "rgba(254, 240, 138, 0.78)");
-    glow.addColorStop(0.5, "rgba(245, 158, 11, 0.35)");
+    glow.addColorStop(0, "rgba(255, 251, 235, 0.96)");
+    glow.addColorStop(0.45, "rgba(253, 224, 71, 0.58)");
+    glow.addColorStop(0.76, "rgba(245, 158, 11, 0.22)");
     glow.addColorStop(1, "rgba(245, 158, 11, 0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, rockPx, rockPx);
 
     ctx.translate(rockC, rockC);
-    ctx.fillStyle = "rgba(69, 26, 3, 0.92)";
-    ctx.strokeStyle = "#fbbf24";
+    const traceCrystal = (scale: number): void => {
+      ctx.beginPath();
+      ctx.moveTo(0, -12 * scale);
+      ctx.lineTo(10 * scale, -7 * scale);
+      ctx.lineTo(12 * scale, 4 * scale);
+      ctx.lineTo(5 * scale, 12 * scale);
+      ctx.lineTo(-7 * scale, 10 * scale);
+      ctx.lineTo(-12 * scale, 1 * scale);
+      ctx.lineTo(-8 * scale, -9 * scale);
+      ctx.closePath();
+    };
+
+    const crystalGrad = ctx.createRadialGradient(-1, -1, 1, 0, 0, 13);
+    crystalGrad.addColorStop(0, "#fffbeb");
+    crystalGrad.addColorStop(0.5, "#fde047");
+    crystalGrad.addColorStop(1, "rgba(245, 158, 11, 0.88)");
+    traceCrystal(1);
+    ctx.fillStyle = crystalGrad;
     ctx.shadowColor = "#f59e0b";
-    ctx.shadowBlur = 6;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(10, -7);
-    ctx.lineTo(12, 4);
-    ctx.lineTo(5, 12);
-    ctx.lineTo(-7, 10);
-    ctx.lineTo(-12, 1);
-    ctx.lineTo(-8, -9);
-    ctx.closePath();
+    ctx.shadowBlur = 7;
     ctx.fill();
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = "#fef3c7";
-    ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.arc(-2, -2, 3.2, 0, Math.PI * 2);
+    traceCrystal(0.54);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 4;
     ctx.fill();
     ctx.restore();
   });
 
+  // Tân Tinh: quả cầu siêu tân tinh năng lượng trắng chói + nhật hoa + 8 tia lóe mềm.
   const novaPx = satCfg.NOVA_TEXTURE_PX;
   const novaC = novaPx / 2;
   createCanvasTexture(scene, SKILL_SATELLITE_NOVA_KEY, novaPx, novaPx, (ctx) => {
     ctx.save();
-    const outer = ctx.createRadialGradient(novaC, novaC, novaC * 0.06, novaC, novaC, novaC);
-    outer.addColorStop(0, "rgba(255, 255, 255, 0.98)");
-    outer.addColorStop(0.24, "rgba(245, 208, 254, 0.85)");
-    outer.addColorStop(0.52, "rgba(192, 132, 252, 0.45)");
-    outer.addColorStop(0.82, "rgba(126, 34, 206, 0.14)");
-    outer.addColorStop(1, "rgba(126, 34, 206, 0)");
+    const outer = ctx.createRadialGradient(novaC, novaC, novaC * 0.08, novaC, novaC, novaC);
+    outer.addColorStop(0, "rgba(255, 255, 255, 1)");
+    outer.addColorStop(0.32, "rgba(255, 255, 255, 0.94)");
+    outer.addColorStop(0.48, "rgba(245, 208, 254, 0.78)");
+    outer.addColorStop(0.68, "rgba(232, 121, 249, 0.36)");
+    outer.addColorStop(0.88, "rgba(192, 132, 252, 0.12)");
+    outer.addColorStop(1, "rgba(192, 132, 252, 0)");
     ctx.fillStyle = outer;
     ctx.fillRect(0, 0, novaPx, novaPx);
 
-    ctx.strokeStyle = "rgba(240, 171, 252, 0.9)";
+    // 8 tia lóe năng lượng mềm tỏa đều quanh tâm
+    ctx.save();
+    ctx.translate(novaC, novaC);
+    for (let i = 0; i < 8; i++) {
+      const ang = (Math.PI * 2 * i) / 8;
+      const rayLen = i % 2 === 0 ? novaC * 0.92 : novaC * 0.76;
+      const rayW = i % 2 === 0 ? novaC * 0.1 : novaC * 0.07;
+      ctx.save();
+      ctx.rotate(ang);
+      const rayGrad = ctx.createLinearGradient(0, 0, rayLen, 0);
+      rayGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+      rayGrad.addColorStop(0.48, "rgba(245, 208, 254, 0.52)");
+      rayGrad.addColorStop(1, "rgba(232, 121, 249, 0)");
+      ctx.fillStyle = rayGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, -rayW);
+      ctx.lineTo(rayLen, 0);
+      ctx.lineTo(0, rayW);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Vòng hào quang nhật hoa sáng đồng tâm
+    ctx.strokeStyle = "rgba(245, 208, 254, 0.88)";
     ctx.shadowColor = "#e879f9";
     ctx.shadowBlur = 12;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(novaC, novaC, novaC * 0.62, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.72)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 8;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(novaC, novaC, novaC * 0.84, novaC * 0.3, -0.35, 0, Math.PI * 2);
+    ctx.arc(novaC, novaC, novaC * 0.52, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.ellipse(novaC, novaC, novaC * 0.84, novaC * 0.3, 0.45, 0, Math.PI * 2);
-    ctx.stroke();
-
+    // Tâm trắng rực chiếm lõi rộng
     ctx.fillStyle = "#ffffff";
     ctx.shadowColor = "#ffffff";
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 14;
     ctx.beginPath();
-    ctx.arc(novaC, novaC, novaC * 0.24, 0, Math.PI * 2);
+    ctx.arc(novaC, novaC, novaC * 0.36, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   });
 
-  // Vùng Điện Từ: 4 biến thể màu (mỏng nhẹ ở tâm để không che quái/đạn Boss, viền neon sắc nét).
+  // Vùng Điện Từ: 4 biến thể có cấu trúc điện trường riêng (không nền, rìa có cực phóng điện & hình khối riêng).
   const emPx = GAME_CONFIG.SKILLS.EM_FIELD.TEXTURE_PX;
   const emC = emPx / 2;
-  const drawEmField = (key: string, coreRgb: string, rimHex: string, innerHex: string): void => {
+  const drawEmField = (
+    key: string,
+    variant: "normal" | "surge" | "emp" | "monarch",
+    rimHex: string,
+    innerHex: string
+  ): void => {
     createCanvasTexture(scene, key, emPx, emPx, (ctx) => {
       ctx.save();
-      const fill = ctx.createRadialGradient(emC, emC, emC * 0.12, emC, emC, emC);
-      fill.addColorStop(0, `rgba(${coreRgb}, 0.04)`);
-      fill.addColorStop(0.68, `rgba(${coreRgb}, 0.08)`);
-      fill.addColorStop(0.88, `rgba(${coreRgb}, 0.22)`);
-      fill.addColorStop(0.95, `rgba(${coreRgb}, 0.08)`);
-      fill.addColorStop(1, `rgba(${coreRgb}, 0)`);
-      ctx.fillStyle = fill;
-      ctx.fillRect(0, 0, emPx, emPx);
+      const rimR = emC * 0.89;
+
+      const drawNodes = (count: number, radius: number, dotR: number, color: string): void => {
+        ctx.save();
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count;
+          const nx = emC + Math.cos(ang) * radius;
+          const ny = emC + Math.sin(ang) * radius;
+          ctx.fillStyle = color;
+          ctx.shadowColor = rimHex;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(nx, ny, dotR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(nx, ny, dotR * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      };
+
+      // Vòng ranh giới điện chính
+      ctx.strokeStyle = rimHex;
+      ctx.shadowColor = rimHex;
+      ctx.shadowBlur = variant === "surge" ? 12 : 9;
+      ctx.lineWidth = variant === "surge" ? 3.4 : 2.6;
+      ctx.beginPath();
+      ctx.arc(emC, emC, rimR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (variant === "normal") {
+        drawNodes(6, rimR, 3.2, rimHex);
+      } else if (variant === "surge") {
+        // Vòng đôi cao áp + 8 gai phóng corona ngắn quanh viền
+        ctx.shadowBlur = 8;
+        ctx.strokeStyle = innerHex;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(emC, emC, emC * 0.81, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8;
+          const r0 = rimR - 8;
+          const r1 = rimR + 7;
+          const midA = ang + 0.06 * (i % 2 === 0 ? 1 : -1);
+          ctx.beginPath();
+          ctx.moveTo(emC + Math.cos(ang) * r0, emC + Math.sin(ang) * r0);
+          ctx.lineTo(emC + Math.cos(midA) * rimR, emC + Math.sin(midA) * rimR);
+          ctx.lineTo(emC + Math.cos(ang) * r1, emC + Math.sin(ang) * r1);
+          ctx.stroke();
+        }
+        drawNodes(8, rimR, 3.8, rimHex);
+      } else if (variant === "emp") {
+        // 2 vòng xung đồng tâm mảnh + 4 cung ngoặc tụ điện đối xứng
+        ctx.shadowBlur = 3;
+        ctx.strokeStyle = innerHex;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(emC, emC, emC * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(emC, emC, emC * 0.82, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.shadowColor = rimHex;
+        ctx.shadowBlur = 8;
+        ctx.strokeStyle = rimHex;
+        ctx.lineWidth = 3.2;
+        for (let i = 0; i < 4; i++) {
+          const start = (Math.PI / 2) * i - 0.34;
+          const end = start + 0.68;
+          ctx.beginPath();
+          ctx.arc(emC, emC, rimR - 5, start, end);
+          ctx.stroke();
+        }
+        drawNodes(4, rimR, 3.5, rimHex);
+      } else {
+        // Nhà Vua: khung bát giác điện + 8 đỉnh vương miện mờ + 8 cực phát sáng
+        ctx.shadowBlur = 6;
+        ctx.strokeStyle = innerHex;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8;
+          const vx = emC + Math.cos(ang) * (emC * 0.83);
+          const vy = emC + Math.sin(ang) * (emC * 0.83);
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.strokeStyle = rimHex;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8 + Math.PI / 8;
+          const vx = emC + Math.cos(ang) * (emC * 0.78);
+          const vy = emC + Math.sin(ang) * (emC * 0.78);
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        drawNodes(8, rimR, 4, rimHex);
+      }
+      ctx.restore();
+    });
+  };
+  drawEmField(SKILL_EM_FIELD_RING_KEY, "normal", "#38bdf8", "rgba(186, 230, 253, 0.72)");
+  drawEmField(SKILL_EM_FIELD_SURGE_KEY, "surge", "#c084fc", "rgba(245, 208, 254, 0.85)");
+  drawEmField(SKILL_EM_FIELD_EMP_KEY, "emp", "#22d3ee", "rgba(165, 243, 252, 0.8)");
+  drawEmField(SKILL_EM_FIELD_MONARCH_KEY, "monarch", "#facc15", "rgba(254, 249, 195, 0.85)");
+
+  // Hố Không Gian: 4 biến thể xoáy hố đen neon (thường, sụp đổ, nuốt chửng, nứt vỡ).
+  const vrPx = GAME_CONFIG.SKILLS.VOID_RIFT.TEXTURE_PX;
+  const vrC = vrPx / 2;
+  const drawVoidRift = (
+    key: string,
+    variant: "normal" | "collapse" | "devour" | "fracture",
+    outerRgba: string,
+    midHex: string,
+    rimHex: string
+  ): void => {
+    createCanvasTexture(scene, key, vrPx, vrPx, (ctx) => {
+      ctx.save();
+      const outerGrad = ctx.createRadialGradient(vrC, vrC, vrC * 0.14, vrC, vrC, vrC * 0.96);
+      outerGrad.addColorStop(0, "rgba(2, 1, 9, 0.96)");
+      outerGrad.addColorStop(0.28, "rgba(15, 6, 30, 0.88)");
+      outerGrad.addColorStop(0.46, midHex);
+      outerGrad.addColorStop(0.72, outerRgba);
+      outerGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = outerGrad;
+      ctx.fillRect(0, 0, vrPx, vrPx);
+
+      // Các cung xoắn ốc bồi tụ quanh chân trời sự kiện
+      const armCount = variant === "fracture" ? 5 : 4;
+      for (let i = 0; i < armCount; i++) {
+        const baseA = (Math.PI * 2 * i) / armCount;
+        ctx.strokeStyle = rimHex;
+        ctx.shadowColor = rimHex;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = variant === "fracture" ? 3.2 : 2.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let s = 0; s <= 18; s++) {
+          const t = s / 18;
+          const r = vrC * (0.28 + t * 0.56);
+          const ang = baseA + t * 1.65;
+          const px = vrC + Math.cos(ang) * r;
+          const py = vrC + Math.sin(ang) * r;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // Chi tiết riêng theo biến thể
+      ctx.shadowColor = rimHex;
+      ctx.shadowBlur = 8;
+      if (variant === "fracture") {
+        ctx.strokeStyle = "#fef9c3";
+        ctx.lineWidth = 2.4;
+        for (let k = 0; k < 6; k++) {
+          const ang = (Math.PI * 2 * k) / 6 + 0.25;
+          ctx.beginPath();
+          ctx.moveTo(vrC + Math.cos(ang) * vrC * 0.22, vrC + Math.sin(ang) * vrC * 0.22);
+          ctx.lineTo(vrC + Math.cos(ang + 0.14) * vrC * 0.52, vrC + Math.sin(ang + 0.14) * vrC * 0.52);
+          ctx.lineTo(vrC + Math.cos(ang - 0.08) * vrC * 0.84, vrC + Math.sin(ang - 0.08) * vrC * 0.84);
+          ctx.stroke();
+        }
+      } else if (variant === "devour") {
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.85)";
+        ctx.lineWidth = 1.8;
+        for (let k = 0; k < 6; k++) {
+          const ang = (Math.PI * 2 * k) / 6;
+          ctx.beginPath();
+          ctx.arc(vrC, vrC, vrC * 0.66, ang, ang + 0.48);
+          ctx.stroke();
+        }
+      } else if (variant === "collapse") {
+        ctx.strokeStyle = "rgba(254, 202, 202, 0.9)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(vrC, vrC, vrC * 0.38, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Lõi sự kiện sắc nét ở tâm
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(2, 1, 9, 0.96)";
+      ctx.beginPath();
+      ctx.arc(vrC, vrC, vrC * 0.25, 0, Math.PI * 2);
+      ctx.fill();
 
       ctx.strokeStyle = rimHex;
       ctx.shadowColor = rimHex;
       ctx.shadowBlur = 10;
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(emC, emC, emC * 0.89, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = innerHex;
-      ctx.shadowBlur = 4;
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([12, 10]);
-      ctx.beginPath();
-      ctx.arc(emC, emC, emC * 0.8, 0, Math.PI * 2);
+      ctx.arc(vrC, vrC, vrC * 0.27, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     });
   };
-  drawEmField(SKILL_EM_FIELD_RING_KEY, "56, 189, 248", "#38bdf8", "rgba(186, 230, 253, 0.7)");
-  drawEmField(SKILL_EM_FIELD_SURGE_KEY, "250, 204, 21", "#facc15", "rgba(254, 249, 195, 0.85)");
-  drawEmField(SKILL_EM_FIELD_EMP_KEY, "34, 211, 238", "#22d3ee", "rgba(165, 243, 252, 0.85)");
-  drawEmField(SKILL_EM_FIELD_MONARCH_KEY, "192, 132, 252", "#c084fc", "rgba(245, 208, 254, 0.85)");
+  drawVoidRift(SKILL_VOID_RIFT_KEY, "normal", "rgba(168, 85, 247, 0.26)", "rgba(192, 132, 252, 0.56)", "#c084fc");
+  drawVoidRift(SKILL_VOID_RIFT_COLLAPSE_KEY, "collapse", "rgba(244, 63, 94, 0.28)", "rgba(251, 113, 133, 0.6)", "#fb7185");
+  drawVoidRift(SKILL_VOID_RIFT_DEVOUR_KEY, "devour", "rgba(56, 189, 248, 0.26)", "rgba(125, 211, 252, 0.58)", "#38bdf8");
+  drawVoidRift(SKILL_VOID_RIFT_FRACTURE_KEY, "fracture", "rgba(250, 204, 21, 0.28)", "rgba(253, 224, 71, 0.62)", "#facc15");
 
   // 14. 3 vật phẩm Power-up mới (GĐ6, §8.3): Hồi máu, Tăng tấn công, Bất tử
   const puPx = GAME_CONFIG.POWERUPS.TEXTURE_PX;
@@ -2425,6 +2768,118 @@ function generateGameTextures(scene: Phaser.Scene): void {
     ctx.lineTo(puC - 6.8, puC - 4.5);
     ctx.closePath();
     ctx.stroke();
+    ctx.restore();
+  });
+
+  // Giảm hồi chiêu (cyan + tia chớp trắng)
+  createCanvasTexture(scene, powerUpTextureKey("cdrBoost"), puPx, puPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(puC, puC, 2, puC, puC, puC);
+    glow.addColorStop(0, "rgba(34, 211, 238, 0.55)");
+    glow.addColorStop(0.65, "rgba(6, 182, 212, 0.2)");
+    glow.addColorStop(1, "rgba(6, 182, 212, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, puPx, puPx);
+
+    traceHex(ctx, puC * 0.62);
+    ctx.fillStyle = "rgba(8, 30, 44, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "#22d3ee";
+    ctx.shadowColor = "#22d3ee";
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 4;
+    ctx.fillStyle = "#ecfeff";
+    ctx.beginPath();
+    ctx.moveTo(puC + 2, puC - 8.5);
+    ctx.lineTo(puC - 5.5, puC + 0.8);
+    ctx.lineTo(puC - 0.5, puC + 0.8);
+    ctx.lineTo(puC - 2.2, puC + 8.5);
+    ctx.lineTo(puC + 5.8, puC - 1.2);
+    ctx.lineTo(puC + 0.6, puC - 1.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Chí mạng (đỏ hồng + sao 4 cánh vàng sáng)
+  createCanvasTexture(scene, powerUpTextureKey("critBoost"), puPx, puPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(puC, puC, 2, puC, puC, puC);
+    glow.addColorStop(0, "rgba(244, 63, 94, 0.55)");
+    glow.addColorStop(0.65, "rgba(225, 29, 72, 0.22)");
+    glow.addColorStop(1, "rgba(225, 29, 72, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, puPx, puPx);
+
+    traceHex(ctx, puC * 0.62);
+    ctx.fillStyle = "rgba(48, 8, 22, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "#f43f5e";
+    ctx.shadowColor = "#f43f5e";
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.shadowColor = "#fde047";
+    ctx.shadowBlur = 4;
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.moveTo(puC, puC - 9);
+    ctx.lineTo(puC + 2.6, puC - 2.6);
+    ctx.lineTo(puC + 9, puC);
+    ctx.lineTo(puC + 2.6, puC + 2.6);
+    ctx.lineTo(puC, puC + 9);
+    ctx.lineTo(puC - 2.6, puC + 2.6);
+    ctx.lineTo(puC - 9, puC);
+    ctx.lineTo(puC - 2.6, puC - 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Tăng hiệu suất EXP (tím neon + thoi EXP đôi)
+  createCanvasTexture(scene, powerUpTextureKey("expBoost"), puPx, puPx, (ctx) => {
+    ctx.save();
+    const glow = ctx.createRadialGradient(puC, puC, 2, puC, puC, puC);
+    glow.addColorStop(0, "rgba(192, 132, 252, 0.55)");
+    glow.addColorStop(0.65, "rgba(168, 85, 247, 0.22)");
+    glow.addColorStop(1, "rgba(168, 85, 247, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, puPx, puPx);
+
+    traceHex(ctx, puC * 0.62);
+    ctx.fillStyle = "rgba(32, 10, 52, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "#c084fc";
+    ctx.shadowColor = "#c084fc";
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.shadowColor = "#f5d0fe";
+    ctx.shadowBlur = 4;
+    ctx.strokeStyle = "#f5d0fe";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(puC, puC - 8.5);
+    ctx.lineTo(puC + 6.5, puC);
+    ctx.lineTo(puC, puC + 8.5);
+    ctx.lineTo(puC - 6.5, puC);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f5d0fe";
+    ctx.beginPath();
+    ctx.moveTo(puC, puC - 4);
+    ctx.lineTo(puC + 3, puC);
+    ctx.lineTo(puC, puC + 4);
+    ctx.lineTo(puC - 3, puC);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   });
 }

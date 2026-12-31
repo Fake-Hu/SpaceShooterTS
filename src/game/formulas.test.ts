@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { GAME_CONFIG } from "../config";
 import { ACHIEVEMENTS } from "../data/achievements";
-import { PASSIVE_IDS, PASSIVE_SPECS } from "../data/passives";
+import {
+  OVERLEVEL_PASSIVE_IDS,
+  OVERLEVEL_PASSIVE_SPECS,
+  PASSIVE_IDS,
+  PASSIVE_SPECS
+} from "../data/passives";
 import { SHIPS, SHIP_IDS } from "../data/ships";
 import { SKILL_IDS, SKILL_SPECS, type SkillSpec } from "../data/skills";
 import { STAGES, STAGE_IDS } from "../data/stages";
@@ -18,25 +23,33 @@ import {
   calculateCooldown,
   calculateDamage,
   calculateDamageNumberDuration,
+  calculateDifficultyExpBonus,
   calculateEffectiveAtk,
   calculateEndlessCycle,
   calculateEndlessMultiplier,
   calculateEnemyHitDamage,
   calculateEnemyHp,
   calculateEnemySpeedMultiplier,
+  calculateExpGainAmount,
+  calculateOverclockDamageBonus,
   calculateRunDifficulty,
   calculateSeparationPush,
+  calculateShieldLayerSpec,
   calculateSkillMultiplier,
   calculateSpawnInterval,
   cdrFromRaw,
   clamp,
   expToNextLevel,
   formatCompactNumber,
+  formatPlayerLevel,
+  getMaxTotalLevel,
+  isOverlevel,
   isStageUnlocked,
   pickBagStage,
   pickRunTracks,
   resolveSkillStats,
   canPickPassiveCard,
+  pickWeightedIndex,
   turnToward
 } from "./formulas";
 
@@ -784,26 +797,26 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(flameRaging.damageMultiplier).toBeCloseTo(0.9 * 2 * 2.5, 6);
     expect(flameRaging.cooldownMs).toBeCloseTo(9000, 3);
 
-    // Tia Bí Ẩn: 70% gốc, SL 1, TL +50% (Lv2+Lv5), ST +100% (x2), CD 3.5s (-30% Lv4)
+    // Tia Bí Ẩn: 55% gốc, SL 1, TL +50% (Lv2+Lv5), ST +100% (x2), CD 3.5s (-30% Lv4)
     const beamReflect = resolveSkillStats(SKILL_SPECS.arcaneBeam, owned(7, { 7: "reflection" }));
     expect(beamReflect.durationMul).toBeCloseTo(1.5, 6);
-    expect(beamReflect.damageMultiplier).toBeCloseTo(0.7 * 2 * 1.5, 6);
+    expect(beamReflect.damageMultiplier).toBeCloseTo(0.55 * 2 * 1.5, 6);
     expect(beamReflect.cooldownMs).toBeCloseTo(3.5 * (1 - cdrFromRaw(0.3)) * 1000, 3);
 
     const beamSweep = resolveSkillStats(SKILL_SPECS.arcaneBeam, owned(7, { 7: "laserSweep" }));
     expect(beamSweep.durationMul).toBeCloseTo(1.5, 6);
-    expect(beamSweep.damageMultiplier).toBeCloseTo(0.7 * 2 * 0.75, 6);
+    expect(beamSweep.damageMultiplier).toBeCloseTo(0.55 * 2 * 0.75, 6);
 
     const beamDisint = resolveSkillStats(SKILL_SPECS.arcaneBeam, owned(7, { 7: "disintegrationBeam" }));
     expect(beamDisint.quantity).toBe(5);
-    expect(beamDisint.damageMultiplier).toBeCloseTo(1.4, 6);
+    expect(beamDisint.damageMultiplier).toBeCloseTo(1.1, 6);
     expect(beamDisint.cooldownMs).toBeCloseTo(3.5 * (1 - cdrFromRaw(0.3)) * 3.0 * 1000, 3);
 
-    // Vệ Tinh: 180% gốc, SL 1 (+5 = 6), ST +100% (x2), CD 3s
+    // Vệ Tinh: 180% gốc, SL 1 (+5 = 6), ST +100% (x2), CD 6s
     const satAnti = resolveSkillStats(SKILL_SPECS.satellite, owned(7, { 7: "antigravity" }));
     expect(satAnti.quantity).toBe(6);
-    expect(satAnti.damageMultiplier).toBeCloseTo(3.6, 6);
-    expect(satAnti.cooldownMs).toBeCloseTo(3750, 3);
+    expect(satAnti.damageMultiplier).toBeCloseTo(1.8 * 2 * 0.75, 6);
+    expect(satAnti.cooldownMs).toBeCloseTo(8100, 3);
 
     const satRock = resolveSkillStats(SKILL_SPECS.satellite, owned(7, { 7: "spaceRock" }));
     expect(satRock.quantity).toBe(18);
@@ -811,20 +824,21 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(satRock.damageMultiplier).toBeCloseTo(3.6, 6);
 
     const satNova = resolveSkillStats(SKILL_SPECS.satellite, owned(7, { 7: "nova" }));
-    // Tân Tinh: 1 + 0.7 * 6 = 5.2 => ST = 1.8 * 2 * 5.2 = 18.72, Cỡ = 5.2, Tốc = 0.6
+    // Tân Tinh: 1 + 0.8 * 6 = 5.8 => ST = 1.8 * 2 * 5.8 = 20.88, Cỡ = 5.8, Tốc = 0.7, CD = 6 * 2 = 12s
     expect(satNova.quantity).toBe(6);
-    expect(satNova.damageMultiplier).toBeCloseTo(1.8 * 2 * 5.2, 6);
-    expect(satNova.sizeMul).toBeCloseTo(5.2, 6);
-    expect(satNova.speedMul).toBeCloseTo(0.6, 6);
+    expect(satNova.damageMultiplier).toBeCloseTo(1.8 * 2 * 5.8, 6);
+    expect(satNova.sizeMul).toBeCloseTo(5.8, 6);
+    expect(satNova.speedMul).toBeCloseTo(0.7, 6);
+    expect(satNova.cooldownMs).toBeCloseTo(12000, 3);
 
-    // Vùng Điện Từ: 35% gốc, CD 0s, Cỡ +45% (1.45), ST +100% (x2)
+    // Vùng Điện Từ: 65% gốc, CD 0s, Cỡ +45% (1.45), ST +100% (x2)
     const emBase = resolveSkillStats(SKILL_SPECS.emField, owned(6));
     expect(emBase.cooldownMs).toBe(0);
     expect(emBase.sizeMul).toBeCloseTo(1.45, 6);
-    expect(emBase.damageMultiplier).toBeCloseTo(0.7, 6);
+    expect(emBase.damageMultiplier).toBeCloseTo(1.3, 6);
 
     const emSurge = resolveSkillStats(SKILL_SPECS.emField, owned(7, { 7: "highVoltageWave" }));
-    expect(emSurge.damageMultiplier).toBeCloseTo(0.35 * 2 * 2, 6);
+    expect(emSurge.damageMultiplier).toBeCloseTo(0.65 * 2 * 2.5, 6);
     expect(emSurge.sizeMul).toBeCloseTo(1.8, 6);
     expect(emSurge.cooldownMs).toBeCloseTo(2000, 3);
     const emSurgeCdr = resolveSkillStats(SKILL_SPECS.emField, owned(7, { 7: "highVoltageWave" }), 0.2);
@@ -835,7 +849,7 @@ describe("resolveSkillStats (GĐ5, docs/SKILLS.md)", () => {
     expect(emEmp.sizeMul).toBeCloseTo(1.45, 6);
 
     const emMonarch = resolveSkillStats(SKILL_SPECS.emField, owned(7, { 7: "monarch" }));
-    expect(emMonarch.damageMultiplier).toBeCloseTo(0.35 * 2 * 5, 6);
+    expect(emMonarch.damageMultiplier).toBeCloseTo(0.65 * 2 * 10, 6);
     expect(emMonarch.sizeMul).toBeCloseTo(1.65, 6);
   });
 });
@@ -866,15 +880,15 @@ describe("pickRunTracks", () => {
 });
 
 describe("GĐ6 power-up buff & 6 ships mapping", () => {
-  it("applies ATK_BOOST_CDR_RAW (0.15) into shared X without negating cooldownSlow", () => {
+  it("applies CDR_BOOST_RAW (0.4) into shared X without negating cooldownSlow", () => {
     const owned: OwnedSkillState = { level: 5, chosenAttrs: { 5: "wolfram" }, dualPicks: {} };
-    // EnergyBolt Lv5 Volfram: baseCd = 0.5 - 0.075 = 0.425s; slow = 0.5; X = 0.15 -> cdrFromRaw(0.15) = 0.1 + 0.05*0.8 = 0.14
+    // EnergyBolt Lv5 Volfram: baseCd = 0.5 - 0.075 = 0.425s; slow = 0.5; X = 0.4 -> cdrFromRaw(0.4)
     const resolved = resolveSkillStats(
       SKILL_SPECS.energyBolt,
       owned,
-      GAME_CONFIG.POWERUPS.ATK_BOOST_CDR_RAW
+      GAME_CONFIG.POWERUPS.CDR_BOOST_RAW
     );
-    expect(resolved.cooldownMs).toBeCloseTo(0.425 * (1 - 0.14) * 1.5 * 1000, 3);
+    expect(resolved.cooldownMs).toBeCloseTo(0.425 * (1 - cdrFromRaw(0.4)) * 1.5 * 1000, 3);
   });
 
   it("maps each of the 8 ships to a distinct valid skill among 14 skills", () => {
@@ -954,9 +968,39 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     expect(PASSIVE_SPECS.dodge_up.maxLevel).toBe(3);
     expect(PASSIVE_SPECS.cooldown_reduction.maxLevel).toBe(5);
 
-    expect(GAME_CONFIG.LEVEL_CAP_TEMP).toBe(70);
-    expect(GAME_CONFIG.CARDS.OWNED_ROLL_CHANCE).toBe(0.35);
+    expect(GAME_CONFIG.MAX_LEVEL).toBe(100);
+    expect(GAME_CONFIG.OVERLEVEL_MAX).toBe(25);
+    expect(getMaxTotalLevel()).toBe(125);
+    expect(isOverlevel(100)).toBe(false);
+    expect(isOverlevel(101)).toBe(true);
+    expect(GAME_CONFIG.CARDS.OWNED_ROLL_CHANCE).toBe(0.4);
     expect(GAME_CONFIG.CARDS.MAX_PASSIVES_PER_ROLL).toBe(1);
+  });
+
+  it("configures 6 separate overlevel passives with doubled max levels", () => {
+    expect(OVERLEVEL_PASSIVE_IDS).toHaveLength(6);
+    expect(OVERLEVEL_PASSIVE_SPECS.ol_attack_up.maxLevel).toBe(10);
+    expect(OVERLEVEL_PASSIVE_SPECS.ol_crit_chance_up.maxLevel).toBe(8);
+    expect(OVERLEVEL_PASSIVE_SPECS.ol_max_hp_up.maxLevel).toBe(8);
+    expect(OVERLEVEL_PASSIVE_SPECS.ol_crit_damage_up.maxLevel).toBe(8);
+    expect(OVERLEVEL_PASSIVE_SPECS.ol_dodge_up.maxLevel).toBe(6);
+    expect(OVERLEVEL_PASSIVE_SPECS.ol_cooldown_reduction.maxLevel).toBe(10);
+  });
+
+  it("calculates hidden difficulty EXP bonus and formats overlevel display", () => {
+    expect(calculateDifficultyExpBonus(0.5)).toBe(0);
+    expect(calculateDifficultyExpBonus(1)).toBe(0);
+    expect(calculateDifficultyExpBonus(1.5)).toBeCloseTo(0.1, 6);
+    expect(calculateDifficultyExpBonus(2)).toBeCloseTo(0.2, 6);
+
+    expect(calculateExpGainAmount(10, 0, 0.1)).toBe(11);
+    expect(calculateExpGainAmount(10, 2, 0.1)).toBe(33);
+    expect(calculateExpGainAmount(10, 0.5, 0.1)).toBe(17);
+
+    expect(formatPlayerLevel(1)).toBe("LV 1");
+    expect(formatPlayerLevel(100)).toBe("LV 100");
+    expect(formatPlayerLevel(101)).toBe("LV 100 +1");
+    expect(formatPlayerLevel(125, true)).toBe("LV 100 +25 MAX");
   });
 
   it("restricts passive cards to at most 1 per roll unless active skills are exhausted", () => {
@@ -1020,6 +1064,30 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     }
   });
 
+  describe("pickWeightedIndex", () => {
+    it("selects indices proportionally to weights (e.g. 3/11, 5/11, 3/11)", () => {
+      const weights = [3, 5, 3];
+      expect(pickWeightedIndex(weights, 0)).toBe(0);
+      expect(pickWeightedIndex(weights, 3 / 11 - 1e-9)).toBe(0);
+      expect(pickWeightedIndex(weights, 3 / 11)).toBe(1);
+      expect(pickWeightedIndex(weights, 8 / 11 - 1e-9)).toBe(1);
+      expect(pickWeightedIndex(weights, 8 / 11)).toBe(2);
+      expect(pickWeightedIndex(weights, 0.999999)).toBe(2);
+      expect(pickWeightedIndex(weights, 1)).toBe(2);
+    });
+
+    it("ignores non-positive weights", () => {
+      expect(pickWeightedIndex([3, 0, 8], 3 / 11)).toBe(2);
+    });
+
+    it("returns -1 for empty array and falls back uniformly when total weight is 0", () => {
+      expect(pickWeightedIndex([], 0.5)).toBe(-1);
+      expect(pickWeightedIndex([0, 0, 0], 0)).toBe(0);
+      expect(pickWeightedIndex([0, 0, 0], 0.5)).toBe(1);
+      expect(pickWeightedIndex([0, 0, 0], 1)).toBe(2);
+    });
+  });
+
   describe("calculateDamageNumberDuration", () => {
     it("keeps full duration at level 1", () => {
       expect(calculateDamageNumberDuration(600, 1)).toBe(600);
@@ -1035,6 +1103,74 @@ describe("GĐ6 power-up buff & 6 ships mapping", () => {
     it("caps reduction at 30%", () => {
       expect(calculateDamageNumberDuration(600, 60)).toBe(420);
       expect(calculateDamageNumberDuration(600, 100)).toBe(420);
+    });
+  });
+
+  describe("new skills (magneticWave, voidRift, overclock, shield)", () => {
+    it("resolves magneticWave bloom and oppositePolarity stats accurately", () => {
+      const bloom = resolveSkillStats(SKILL_SPECS.magneticWave, {
+        level: 7,
+        chosenAttrs: { 7: "bloom" },
+        dualPicks: {}
+      });
+      expect(bloom.damageMultiplier).toBeCloseTo(4.2 * 2, 6);
+      expect(bloom.sizeMul).toBeCloseTo(1 + 0.15 + 0.2 - 0.25, 6);
+      expect(bloom.cooldownMs).toBeCloseTo(5.5 * (1 - cdrFromRaw(0.25)) * 2 * 1000, 3);
+
+      const polarity = resolveSkillStats(SKILL_SPECS.magneticWave, {
+        level: 7,
+        chosenAttrs: { 7: "oppositePolarity" },
+        dualPicks: {}
+      });
+      expect(polarity.damageMultiplier).toBeCloseTo(4.2 * 2 * 0.8, 6);
+    });
+
+    it("resolves voidRift fracture scaling linearly by quantity", () => {
+      const fracture = resolveSkillStats(SKILL_SPECS.voidRift, {
+        level: 7,
+        chosenAttrs: { 7: "fracture" },
+        dualPicks: {}
+      });
+      expect(fracture.quantity).toBe(3);
+      expect(fracture.damageMultiplier).toBeCloseTo(1.7 * 2 * 2, 6);
+      expect(fracture.sizeMul).toBeCloseTo(1.2 * (1 + 0.3 * 3), 6);
+      expect(fracture.cooldownMs).toBeCloseTo(10000, 3);
+    });
+
+    it("calculates overclock bonus and duration with shortBurst and overheat", () => {
+      const lv1: OwnedSkillState = { level: 1, chosenAttrs: {}, dualPicks: {} };
+      const lv5: OwnedSkillState = { level: 5, chosenAttrs: {}, dualPicks: {} };
+      const overheat: OwnedSkillState = { level: 6, chosenAttrs: { 6: "overheat" }, dualPicks: {} };
+      expect(calculateOverclockDamageBonus(lv1)).toBeCloseTo(0.2, 6);
+      expect(calculateOverclockDamageBonus(lv5)).toBeCloseTo(0.36, 6);
+      expect(calculateOverclockDamageBonus(overheat)).toBeCloseTo(0.72, 6);
+
+      const shortBurst = resolveSkillStats(SKILL_SPECS.overclock, {
+        level: 6,
+        chosenAttrs: { 6: "shortBurst" },
+        dualPicks: {}
+      });
+      expect(shortBurst.durationMul).toBeCloseTo(1.1, 6);
+      expect(shortBurst.cooldownMs).toBeCloseTo(20 * (1 - cdrFromRaw(0.6)) * 1000, 3);
+    });
+
+    it("calculates shield layer specs and cooldowns", () => {
+      expect(calculateShieldLayerSpec(new Set())).toEqual({ maxLayers: 1, rechargeLayers: 1 });
+      expect(calculateShieldLayerSpec(new Set(["regenerate"]))).toEqual({
+        maxLayers: 2,
+        rechargeLayers: 2
+      });
+      expect(calculateShieldLayerSpec(new Set(["multiLayer"]))).toEqual({
+        maxLayers: 3,
+        rechargeLayers: 1
+      });
+
+      const barrier = resolveSkillStats(SKILL_SPECS.shield, {
+        level: 5,
+        chosenAttrs: { 5: "barrier" },
+        dualPicks: {}
+      });
+      expect(barrier.cooldownMs).toBeCloseTo(45 * (1 - cdrFromRaw(0.4)) * 1000, 3);
     });
   });
 });

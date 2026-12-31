@@ -491,12 +491,12 @@ export class ArcaneBeamSkill implements SkillBehavior {
               ? cfg.DISINTEGRATION_COLOR
               : cfg.BASE_COLOR;
 
-      const outerW = beam.halfWidth * 2.2 * pulse;
-      const midW = beam.halfWidth * 1.15 * pulse;
-      const coreW = Math.max(3, Math.min(beam.halfWidth * 0.6, cfg.CORE_HALF_WIDTH_PX * 2)) * pulse;
+      const outerW = beam.halfWidth * 1.65 * pulse;
+      const midW = beam.halfWidth * 0.9 * pulse;
+      const coreW = Math.max(2, Math.min(beam.halfWidth * 0.45, cfg.CORE_HALF_WIDTH_PX * 2)) * pulse;
 
       // Vẽ 3 lớp đường cộng sáng: hào quang ngoài -> thân neon -> lõi trắng sáng.
-      g.lineStyle(outerW, color, 0.24 * fade);
+      g.lineStyle(outerW, color, 0.2 * fade);
       g.beginPath();
       g.moveTo(beam.ptsX[0], beam.ptsY[0]);
       for (let s = 1; s <= beam.segCount; s++) g.lineTo(beam.ptsX[s], beam.ptsY[s]);
@@ -515,17 +515,17 @@ export class ArcaneBeamSkill implements SkillBehavior {
       g.strokePath();
 
       // Điểm lóe tại nòng phát và các điểm nảy rìa màn hình.
-      g.fillStyle(color, 0.48 * fade);
-      g.fillCircle(beam.ptsX[0], beam.ptsY[0], beam.halfWidth * 1.15 * pulse);
-      g.fillStyle(0xffffff, 0.92 * fade);
-      g.fillCircle(beam.ptsX[0], beam.ptsY[0], beam.halfWidth * 0.48 * pulse);
+      g.fillStyle(color, 0.44 * fade);
+      g.fillCircle(beam.ptsX[0], beam.ptsY[0], beam.halfWidth * 0.95 * pulse);
+      g.fillStyle(0xffffff, 0.9 * fade);
+      g.fillCircle(beam.ptsX[0], beam.ptsY[0], beam.halfWidth * 0.38 * pulse);
 
       if (beam.maxBounces > 0) {
         for (let s = 1; s < beam.segCount; s++) {
-          g.fillStyle(color, 0.55 * fade);
-          g.fillCircle(beam.ptsX[s], beam.ptsY[s], beam.halfWidth * 0.95);
-          g.fillStyle(0xffffff, 0.9 * fade);
-          g.fillCircle(beam.ptsX[s], beam.ptsY[s], beam.halfWidth * 0.36);
+          g.fillStyle(color, 0.5 * fade);
+          g.fillCircle(beam.ptsX[s], beam.ptsY[s], beam.halfWidth * 0.8);
+          g.fillStyle(0xffffff, 0.88 * fade);
+          g.fillCircle(beam.ptsX[s], beam.ptsY[s], beam.halfWidth * 0.3);
         }
       }
     }

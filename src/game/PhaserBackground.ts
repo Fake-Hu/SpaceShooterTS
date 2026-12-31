@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { GAME_CONFIG } from "../config";
 import type { StageId } from "../types";
 
 interface StarItem {
@@ -84,6 +85,13 @@ export class PhaserBackground {
   private stars: StarItem[] = [];
   private starlightRibbons: StarlightRibbonItem[] = [];
   private shootingStar: ShootingStarState;
+  private readonly playDimOverlay: Phaser.GameObjects.Rectangle;
+
+  private bandBaseX = 0;
+  private bandBaseY = 0;
+  private parallaxX = 0;
+  private parallaxY = 0;
+  private playDimAlpha = 0;
 
   private nextNebulaTimer = 0;
   private nextPlanetTimer = 0;
@@ -95,6 +103,12 @@ export class PhaserBackground {
     this.height = height;
 
     this.bandContainer = scene.add.container(width * 0.5, height * 0.5).setDepth(-15);
+    this.playDimOverlay = scene.add
+      .rectangle(width * 0.5, height * 0.5, width, height, GAME_CONFIG.JUICE.BG_COLOR, 1)
+      .setScrollFactor(0)
+      .setDepth(-10)
+      .setAlpha(0)
+      .setVisible(false);
 
     const ssSprite = scene.add.image(-100, -100, "bg_shooting_star").setDepth(-11).setVisible(false);
     this.shootingStar = {
@@ -153,6 +167,7 @@ export class PhaserBackground {
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
+    this.playDimOverlay.setPosition(width * 0.5, height * 0.5).setSize(width, height);
   }
 
   private rand(min: number, max: number): number {
@@ -201,10 +216,13 @@ export class PhaserBackground {
     const palettes = isStage2 ? STAGE_2_BAND_PALETTES : BAND_PALETTES;
     const palette = palettes[Math.floor(Math.random() * palettes.length)];
     const bandWidth = isStage2 ? this.rand(135, 195) : this.rand(110, 165);
-    this.bandContainer.setPosition(
-      isStage2 ? this.width * 0.5 : this.rand(this.width * 0.25, this.width * 0.75),
-      this.height * 0.5
-    );
+    this.bandBaseX = isStage2 ? this.width * 0.5 : this.rand(this.width * 0.25, this.width * 0.75);
+    this.bandBaseY = this.height * 0.5;
+    this.parallaxX = 0;
+    this.parallaxY = 0;
+    this.bandContainer.setPosition(this.bandBaseX, this.bandBaseY);
+    this.playDimAlpha = 0;
+    this.playDimOverlay.setAlpha(0).setVisible(false);
     const s2Angle = Math.random() < 0.5 ? this.rand(0.68, 0.92) : this.rand(-0.92, -0.68);
     this.bandContainer.setRotation(isStage2 ? s2Angle : this.rand(-0.55, 0.55));
 
@@ -408,10 +426,50 @@ export class PhaserBackground {
     }
   }
 
-  update(dtFactor: number, shouldMove: boolean): void {
-    if (!shouldMove) return;
+  update(dtFactor: number, shouldMove: boolean, playerNormX = 0.5, playerNormY = 0.5): void {
+    const dimCfg = GAME_CONFIG.JUICE.BACKGROUND_PLAY_DIM;
+    const dtSec = (dtFactor * GAME_CONFIG.PHYSICS.FRAME_MS) / 1000;
+    const targetDim = shouldMove ? dimCfg.PLAY_DIM_ALPHA : 0;
+    if (this.playDimAlpha !== targetDim) {
+      const k = 1 - Math.exp(-dimCfg.TRANSITION_SPEED * dtSec);
+      this.playDimAlpha += (targetDim - this.playDimAlpha) * k;
+      if (Math.abs(targetDim - this.playDimAlpha) < 0.004) {
+        this.playDimAlpha = targetDim;
+      }
+      this.playDimOverlay.setAlpha(this.playDimAlpha).setVisible(this.playDimAlpha > 0.004);
+    }
+
+    if (!shouldMove) {
+      if (this.parallaxX !== 0 || this.parallaxY !== 0) {
+        const k = 1 - Math.exp(-dimCfg.PARALLAX_SMOOTH * dtSec);
+        this.parallaxX *= 1 - k;
+        this.parallaxY *= 1 - k;
+        if (Math.abs(this.parallaxX) < 0.05) this.parallaxX = 0;
+        if (Math.abs(this.parallaxY) < 0.05) this.parallaxY = 0;
+        this.bandContainer.setPosition(
+          this.bandBaseX + this.parallaxX * 0.45,
+          this.bandBaseY + this.parallaxY * 0.45
+        );
+      }
+      return;
+    }
 
     const isStage2 = this.stageId === "drifting_starlight";
+
+    // Parallax nhẹ theo vị trí tàu người chơi (chỉ trong trận)
+    const prevPx = this.parallaxX;
+    const prevPy = this.parallaxY;
+    const targetPx = (0.5 - playerNormX) * dimCfg.PARALLAX_MAX_X;
+    const targetPy = (0.5 - playerNormY) * dimCfg.PARALLAX_MAX_Y;
+    const pBlend = 1 - Math.exp(-dimCfg.PARALLAX_SMOOTH * dtSec);
+    this.parallaxX += (targetPx - this.parallaxX) * pBlend;
+    this.parallaxY += (targetPy - this.parallaxY) * pBlend;
+    const dpX = this.parallaxX - prevPx;
+    const dpY = this.parallaxY - prevPy;
+    this.bandContainer.setPosition(
+      this.bandBaseX + this.parallaxX * 0.45,
+      this.bandBaseY + this.parallaxY * 0.45
+    );
 
     // Micro stars twinkle
     for (const ms of this.microStars) {
@@ -438,8 +496,8 @@ export class PhaserBackground {
     for (let i = 0; i < this.nebulae.length; i++) {
       const neb = this.nebulae[i];
       if (!neb.active) continue;
-      neb.sprite.x += neb.speedX * dtFactor;
-      neb.sprite.y += neb.speedY * dtFactor;
+      neb.sprite.x += neb.speedX * dtFactor + dpX * 0.65;
+      neb.sprite.y += neb.speedY * dtFactor + dpY * 0.65;
       if (neb.sprite.y - neb.boundH > this.height + 50 || neb.sprite.x + neb.boundH < -60) {
         neb.active = false;
         neb.sprite.setVisible(false);
@@ -458,8 +516,8 @@ export class PhaserBackground {
     for (let i = 0; i < this.planets.length; i++) {
       const p = this.planets[i];
       if (!p.active) continue;
-      p.sprite.x += p.speedX * dtFactor;
-      p.sprite.y += p.speedY * dtFactor;
+      p.sprite.x += p.speedX * dtFactor + dpX * 0.85;
+      p.sprite.y += p.speedY * dtFactor + dpY * 0.85;
       if (p.sprite.y - p.boundR - 40 > this.height || p.sprite.x + p.boundR + 40 < -60) {
         p.active = false;
         p.sprite.setVisible(false);
@@ -475,9 +533,10 @@ export class PhaserBackground {
 
     // Parallax stars
     for (const star of this.stars) {
-      star.sprite.x += star.speedX * dtFactor;
-      star.sprite.y += star.speedY * dtFactor;
+      star.sprite.x += star.speedX * dtFactor + dpX * 1.15;
+      star.sprite.y += star.speedY * dtFactor + dpY * 1.15;
       if (star.sprite.x < -8) star.sprite.x = this.width + 8;
+      else if (star.sprite.x > this.width + 8) star.sprite.x = -8;
       if (star.sprite.y > this.height + 4) {
         star.sprite.y = -4;
         star.sprite.x = Math.random() * this.width;

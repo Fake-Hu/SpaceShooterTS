@@ -95,7 +95,13 @@ export type ShipId =
   | "bomber"
   | "lumina";
 
-export type PowerUpKind = "heal" | "atkBoost" | "invincible";
+export type PowerUpKind =
+  | "heal"
+  | "cdrBoost"
+  | "atkBoost"
+  | "critBoost"
+  | "expBoost"
+  | "invincible";
 
 // GĐ4 (ROGUELITE_PLAN §8, §9): Hạt EXP, cấp độ và khung thẻ kỹ năng.
 export type ExpOrbSize = "small" | "medium" | "large";
@@ -114,7 +120,11 @@ export type SkillId =
   | "scorchFlame"
   | "arcaneBeam"
   | "satellite"
-  | "emField";
+  | "emField"
+  | "magneticWave"
+  | "voidRift"
+  | "overclock"
+  | "shield";
 
 export type PassiveSkillId =
   | "attack_up"
@@ -126,6 +136,22 @@ export type PassiveSkillId =
 
 export interface PassiveSkillSpec {
   id: PassiveSkillId;
+  name: string;
+  desc: string;
+  maxLevel: number;
+  perLevelText: string;
+}
+
+export type OverlevelPassiveId =
+  | "ol_attack_up"
+  | "ol_crit_chance_up"
+  | "ol_max_hp_up"
+  | "ol_crit_damage_up"
+  | "ol_dodge_up"
+  | "ol_cooldown_reduction";
+
+export interface OverlevelPassiveSpec {
+  id: OverlevelPassiveId;
   name: string;
   desc: string;
   maxLevel: number;
@@ -192,6 +218,7 @@ export interface SkillLevelChoice {
   kind: "upgrade" | "new" | "milestone" | "dualChoice" | "passive";
   skillId?: SkillId;
   passiveId?: PassiveSkillId;
+  overlevelPassiveId?: OverlevelPassiveId;
   title: string;
   subtitle: string;
   desc: string;
@@ -199,6 +226,7 @@ export interface SkillLevelChoice {
   nextLevel: number;
   isMilestone: boolean;
   isPassive?: boolean;
+  isOverlevel?: boolean;
   dualOptions?: readonly SkillAttrOption[];
   attrChoices?: readonly SkillAttrOption[];
 }
@@ -296,6 +324,8 @@ export interface OwnedSkillSummary {
   damageMultiplier: number;
   quantity: number;
   cooldownSec: number;
+  totalDamage: number;
+  utilityMeta?: string;
   chosenAttrNames: string[];
   dualPickLabels: string[];
 }
@@ -316,16 +346,34 @@ export interface RunSnapshot {
   effectiveExpEfficiency: number;
   effectiveAtk: number;
   addedAtk: number;
-  atkBoostActive: boolean;
+  effectiveDamageBonus: number;
+  effectiveCritChance: number;
+  effectiveCritDamage: number;
   atkBoostRemainingSec: number;
+  cdrBoostRemainingSec: number;
+  critBoostRemainingSec: number;
+  expBoostRemainingSec: number;
   invincibleRemainingSec: number;
+  overclockRemainingSec: number;
+  overclockDamageBonus: number;
+  shieldLayers: number;
+  shieldMaxLayers: number;
+  barrierRemainingSec: number;
   sharedCdrRaw: number;
   effectiveSharedCdrRaw: number;
   devGodMode: boolean;
   devNoLevelUp: boolean;
+  totalSkillDamage: number;
   skills: OwnedSkillSummary[];
   passives: Array<{
     id: PassiveSkillId;
+    name: string;
+    level: number;
+    maxLevel: number;
+    desc: string;
+  }>;
+  overlevelPassives: Array<{
+    id: OverlevelPassiveId;
     name: string;
     level: number;
     maxLevel: number;

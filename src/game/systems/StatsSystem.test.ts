@@ -87,4 +87,24 @@ describe("StatsSystem", () => {
     expect(system.getEffectiveExpEfficiency(4)).toBeCloseTo(2.25, 6);
     expect(system.getEffectiveExpEfficiency(5)).toBeCloseTo(0.25, 6);
   });
+
+  it("applies and clears overclock boosts cleanly", () => {
+    const system = new StatsSystem();
+    expect(system.setOverclockBoost(0.36, 0.4, 0.15)).toBe(true);
+    expect(system.getEffectiveDamageBonus()).toBeCloseTo(0.36, 6);
+    expect(system.getEffectiveAtk()).toBeCloseTo(140, 6);
+    expect(system.getEffectiveSharedCdrRaw()).toBeCloseTo(0.15, 6);
+    // 1.0 * 140 * 1.36 = 190.4 -> 190
+    expect(system.rollDamage(1, 0.99)).toBe(190);
+
+    expect(system.setOverclockBoost(0.2, 0, 0.15)).toBe(false);
+    expect(system.setOverclockBoost(0, 0, 0)).toBe(true);
+    expect(system.getEffectiveDamageBonus()).toBe(0);
+    expect(system.getEffectiveAtk()).toBe(100);
+    expect(system.getEffectiveSharedCdrRaw()).toBe(0);
+
+    system.setOverclockBoost(0.72, 0, 0);
+    system.reset();
+    expect(system.getEffectiveDamageBonus()).toBe(0);
+  });
 });

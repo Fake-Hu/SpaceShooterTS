@@ -49,7 +49,11 @@ export const SKILL_IDS: readonly SkillId[] = [
   "scorchFlame",
   "arcaneBeam",
   "satellite",
-  "emField"
+  "emField",
+  "magneticWave",
+  "voidRift",
+  "overclock",
+  "shield"
 ];
 
 export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
@@ -719,9 +723,9 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
   arcaneBeam: {
     id: "arcaneBeam",
     name: "Tia Bí Ẩn",
-    summary: "Bắn tia laser xuyên mọi kẻ địch phía trước gây sát thương định kỳ (70% Atk, thời lượng 1s, hồi chiêu 3,5s).",
+    summary: "Bắn tia laser xuyên mọi kẻ địch phía trước gây sát thương định kỳ (55% Atk, thời lượng 1s, hồi chiêu 3,5s).",
     maxLevel: 7,
-    baseDamageMul: 0.7,
+    baseDamageMul: 0.55,
     baseCooldownSec: 3.5,
     baseQuantity: 1,
     milestoneLevels: [7],
@@ -774,10 +778,10 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
   satellite: {
     id: "satellite",
     name: "Vệ Tinh",
-    summary: "Triệu hồi vệ tinh bay ngang 1/3 trên màn hình xuyên kẻ địch (180% Atk, hồi chiêu 3s).",
+    summary: "Triệu hồi vệ tinh bay ngang 1/3 trên màn hình xuyên kẻ địch (180% Atk, hồi chiêu 6s).",
     maxLevel: 7,
     baseDamageMul: 1.8,
-    baseCooldownSec: 3.0,
+    baseCooldownSec: 6,
     baseQuantity: 1,
     milestoneLevels: [7],
     levels: {
@@ -792,12 +796,13 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "antigravity",
             name: "Phản Trọng Lực",
-            desc: "Vệ tinh bay lặp (loop) 3 lần; Hồi chiêu +25%.",
+            desc: "Vệ tinh bay lặp (loop) 3 lần; Hồi chiêu +35%, Sát thương −25%.",
             lines: [
               { text: "Vệ tinh vòng lặp cùng chiều tổng cộng 3 lượt", tone: "mechanic" },
-              { text: "Hồi chiêu +25% (chậm hơn)", tone: "debuff" }
+              { text: "Hồi chiêu +35% (chậm hơn)", tone: "debuff" },
+              { text: "Sát thương thuộc tính −25%", tone: "debuff" }
             ],
-            effect: { cooldownSlow: 0.25 }
+            effect: { cooldownSlow: 0.35, damageBonus: -0.25 }
           },
           {
             id: "spaceRock",
@@ -813,13 +818,14 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "nova",
             name: "Tân Tinh",
-            desc: "Hợp nhất thành 1 khối cầu gây sát thương mỗi 0,3s; Sát thương và Kích cỡ +70% mỗi số lượng, Tốc độ −40%.",
+            desc: "Hợp nhất thành 1 khối cầu gây sát thương mỗi 0,3s; Sát thương và Kích cỡ +80% mỗi số lượng, Tốc độ −30%, Hồi chiêu +100%.",
             lines: [
               { text: "Hợp nhất toàn bộ thành 1 khối cầu gây sát thương mỗi 0,3s", tone: "mechanic" },
-              { text: "Sát thương và Kích cỡ ×(1 + 0,7 × số lượng Vệ Tinh)", tone: "buff" },
-              { text: "Tốc độ bay −40%", tone: "debuff" }
+              { text: "Sát thương và Kích cỡ ×(1 + 0,8 × số lượng Vệ Tinh)", tone: "buff" },
+              { text: "Tốc độ bay −30%", tone: "debuff" },
+              { text: "Hồi chiêu +100% (chậm hơn)", tone: "debuff" }
             ],
-            effect: { speedBonus: -0.4 }
+            effect: { speedBonus: -0.3, cooldownSlow: 1 }
           }
         ]
       }
@@ -829,9 +835,9 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
   emField: {
     id: "emField",
     name: "Vùng Điện Từ",
-    summary: "Tạo một vòng điện cố định quanh tàu gây sát thương định kỳ mỗi 0,25s (35% Atk).",
+    summary: "Tạo một vòng điện cố định quanh tàu gây sát thương định kỳ mỗi 0,15s (65% Atk).",
     maxLevel: 7,
-    baseDamageMul: 0.35,
+    baseDamageMul: 0.65,
     baseCooldownSec: 0,
     baseQuantity: 1,
     milestoneLevels: [7],
@@ -847,33 +853,234 @@ export const SKILL_SPECS: Record<SkillId, SkillSpec> = {
           {
             id: "highVoltageWave",
             name: "Sóng Cao Áp",
-            desc: "Kích hoạt định kỳ 3s, hồi chiêu 2s; Sát thương ×2, Kích cỡ +35%.",
+            desc: "Kích hoạt định kỳ 3s, hồi chiêu 2s; Sát thương ×2,5, Kích cỡ +35%.",
             lines: [
               { text: "Kích hoạt định kỳ 3s, sau đó hồi chiêu 2s", tone: "mechanic" },
-              { text: "Hệ số sát thương ×2", tone: "buff" },
+              { text: "Hệ số sát thương ×2,5", tone: "buff" },
               { text: "Kích cỡ +35%", tone: "buff" }
             ],
-            effect: { damageFactor: 2, sizeBonus: 0.35, cooldownAddSec: 2 }
+            effect: { damageFactor: 2.5, sizeBonus: 0.35, cooldownAddSec: 2 }
           },
           {
             id: "emp",
             name: "EMP",
-            desc: "Làm choáng kẻ địch 0,5s sau mỗi 4 lần nhận sát thương; Giãn cách sát thương −15%.",
+            desc: "Làm choáng kẻ địch 0,5s sau mỗi 6 lần nhận sát thương; Giãn cách sát thương −15%.",
             lines: [
-              { text: "Làm choáng kẻ địch 0,5s sau mỗi 4 lần trúng đòn", tone: "mechanic" },
+              { text: "Làm choáng kẻ địch 0,5s sau mỗi 6 lần trúng đòn", tone: "mechanic" },
               { text: "Giãn cách sát thương −15%", tone: "buff" }
             ]
           },
           {
             id: "monarch",
             name: "Nhà Vua",
-            desc: "Vùng điện từ gây sát thương một lần duy nhất mỗi kẻ địch; Sát thương ×5, Kích cỡ +20%.",
+            desc: "Vùng điện từ gây sát thương một lần duy nhất mỗi kẻ địch; Sát thương ×10, Kích cỡ +20%.",
             lines: [
               { text: "Chỉ gây sát thương một lần duy nhất mỗi kẻ địch", tone: "mechanic" },
-              { text: "Hệ số sát thương ×5", tone: "buff" },
+              { text: "Hệ số sát thương ×10", tone: "buff" },
               { text: "Kích cỡ +20%", tone: "buff" }
             ],
-            effect: { damageFactor: 5, sizeBonus: 0.2 }
+            effect: { damageFactor: 10, sizeBonus: 0.2 }
+          }
+        ]
+      }
+    }
+  },
+
+  magneticWave: {
+    id: "magneticWave",
+    name: "Sóng Từ Trường",
+    summary: "Tạo ra vụ nổ sóng từ trường quanh tàu (420% Atk, hồi chiêu 5,5s).",
+    maxLevel: 7,
+    baseDamageMul: 4.2,
+    baseCooldownSec: 5.5,
+    baseQuantity: 1,
+    milestoneLevels: [7],
+    levels: {
+      2: { desc: "Kích cỡ +15%", effect: { sizeBonus: 0.15 } },
+      3: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      4: { desc: "Hồi chiêu −25%", effect: { cdrRaw: 0.25 } },
+      5: { desc: "Kích cỡ +20%", effect: { sizeBonus: 0.2 } },
+      6: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      7: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "frostBlast",
+            name: "Vụ Nổ Băng",
+            desc: "Đóng băng kẻ địch trúng đòn 1,5s.",
+            lines: [{ text: "Đóng băng kẻ địch trúng đòn trong 1,5s", tone: "mechanic" }]
+          },
+          {
+            id: "bloom",
+            name: "Bung Toả",
+            desc: "Nổ 3 lần liên tiếp, sát thương và kích cỡ tăng tuyến tính +50% mỗi vụ nổ; Kích thước −25%, Hồi chiêu ×2.",
+            lines: [
+              { text: "Nổ 3 lần liên tiếp, sát thương và kích cỡ ×1 → ×1,5 → ×2", tone: "mechanic" },
+              { text: "Kích cỡ cơ bản −25%", tone: "debuff" },
+              { text: "Hồi chiêu +100% (chậm hơn)", tone: "debuff" }
+            ],
+            effect: { sizeBonus: -0.25, cooldownSlow: 1.0 }
+          },
+          {
+            id: "oppositePolarity",
+            name: "Trái Cực",
+            desc: "Đẩy lùi mọi kẻ địch trúng đòn ra một khoảng nhỏ; Sát thương −20%.",
+            lines: [
+              { text: "Đẩy lùi kẻ địch trúng vụ nổ ra xa tàu", tone: "mechanic" },
+              { text: "Sát thương thuộc tính −20%", tone: "debuff" }
+            ],
+            effect: { damageBonus: -0.2 }
+          }
+        ]
+      }
+    }
+  },
+
+  voidRift: {
+    id: "voidRift",
+    name: "Hố Không Gian",
+    summary: "Triệu hồi hố không gian tại vị trí kẻ địch gây sát thương mỗi 0,25s trong 6s (170% Atk, hồi chiêu 5s).",
+    maxLevel: 7,
+    baseDamageMul: 1.7,
+    baseCooldownSec: 5,
+    baseQuantity: 1,
+    milestoneLevels: [7],
+    levels: {
+      2: { desc: "Số lượng +1", effect: { quantityAdd: 1 } },
+      3: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      4: { desc: "Kích cỡ +20%", effect: { sizeBonus: 0.2 } },
+      5: { desc: "Số lượng +1", effect: { quantityAdd: 1 } },
+      6: { desc: "Sát thương +50%", effect: { damageBonus: 0.5 } },
+      7: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "collapse",
+            name: "Sụp Đổ",
+            desc: "Mỗi giây tồn tại của Hố Không Gian +20% sát thương.",
+            lines: [{ text: "Mỗi giây tồn tại cộng thêm +20% sát thương (tuyến tính)", tone: "buff" }]
+          },
+          {
+            id: "devour",
+            name: "Nuốt Chửng",
+            desc: "Giảm 25% tốc độ cho kẻ địch trong vùng; Kích cỡ +15%.",
+            lines: [
+              { text: "Giảm 25% tốc độ di chuyển của kẻ địch trong vùng", tone: "mechanic" },
+              { text: "Kích cỡ +15%", tone: "buff" }
+            ],
+            effect: { sizeBonus: 0.15 }
+          },
+          {
+            id: "fracture",
+            name: "Nứt Vỡ",
+            desc: "Hợp nhất các Hố Không Gian thành duy nhất; Kích cỡ +30% mỗi Số lượng, Sát thương ×2, Hồi chiêu ×2.",
+            lines: [
+              { text: "Hợp nhất toàn bộ thành 1 Hố Không Gian duy nhất", tone: "mechanic" },
+              { text: "Kích cỡ ×(1 + 0,3 × số lượng Hố Không Gian)", tone: "buff" },
+              { text: "Hệ số sát thương ×2", tone: "buff" },
+              { text: "Hồi chiêu +100% (chậm hơn)", tone: "debuff" }
+            ],
+            effect: { damageFactor: 2, cooldownSlow: 1.0 }
+          }
+        ]
+      }
+    }
+  },
+
+  overclock: {
+    id: "overclock",
+    name: "Ép Xung",
+    summary: "Tăng +20% chỉ số Tăng sát thương thô trong 5s (hồi chiêu 20s).",
+    maxLevel: 6,
+    baseDamageMul: 0,
+    baseCooldownSec: 20,
+    baseQuantity: 1,
+    milestoneLevels: [6],
+    levels: {
+      2: { desc: "Chỉ số tăng +4%, Thời lượng +15%", effect: { durationBonus: 0.15 } },
+      3: { desc: "Chỉ số tăng +4%, Thời lượng +15%", effect: { durationBonus: 0.15 } },
+      4: { desc: "Chỉ số tăng +4%, Thời lượng +15%", effect: { durationBonus: 0.15 } },
+      5: { desc: "Chỉ số tăng +4%, Thời lượng +15%", effect: { durationBonus: 0.15 } },
+      6: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "algorithm",
+            name: "Thuật Toán",
+            desc: "Giảm hồi chiêu 15% khi Ép Xung đang hoạt động; Hồi chiêu −15%.",
+            lines: [
+              { text: "Cộng +15% giảm hồi chiêu chung khi đang hoạt động", tone: "buff" },
+              { text: "Giảm hồi chiêu 15%", tone: "buff" }
+            ],
+            effect: { cdrRaw: 0.15 }
+          },
+          {
+            id: "shortBurst",
+            name: "Bùng Nổ Ngắn",
+            desc: "Tăng tấn công 40% khi Ép Xung hoạt động; Hồi chiêu −60%, Thời lượng −50%.",
+            lines: [
+              { text: "Cộng +40% Tấn công khi Ép Xung đang hoạt động", tone: "buff" },
+              { text: "Giảm hồi chiêu 60%", tone: "buff" },
+              { text: "Thời lượng −50%", tone: "debuff" }
+            ],
+            effect: { cdrRaw: 0.6, durationBonus: -0.5 }
+          },
+          {
+            id: "overheat",
+            name: "Quá Nhiệt",
+            desc: "×2 Chỉ số tăng; Hồi chiêu +40%.",
+            lines: [
+              { text: "Nhân đôi lượng Tăng sát thương thô từ Ép Xung", tone: "buff" },
+              { text: "Hồi chiêu +40% (chậm hơn)", tone: "debuff" }
+            ],
+            effect: { cooldownSlow: 0.4 }
+          }
+        ]
+      }
+    }
+  },
+
+  shield: {
+    id: "shield",
+    name: "Khiên",
+    summary: "Chặn 100% sát thương của 1 đòn đánh (tự nạp lại sau 45s).",
+    maxLevel: 5,
+    baseDamageMul: 0,
+    baseCooldownSec: 45,
+    baseQuantity: 1,
+    milestoneLevels: [5],
+    levels: {
+      2: { desc: "Hồi chiêu −10%", effect: { cdrRaw: 0.1 } },
+      3: { desc: "Hồi chiêu −10%", effect: { cdrRaw: 0.1 } },
+      4: { desc: "Hồi chiêu −10%", effect: { cdrRaw: 0.1 } },
+      5: {
+        desc: "Mở khóa chọn 1 trong 3 thuộc tính đột phá.",
+        milestoneAttrs: [
+          {
+            id: "barrier",
+            name: "Rào Cản",
+            desc: "Khi khiên vỡ, nhận 4s bất tử; Hồi chiêu −10%.",
+            lines: [
+              { text: "Khi khiên vỡ nhận 4s bất tử", tone: "mechanic" },
+              { text: "Giảm hồi chiêu 10%", tone: "buff" }
+            ],
+            effect: { cdrRaw: 0.1 }
+          },
+          {
+            id: "regenerate",
+            name: "Tái Tạo",
+            desc: "Số lớp khiên +1, số lớp mỗi lần tái tạo +1; Hồi chiêu +35%.",
+            lines: [
+              { text: "Tăng tối đa thêm +1 lớp và mỗi lần nạp +1 lớp khiên", tone: "buff" },
+              { text: "Hồi chiêu +35% (chậm hơn)", tone: "debuff" }
+            ],
+            effect: { cooldownSlow: 0.35 }
+          },
+          {
+            id: "multiLayer",
+            name: "Đa Tầng",
+            desc: "Tăng số lớp khiên tối đa có thể tích trữ thêm +2 lớp.",
+            lines: [{ text: "Tích trữ tối đa thêm +2 lớp khiên", tone: "buff" }]
           }
         ]
       }

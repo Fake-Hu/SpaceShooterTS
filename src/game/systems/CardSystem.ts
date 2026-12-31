@@ -1,15 +1,21 @@
 import { GAME_CONFIG } from "../../config";
-import { PASSIVE_IDS, PASSIVE_SPECS } from "../../data/passives";
+import {
+  OVERLEVEL_PASSIVE_IDS,
+  OVERLEVEL_PASSIVE_SPECS,
+  PASSIVE_IDS,
+  PASSIVE_SPECS
+} from "../../data/passives";
 import { SHIPS } from "../../data/ships";
 import { SKILL_IDS, SKILL_SPECS } from "../../data/skills";
 import type {
+  OverlevelPassiveId,
   OwnedSkillState,
   PassiveSkillId,
   SkillAttrOption,
   SkillId,
   SkillLevelChoice
 } from "../../types";
-import { canPickPassiveCard, expToNextLevel } from "../formulas";
+import { canPickPassiveCard, expToNextLevel, isOverlevel, pickWeightedIndex } from "../formulas";
 import type { GameContext } from "./GameContext";
 
 export type CardApplyResult =
@@ -27,15 +33,9 @@ export type CardApplyResult =
       options: readonly SkillAttrOption[];
     };
 
-function pickRandomFromPool<T>(pool: T[], rng: () => number): T {
-  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
-  const [picked] = pool.splice(idx, 1);
-  return picked;
-}
-
-// GĐ4 (§8, §9): Khung rút thẻ khi lên cấp (3 thẻ không trùng, 35/65 đã có vs mới,
-// gồm cả 6 kỹ năng chủ động và 6 kỹ năng bị động, đánh dấu mốc thuộc tính và xử lý lựa chọn nối tiếp).
-// TẠM THỜI: giảm tỉ lệ phép bị động cho cả nâng cấp và chọn mới cho đến khi thêm toàn bộ kỹ năng.
+// GĐ4 (§8, §9): Khung rút thẻ khi lên cấp (3 thẻ không trùng, 40/60 đã có vs mới,
+// gồm kỹ năng chủ động và bị động, chọn thẻ nâng cấp theo trọng số cấp độ hiện tại, tối đa 1 bị động/lượt,
+// đánh dấu mốc thuộc tính và xử lý lựa chọn nối tiếp).
 export class CardSystem {
   constructor(private readonly ctx: GameContext) {}
 
@@ -48,6 +48,7 @@ export class CardSystem {
     c.pendingCardMode = "cards";
     c.ownedSkills.clear();
     c.ownedPassives.clear();
+    c.ownedOverlevelPassives.clear();
 
     const devGrants = GAME_CONFIG.DEV_GRANT_SKILLS;
     if (devGrants.length === 0) {
@@ -114,7 +115,14 @@ export class CardSystem {
     });
   }
 
-  canOfferCards(): boolean {
+  canOfferCards(forLevel?: number): boolean {
+    if (forLevel !== undefined && isOverlevel(forLevel)) {
+      for (const id of OVERLEVEL_PASSIVE_IDS) {
+        const lvl = this.ctx.ownedOverlevelPassives.get(id) ?? 0;
+        if (lvl < OVERLEVEL_PASSIVE_SPECS[id].maxLevel) return true;
+      }
+      return false;
+    }
     for (const id of SKILL_IDS) {
       const owned = this.ctx.ownedSkills.get(id);
       if (!owned || owned.level < SKILL_SPECS[id].maxLevel) return true;
@@ -126,7 +134,13 @@ export class CardSystem {
     return false;
   }
 
-  rollChoices(rng: () => number = Math.random): SkillLevelChoice[] {
+  rollChoices(
+    rng: () => number = Math.random,
+    forLevel = this.ctx.playerLevel
+  ): SkillLevelChoice[] {
+    if (isOverlevel(forLevel)) {
+      return this.rollOverlevelChoices(rng);
+    }
     const ownedSkillPool: SkillId[] = [];
     const newSkillPool: SkillId[] = [];
     const ownedPassivePool: PassiveSkillId[] = [];
@@ -171,39 +185,34 @@ export class CardSystem {
           ? rng() < ownedChance
           : availableOwnedCount > 0;
 
-      const skillPool = pickOwned ? ownedSkillPool : newSkillPool;
-      const passivePool = canPickPassive ? (pickOwned ? ownedPassivePool : newPassivePool) : [];
-
-      if (skillPool.length === 0 && passivePool.length === 0) {
-        const altSkillPool = pickOwned ? newSkillPool : ownedSkillPool;
-        const altPassivePool = canPickPassive ? (pickOwned ? newPassivePool : ownedPassivePool) : [];
-        if (altSkillPool.length === 0 && altPassivePool.length === 0) break;
-        if (altPassivePool.length === 0 || (!canPickPassive && altSkillPool.length > 0)) {
-          choices.push(this.buildChoice(pickRandomFromPool(altSkillPool, rng)));
-        } else if (altSkillPool.length === 0) {
-          choices.push(this.buildPassiveChoice(pickRandomFromPool(altPassivePool, rng)));
-        } else {
-          const pickPassive =
-            rng() * (altSkillPool.length + altPassivePool.length) < altPassivePool.length;
-          if (pickPassive) {
-            choices.push(this.buildPassiveChoice(pickRandomFromPool(altPassivePool, rng)));
-          } else {
-            choices.push(this.buildChoice(pickRandomFromPool(altSkillPool, rng)));
+      if (pickOwned) {
+        const weights: number[] = [];
+        for (const id of ownedSkillPool) {
+          weights.push(this.ctx.ownedSkills.get(id)?.level ?? 1);
+        }
+        if (canPickPassive) {
+          for (const id of ownedPassivePool) {
+            weights.push(this.ctx.ownedPassives.get(id) ?? 1);
           }
         }
-        continue;
-      }
-
-      if (passivePool.length === 0) {
-        choices.push(this.buildChoice(pickRandomFromPool(skillPool, rng)));
-      } else if (skillPool.length === 0) {
-        choices.push(this.buildPassiveChoice(pickRandomFromPool(passivePool, rng)));
-      } else {
-        const pickPassive = rng() * (skillPool.length + passivePool.length) < passivePool.length;
-        if (pickPassive) {
-          choices.push(this.buildPassiveChoice(pickRandomFromPool(passivePool, rng)));
+        const pickedIdx = pickWeightedIndex(weights, rng());
+        if (pickedIdx < ownedSkillPool.length) {
+          const [skillId] = ownedSkillPool.splice(pickedIdx, 1);
+          choices.push(this.buildChoice(skillId));
         } else {
-          choices.push(this.buildChoice(pickRandomFromPool(skillPool, rng)));
+          const [passiveId] = ownedPassivePool.splice(pickedIdx - ownedSkillPool.length, 1);
+          choices.push(this.buildPassiveChoice(passiveId));
+        }
+      } else {
+        const passiveCount = canPickPassive ? newPassivePool.length : 0;
+        const totalNew = newSkillPool.length + passiveCount;
+        const pickedIdx = Math.min(totalNew - 1, Math.max(0, Math.floor(rng() * totalNew)));
+        if (pickedIdx < newSkillPool.length) {
+          const [skillId] = newSkillPool.splice(pickedIdx, 1);
+          choices.push(this.buildChoice(skillId));
+        } else {
+          const [passiveId] = newPassivePool.splice(pickedIdx - newSkillPool.length, 1);
+          choices.push(this.buildPassiveChoice(passiveId));
         }
       }
     }
@@ -212,6 +221,16 @@ export class CardSystem {
   }
 
   applyChoice(choice: SkillLevelChoice): CardApplyResult {
+    if (choice.isOverlevel && choice.overlevelPassiveId) {
+      const id = choice.overlevelPassiveId;
+      const current = this.ctx.ownedOverlevelPassives.get(id) ?? 0;
+      const nextLevel = Math.min(OVERLEVEL_PASSIVE_SPECS[id].maxLevel, current + 1);
+      this.ctx.ownedOverlevelPassives.set(id, nextLevel);
+      this.applyOverlevelPassiveEffect(id);
+      this.ctx.pendingCardMode = "cards";
+      return { followUp: "none" };
+    }
+
     if (choice.isPassive && choice.passiveId) {
       const current = this.ctx.ownedPassives.get(choice.passiveId) ?? 0;
       const nextLevel = Math.min(PASSIVE_SPECS[choice.passiveId].maxLevel, current + 1);
@@ -299,6 +318,93 @@ export class CardSystem {
         c.stats.sharedCdrRaw += 0.04;
         break;
     }
+  }
+
+  private rollOverlevelChoices(rng: () => number): SkillLevelChoice[] {
+    const ownedPool: OverlevelPassiveId[] = [];
+    const newPool: OverlevelPassiveId[] = [];
+
+    for (const id of OVERLEVEL_PASSIVE_IDS) {
+      const lvl = this.ctx.ownedOverlevelPassives.get(id) ?? 0;
+      if (lvl === 0) {
+        newPool.push(id);
+      } else if (lvl < OVERLEVEL_PASSIVE_SPECS[id].maxLevel) {
+        ownedPool.push(id);
+      }
+    }
+
+    const targetCount = GAME_CONFIG.CARDS.CHOICES_PER_LEVEL;
+    const ownedChance = GAME_CONFIG.CARDS.OWNED_ROLL_CHANCE;
+    const choices: SkillLevelChoice[] = [];
+
+    while (choices.length < targetCount) {
+      if (ownedPool.length === 0 && newPool.length === 0) break;
+      const pickOwned =
+        ownedPool.length > 0 && newPool.length > 0
+          ? rng() < ownedChance
+          : ownedPool.length > 0;
+
+      if (pickOwned) {
+        const weights = ownedPool.map((id) => this.ctx.ownedOverlevelPassives.get(id) ?? 1);
+        const pickedIdx = pickWeightedIndex(weights, rng());
+        const [id] = ownedPool.splice(pickedIdx, 1);
+        choices.push(this.buildOverlevelPassiveChoice(id));
+      } else {
+        const pickedIdx = Math.min(newPool.length - 1, Math.max(0, Math.floor(rng() * newPool.length)));
+        const [id] = newPool.splice(pickedIdx, 1);
+        choices.push(this.buildOverlevelPassiveChoice(id));
+      }
+    }
+
+    return choices;
+  }
+
+  private applyOverlevelPassiveEffect(id: OverlevelPassiveId): void {
+    const c = this.ctx;
+    switch (id) {
+      case "ol_attack_up":
+        c.stats.stats.atkBonus += 0.02;
+        break;
+      case "ol_crit_chance_up":
+        c.stats.stats.critChance += 0.02;
+        break;
+      case "ol_max_hp_up":
+        c.stats.stats.maxHp += 7;
+        c.playerMaxHp = c.stats.stats.maxHp;
+        c.playerHp = Math.min(c.playerMaxHp, c.playerHp + 7);
+        c.ui.updateHUD(c.playerHp, c.playerMaxHp);
+        break;
+      case "ol_crit_damage_up":
+        c.stats.stats.critDamage += 0.03;
+        break;
+      case "ol_dodge_up":
+        c.stats.stats.dodgeChance += 0.02;
+        break;
+      case "ol_cooldown_reduction":
+        c.stats.sharedCdrRaw += 0.01;
+        break;
+    }
+  }
+
+  private buildOverlevelPassiveChoice(id: OverlevelPassiveId): SkillLevelChoice {
+    const spec = OVERLEVEL_PASSIVE_SPECS[id];
+    const current = this.ctx.ownedOverlevelPassives.get(id) ?? 0;
+    const isNew = current === 0;
+    const nextLevel = current + 1;
+    const subtitle = isNew ? "Bị động vượt cấp mới • Lv 1" : `Lv ${current} → Lv ${nextLevel}`;
+
+    return {
+      kind: isNew ? "new" : "upgrade",
+      overlevelPassiveId: id,
+      title: spec.name,
+      subtitle,
+      desc: spec.desc,
+      badge: isNew ? "VƯỢT CẤP" : `VƯỢT CẤP • LV ${nextLevel}`,
+      nextLevel,
+      isMilestone: false,
+      isPassive: true,
+      isOverlevel: true
+    };
   }
 
   private buildPassiveChoice(passiveId: PassiveSkillId): SkillLevelChoice {

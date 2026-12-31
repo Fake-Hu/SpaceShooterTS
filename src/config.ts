@@ -15,8 +15,9 @@ function scaledEnemySize(width: number, height: number): { WIDTH: number; HEIGHT
 export const GAME_CONFIG = {
   CANVAS_WIDTH: 720,
   CANVAS_HEIGHT: 1280,
-  // GĐ4 (§2 mục 8, §8.2): tạm thời nâng cap ở Lv70 theo yêu cầu cân bằng mới.
-  LEVEL_CAP_TEMP: 70,
+  // GĐ4 (§2 mục 8, §8.2): cấp tối đa 100, vượt cấp (Overlevel) tối đa +25 (tổng 125).
+  MAX_LEVEL: 100,
+  OVERLEVEL_MAX: 25,
   // GĐ5 (test nhanh mốc kỹ năng): để mảng rỗng `[]` khi chơi thường.
   // Ví dụ test: [{ id: "energyBolt", level: 9, chosenAttrs: { 5: "wolfram", 9: "detonator" }, dualPicks: { 6: 0, 7: 1 } }]
   DEV_GRANT_SKILLS: [] as readonly DevSkillGrant[],
@@ -100,7 +101,7 @@ export const GAME_CONFIG = {
       FUSION_CONE_DEG: 85,
       FUSION_SCALE: 1.45,
       LEGION_COLOR: 0x38bdf8,
-      SWARM_COLOR: 0xf43f5e,
+      SWARM_COLOR: 0xe879f9,
       FUSION_COLOR: 0xfacc15
     },
     FIRE_BOMB: {
@@ -195,8 +196,8 @@ export const GAME_CONFIG = {
       CARPET_MIN_RANGE_PX: 180,
       CARPET_MAX_RANGE_PX: 860,
       CARPET_SHOT_INTERVAL_MS: 70,
-      CARPET_COLOR: 0xf43f5e,
-      CARPET_RING_COLOR: 0xfb7185,
+      CARPET_COLOR: 0xfbbf24,
+      CARPET_RING_COLOR: 0xfef08a,
       EXCAVATE_BASE_RADIUS_MUL: 2.5,
       EXCAVATE_RADIUS_PER_QTY: 0.2,
       EXCAVATE_CORE_RATIO: 0.45,
@@ -229,7 +230,7 @@ export const GAME_CONFIG = {
       BASE_COLOR: 0xf97316,
       LOCK_COLOR: 0xfbbf24,
       RAPID_COLOR: 0x38bdf8,
-      RAIN_COLOR: 0xf43f5e,
+      RAIN_COLOR: 0xfb923c,
       NAPALM_COLOR: 0xef4444,
       NAPALM_CORE_COLOR: 0xfde047
     },
@@ -324,8 +325,8 @@ export const GAME_CONFIG = {
       BASE_CREST_COLOR: 0xfef08a,
       FROST_COLOR: 0x38bdf8,
       FROST_CREST_COLOR: 0xf0f9ff,
-      RADIATION_COLOR: 0xe11d48,
-      RADIATION_CREST_COLOR: 0xfda4af,
+      RADIATION_COLOR: 0xd94668,
+      RADIATION_CREST_COLOR: 0xfbcfe8,
       SOLAR_WIND_COLOR: 0xf59e0b,
       SOLAR_WIND_CREST_COLOR: 0xffffff
     },
@@ -362,9 +363,9 @@ export const GAME_CONFIG = {
       BEAM_POOL_SIZE: 10,
       PENDING_POOL_SIZE: 10,
       BASE_DURATION_MS: 1000,
-      BASE_TICK_MS: 250,
-      BASE_HALF_WIDTH_PX: 16,
-      CORE_HALF_WIDTH_PX: 5,
+      BASE_TICK_MS: 125,
+      BASE_HALF_WIDTH_PX: 11,
+      CORE_HALF_WIDTH_PX: 3,
       REFLECTION_MAX_BOUNCES: 2,
       SWEEP_CONE_DEG: 85,
       SWEEP_TICK_MUL: 0.5,
@@ -372,7 +373,7 @@ export const GAME_CONFIG = {
       BASE_COLOR: 0xa855f7,
       BASE_CORE_COLOR: 0xf5d0fe,
       REFLECTION_COLOR: 0x38bdf8,
-      SWEEP_COLOR: 0xf43f5e,
+      SWEEP_COLOR: 0xe879f9,
       DISINTEGRATION_COLOR: 0xc084fc
     },
     SATELLITE: {
@@ -382,31 +383,90 @@ export const GAME_CONFIG = {
       ROCK_TEXTURE_PX: 40,
       NOVA_TEXTURE_PX: 160,
       BASE_RADIUS_PX: 19,
-      BASE_SPEED_PX_PER_SEC: 440,
+      BASE_SPEED_PX_PER_SEC: 220,
       ZONE_TOP_Y: 48,
       ZONE_BOTTOM_RATIO: 1 / 3,
       CHAIN_INTERVAL_MS: 120,
       ROCK_CHAIN_INTERVAL_MS: 55,
       ANTIGRAVITY_LOOPS: 3,
       NOVA_TICK_MS: 300,
-      NOVA_PER_QTY: 0.7,
-      BASE_COLOR: 0x38bdf8,
+      NOVA_PER_QTY: 0.8,
+      BASE_COLOR: 0xffffff,
       ANTIGRAVITY_COLOR: 0x2dd4bf,
       ROCK_COLOR: 0xf59e0b,
       NOVA_COLOR: 0xe879f9
     },
     EM_FIELD: {
       TEXTURE_PX: 256,
-      BASE_RADIUS_PX: 145,
-      BASE_TICK_MS: 250,
+      BASE_RADIUS_PX: 174,
+      BASE_TICK_MS: 150,
       SURGE_ACTIVE_MS: 3000,
       EMP_TICK_MUL: 0.85,
-      EMP_HITS_TO_STUN: 4,
+      EMP_HITS_TO_STUN: 6,
       EMP_STUN_MS: 500,
       BASE_COLOR: 0x38bdf8,
-      SURGE_COLOR: 0xfacc15,
+      SURGE_COLOR: 0xc084fc,
       EMP_COLOR: 0x22d3ee,
-      MONARCH_COLOR: 0xc084fc
+      MONARCH_COLOR: 0xfacc15
+    },
+    MAGNETIC_WAVE: {
+      POOL_SIZE: 6,
+      BASE_RADIUS_PX: 206,
+      RING_DURATION_MS: 340,
+      FROST_FREEZE_MS: 1500,
+      BLOOM_BURSTS: 3,
+      BLOOM_STEP_BONUS: 0.5,
+      BLOOM_INTERVAL_MS: 250,
+      POLARITY_KNOCKBACK_PX: 85,
+      POLARITY_KNOCKBACK_MS: 160,
+      BASE_COLOR: 0x38bdf8,
+      CORE_COLOR: 0xe0f2fe,
+      FROST_COLOR: 0x67e8f9,
+      BLOOM_COLOR: 0xc084fc,
+      POLARITY_COLOR: 0xfb7185
+    },
+    VOID_RIFT: {
+      POOL_SIZE: 16,
+      TEXTURE_PX: 192,
+      BASE_RADIUS_PX: 95,
+      BASE_DURATION_MS: 6000,
+      TICK_INTERVAL_MS: 250,
+      EDGE_MARGIN_PX: 16,
+      NON_OVERLAP_GAP_PX: 8,
+      COLLAPSE_BONUS_PER_SEC: 0.2,
+      DEVOUR_SLOW_MUL: 0.75,
+      DEVOUR_SLOW_REFRESH_MS: 350,
+      FRACTURE_SIZE_PER_QTY: 0.3,
+      BASE_COLOR: 0xa855f7,
+      COLLAPSE_COLOR: 0xf43f5e,
+      DEVOUR_COLOR: 0x38bdf8,
+      FRACTURE_COLOR: 0xfacc15
+    },
+    OVERCLOCK: {
+      BASE_DAMAGE_BONUS: 0.2,
+      PER_LEVEL_DAMAGE_BONUS: 0.04,
+      MAX_BONUS_UPGRADES: 4,
+      BASE_DURATION_MS: 5000,
+      ALGORITHM_CDR_RAW: 0.15,
+      SHORT_BURST_ATK_BONUS: 0.4,
+      OVERHEAT_BONUS_MUL: 2,
+      BASE_COLOR: 0xfbbf24,
+      ALGORITHM_COLOR: 0x22d3ee,
+      SHORT_BURST_COLOR: 0xf97316,
+      OVERHEAT_COLOR: 0xef4444
+    },
+    SHIELD: {
+      BASE_MAX_LAYERS: 1,
+      BASE_RECHARGE_LAYERS: 1,
+      BREAK_INVINCIBLE_MS: 600,
+      BARRIER_INVINCIBLE_MS: 4000,
+      REGEN_EXTRA_MAX_LAYERS: 1,
+      REGEN_EXTRA_RECHARGE_LAYERS: 1,
+      MULTI_LAYER_EXTRA_MAX_LAYERS: 2,
+      BASE_COLOR: 0x38bdf8,
+      BARRIER_COLOR: 0xfef08a,
+      REGEN_COLOR: 0x4ade80,
+      MULTI_COLOR: 0xc084fc
     }
   },
 
@@ -422,6 +482,84 @@ export const GAME_CONFIG = {
     // Boss trúng đạn: phình nhẹ rồi thu về (0,035 = +3,5%), cùng cách với ENEMY.HIT_PUNCH_*.
     BOSS_HIT_PUNCH_SCALE: 0.035,
     BOSS_HIT_PUNCH_MS: 140,
+    // Juice-3: rung màn hình kiểu trauma (giảm theo thời gian thật để không treo khi hit-stop Boss).
+    CAMERA_SHAKE: {
+      MAX_OFFSET_X: 8,
+      MAX_OFFSET_Y: 6,
+      DECAY_PER_SEC: 2.6,
+      FREQ_SCALE: 28,
+      INTENSITY_TO_TRAUMA_DIVISOR: 14
+    },
+    // Juice-3: nền tự dịu khi vào trận (menu giữ nguyên độ sáng) + parallax nhẹ theo tàu.
+    BACKGROUND_PLAY_DIM: {
+      PLAY_DIM_ALPHA: 0.34,
+      TRANSITION_SPEED: 4.5,
+      PARALLAX_MAX_X: 18,
+      PARALLAX_MAX_Y: 10,
+      PARALLAX_SMOOTH: 5.5
+    },
+    // Juice-3: mảnh vỡ giáp hình học vector khi quái / Boss nổ.
+    SHARDS: {
+      TEXTURE_PX: 20,
+      RESERVE: 96,
+      SPEED_MIN: 120,
+      SPEED_MAX: 360,
+      DRAG: 2.6,
+      LIFE_MIN_MS: 320,
+      LIFE_MAX_MS: 620,
+      SCALE_START: 1,
+      COUNT_BY_TIER: {
+        normal: 3,
+        elite: 6,
+        super: 9,
+        boss: 26
+      } satisfies Record<EnemyTier, number>
+    },
+    // Juice-3: ngân sách VFX tự tiết chế hạt khi màn hình đông hiệu ứng hoặc ở chế độ Tiết kiệm.
+    VFX_BUDGET: {
+      SOFT_ACTIVE_FX: 18,
+      HARD_ACTIVE_FX: 34,
+      LOW_MODE_SCALE: 0.45
+    },
+    // Juice-3: hạt phản lực đuôi tàu.
+    PLAYER_TRAIL: {
+      EXHAUST_INTERVAL_MS: 34,
+      EXHAUST_RESERVE: 48,
+      EXHAUST_LIFE_MS: 260,
+      EXHAUST_SPEED_MIN: 65,
+      EXHAUST_SPEED_MAX: 155
+    },
+    // Juice-3: vòng khóa telegraph & dấu hiệu khống chế quái.
+    ENEMY_VFX: {
+      TELEGRAPH_RING_COLOR: 0xff3b30,
+      CC_ICE_COLOR: 0x67e8f9,
+      CC_SLOW_COLOR: 0x38bdf8
+    },
+    // Juice-3: vòng nạp đạn Boss, xì tia lửa/khói khi cuồng nộ, vệt đuôi đạn Boss.
+    BOSS_VFX: {
+      CHARGE_WINDOW_MS: 280,
+      ENRAGED_SPARK_INTERVAL_MS: 160,
+      ENRAGED_ASH_INTERVAL_MS: 260,
+      BULLET_TRAIL_LEN_PX: 20
+    },
+    // Juice-3: filter Phaser 4 WebGL (chỉ chạy ở cấp Camera khi bật Hiệu ứng nâng cao).
+    POST_FX: {
+      SHOCKWAVE_BOSS_MS: 440,
+      SHOCKWAVE_SKILL_MS: 280,
+      SHOCKWAVE_SKILL_MIN_RADIUS_PX: 150,
+      SHOCKWAVE_BARREL_BOSS: 0.085,
+      SHOCKWAVE_BARREL_SKILL: 0.032,
+      SHOCKWAVE_DISPLACE_BOSS: 0.015,
+      SHOCKWAVE_DISPLACE_SKILL: 0.006,
+      DISPLACE_TEX_PX: 128,
+      HIT_VIGNETTE_MS: 200,
+      HIT_VIGNETTE_STRENGTH: 0.22,
+      HIT_VIGNETTE_COLOR: 0xef4444,
+      BOSS_VIGNETTE_MS: 480,
+      BOSS_VIGNETTE_STRENGTH: 0.45,
+      BOSS_VIGNETTE_COLOR: 0xfacc15,
+      SCREEN_FLASH_MIN_GAP_MS: 340
+    },
     // Bloom neon toàn màn hình (ParallelFilters trên camera chính: Threshold + Blur + ADD).
     // Có công tắc tắt trong Cài đặt nếu tụt FPS.
     BLOOM: {
@@ -457,10 +595,10 @@ export const GAME_CONFIG = {
       DRAG_REF_PX: 10,
       SMOOTH_RATE: 14
     },
-    // J1c: nháy sáng thân tàu khi trúng đạn (MS = 0 để tắt).
+    // J1c: nháy sáng nhẹ thân tàu khi trúng đạn (MS = 0 để tắt).
     PLAYER_HIT_FLASH: {
-      MS: 140,
-      COLOR: 0xffffff
+      MS: 85,
+      COLOR: 0x883030
     },
     // J1c: viền đỏ nhạt khi HP thấp (THRESHOLD = tỉ lệ HP, đặt 0 để tắt).
     LOW_HP: {
@@ -646,6 +784,10 @@ export const GAME_CONFIG = {
     // 2 lv đầu nhận thêm +200% hiệu suất EXP (tổng ×3 EXP gốc).
     EARLY_LEVELS_BONUS: 2,
     EARLY_LEVELS_MAX: 2,
+    // Biến ẩn EXP độ khó: từ mốc 1.0, mỗi +0.5 độ khó tăng thêm +10% EXP nhận được.
+    DIFFICULTY_BASE: 1,
+    DIFFICULTY_STEP: 0.5,
+    DIFFICULTY_BONUS_PER_STEP: 0.1,
     STAGES: [
       { FROM_LEVEL: 1, OFFSET: 0, BASE: 20, LINEAR: 15, QUAD: 0 },
       { FROM_LEVEL: 25, OFFSET: 25, BASE: 395, LINEAR: 18, QUAD: 0 },
@@ -695,7 +837,7 @@ export const GAME_CONFIG = {
     } satisfies Record<EnemyTier, Record<ExpOrbSize, number>>
   },
 
-  // GĐ6 (§8.3): 3 power-up mới, xuất hiện hiếm hơn hẳn hạt EXP. Thời lượng tính theo ctx.simTime.
+  // GĐ6 (§8.3): 6 power-up hiếm hơn hẳn hạt EXP. Thời lượng tính theo ctx.simTime.
   POWERUPS: {
     MAX_ACTIVE: 8,
     TEXTURE_PX: 46,
@@ -704,9 +846,15 @@ export const GAME_CONFIG = {
     MAGNET_SPEED: 320,
     FALL_SPEED: 115,
     HEAL_AMOUNT: 30,
-    ATK_BOOST_BONUS: 0.4,
-    ATK_BOOST_CDR_RAW: 0.15,
+    CDR_BOOST_RAW: 0.4,
+    CDR_BOOST_MS: 10000,
+    ATK_BOOST_BONUS: 0.5,
     ATK_BOOST_MS: 10000,
+    CRIT_BOOST_CHANCE: 0.3,
+    CRIT_BOOST_DAMAGE: 0.6,
+    CRIT_BOOST_MS: 10000,
+    EXP_BOOST_BONUS: 0.5,
+    EXP_BOOST_MS: 10000,
     INVINCIBLE_MS: 10000,
     DROP_CHANCE: {
       normal: 0.012,
@@ -716,11 +864,11 @@ export const GAME_CONFIG = {
     } satisfies Record<EnemyTier, number>
   },
 
-  // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 35% đã có / 65% mới).
+  // GĐ4 (§2 mục 7): Thẻ chọn kỹ năng khi lên cấp (3 thẻ không trùng, 40% đã có / 60% mới).
   // Mỗi lần nâng cấp chỉ xuất hiện tối đa 1 phép bị động (trừ khi thiếu bài mới thêm vào).
   CARDS: {
     CHOICES_PER_LEVEL: 3,
-    OWNED_ROLL_CHANCE: 0.35,
+    OWNED_ROLL_CHANCE: 0.4,
     MAX_PASSIVES_PER_ROLL: 1
   },
 

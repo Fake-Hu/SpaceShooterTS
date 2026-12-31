@@ -54,6 +54,7 @@ export function setupMenuControls(
   const sfxVolumeValueText = getOptionalElement<HTMLElement>("sfxVolumeValueText");
   const settingsMuteBtn = getOptionalElement<HTMLButtonElement>("settingsMuteBtn");
   const settingsBloomBtn = getOptionalElement<HTMLButtonElement>("settingsBloomBtn");
+  const settingsAdvancedFxBtn = getOptionalElement<HTMLButtonElement>("settingsAdvancedFxBtn");
   const settingsShakeBtn = getOptionalElement<HTMLButtonElement>("settingsShakeBtn");
   const settingsDevModeBtn = getOptionalElement<HTMLButtonElement>("settingsDevModeBtn");
   const settingsBackBtn = requireElement<HTMLButtonElement>("settingsBackBtn");
@@ -355,6 +356,11 @@ export function setupMenuControls(
       const bloom = gameScene.isBloomEnabled();
       settingsBloomBtn.textContent = bloom ? "BẬT" : "TẮT";
       settingsBloomBtn.classList.toggle("active", bloom);
+    }
+    if (settingsAdvancedFxBtn) {
+      const advancedFx = gameScene.isAdvancedFxEnabled();
+      settingsAdvancedFxBtn.textContent = advancedFx ? "CAO" : "TIẾT KIỆM";
+      settingsAdvancedFxBtn.classList.toggle("active", advancedFx);
     }
     if (settingsShakeBtn) {
       const shake = ui.shakeEnabled;
@@ -776,6 +782,11 @@ export function setupMenuControls(
     syncSettingsUI();
     settingsBloomBtn.blur();
   });
+  settingsAdvancedFxBtn?.addEventListener("click", () => {
+    gameScene.toggleAdvancedFx();
+    syncSettingsUI();
+    settingsAdvancedFxBtn.blur();
+  });
   settingsShakeBtn?.addEventListener("click", () => {
     ui.toggleShake();
     syncSettingsUI();
@@ -1136,6 +1147,7 @@ export function setupMenuControls(
     ui.setSideTrackName(defaultTrack.title);
 
     gameScene.setBloomEnabled(true);
+    gameScene.setAdvancedFxEnabled(true);
     gameScene.setDevMode(false);
     gameScene.setSelectedShip(DEFAULT_SHIP_ID);
     gameScene.setSelectedStage(DEFAULT_STAGE_ID);

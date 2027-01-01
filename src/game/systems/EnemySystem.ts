@@ -168,7 +168,10 @@ export class EnemySystem {
       label.setPosition(enemy.x, enemy.y + GAME_CONFIG.ENEMY.HP_LABEL_OFFSET_Y[data.shape]);
       if (data.shownHp !== data.hp) {
         data.shownHp = data.hp;
-        label.setText(formatCompactNumber(data.hp));
+        const nextHpText = formatCompactNumber(data.hp);
+        if (label.text !== nextHpText) {
+          label.setText(nextHpText);
+        }
       }
 
       const sz = GAME_CONFIG.ENEMY.SIZE[data.shape];

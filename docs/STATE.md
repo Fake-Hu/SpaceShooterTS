@@ -48,13 +48,14 @@ Bước: `[ ]` chưa làm · `[~]` đang sửa file của bước này · `[x]` 
 
 ### Tối ưu hiệu năng 60 FPS ổn định trên Điện thoại (giữ nguyên 100% đồ họa & Bloom)
 - Trạng thái: `CHỜ TEST`
-- Bước tiếp theo: Chủ dự án mở bản mới trên điện thoại Android (Chrome / PWA GitHub Pages), chơi thử với Bloom bật để xác nhận giữ 60 FPS ổn định và quầng sáng Bloom nguyên vẹn.
-- Mục tiêu: Giữ nguyên 100% chất lượng phần nhìn & Bloom neon, loại bỏ nghẽn FBO/Stencil/Draw Call/Depth-Sort/DOM Layout trên điện thoại Android để đạt 60 FPS ổn định.
+- Bước tiếp theo: Chủ dự án tải lại bản mới trên Chrome Android (GitHub Pages) và kiểm tra thực tế kỹ năng Lửa Thiêu (cả dạng thường lẫn Lv7 Hoả Diệm / Khí Đốt / Cuồng Lửa) khi đông quái để xác nhận hết tụt FPS.
+- Mục tiêu: Giữ nguyên 100% chất lượng phần nhìn & Bloom neon, loại bỏ nghẽn FBO/Stencil/Draw Call/Depth-Sort/DOM Layout và triệt tiêu tụt FPS riêng của Lửa Thiêu trên điện thoại Android để đạt 60 FPS ổn định.
 - Các bước:
   - [x] `src/game/bloomFilter.ts`, `src/game/GameScene.ts` (Downsampled Bloom 1/2-res 9-tap Gaussian + Upsample ADD, giảm ~85–90% tải FBO Bloom)
   - [x] `src/main.ts`, `src/config.ts` (`stencil: false`, `antialiasGL: false`, mở khóa Multi-Texture Batching `autoMobileTextures: false` + `maxTextures: 8` trên thiết bị cảm ứng)
   - [x] `src/game/systems/skills/scorchFlame.ts`, `src/game/PhaserBackground.ts`, `src/game/systems/ExpOrbSystem.ts`, `src/game/systems/PlayerSystem.ts`, `src/game/systems/skills/energyBolt.ts`, `src/game/systems/skills/wingman.ts`, `src/game/systems/skills/energyOrb.ts`, `src/game/systems/skills/fireBomb.ts`, `src/game/systems/SkillSystem.ts` (bỏ `setDepth` động mỗi frame, tách nhẹ depth `NORMAL`/`ADD`, lazy-init pool 18 kỹ năng)
   - [x] `src/style.css`, `src/ui/GameUI.ts`, `public/sw.js` (chuyển `#hpBarFill` & `#expBarFill` sang `transform: scaleX` trên GPU Compositor, tối ưu Cache-First asset tĩnh cho GitHub Pages)
+  - [x] `src/game/systems/skills/scorchFlame.ts`, `src/game/systems/DamageSystem.ts`, `src/game/systems/EnemySystem.ts`, `src/audio/sound.ts` (tách 4 sub-pool cố định depth/texture cho Lửa Thiêu, gom liền mạch Batch `NORMAL`, rải đều góc nón giảm ~45% overdraw, tiết lưu VFX phụ/BitmapText thừa & node BiquadFilter WebAudio)
   - [x] Cập nhật `AGENTS.md`, `README.md`, `docs/STATE.md`; chạy `typecheck`, `lint`, `knip`, `build`, chơi thử kiểm tra và commit/push lên GitHub
 - Cách test: `npm run typecheck && npm run lint && npm run knip && npm run build`; mở game trên Chrome Android kiểm tra Bloom bật, bắt đầu trận, di chuyển kéo tay, nhặt hạt EXP liên tục, dùng nhiều kỹ năng (gồm Lửa Thiêu), tới Boss Wave, tạm dừng/tiếp tục, về menu.
 - Điều kiện xong: Chủ dự án xác nhận đạt 60 FPS ổn định trên điện thoại Android mà không giảm chất lượng đồ họa.

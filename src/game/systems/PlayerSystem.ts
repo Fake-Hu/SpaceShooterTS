@@ -117,7 +117,7 @@ export class PlayerSystem {
         reserve: trailCfg.EXHAUST_RESERVE,
         emitting: false
       })
-      .setDepth(3.8);
+      .setDepth(3.55);
 
     scene.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.ctx.gameState !== "playing") return;

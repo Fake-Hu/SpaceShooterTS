@@ -32,11 +32,34 @@ export interface DamageCallbacks {
 // vào đây). Một đòn = bội số thực tế của kỹ năng (đã gồm damageBonus và các thừa số xN, §4) nhân Atk, % sát thương
 // và chí mạng (`StatsSystem.rollDamage`), rồi hiện số nhảy, trừ HP, xử lý chết. Không có trạng thái riêng.
 export class DamageSystem {
+  private readonly flameNumberAt = new WeakMap<object, number>();
+  private lastFlameGlobalNumberAt = -Infinity;
+
   constructor(
     private readonly ctx: GameContext,
     private readonly enemySystem: EnemySystem,
     private readonly callbacks: DamageCallbacks
   ) {}
+
+  private shouldShowDamageNumber(target: object, isCrit: boolean): boolean {
+    const c = this.ctx;
+    if (c.activeSkillId !== "scorchFlame" || isCrit) return true;
+    const now = c.simTime;
+    const cfg = GAME_CONFIG.SKILLS.SCORCH_FLAME;
+    const lastTargetAt = this.flameNumberAt.get(target) ?? -Infinity;
+    if (now >= lastTargetAt && now - lastTargetAt < cfg.DAMAGE_NUMBER_TARGET_GAP_MS) {
+      return false;
+    }
+    if (
+      now >= this.lastFlameGlobalNumberAt &&
+      now - this.lastFlameGlobalNumberAt < cfg.DAMAGE_NUMBER_GLOBAL_GAP_MS
+    ) {
+      return false;
+    }
+    this.flameNumberAt.set(target, now);
+    this.lastFlameGlobalNumberAt = now;
+    return true;
+  }
 
   // Gây một đòn lên quái tại điểm trúng (x, y). Trả về true nếu quái chết (đã được trả về pool).
   hitEnemy(
@@ -53,7 +76,9 @@ export class DamageSystem {
     this.recordSkillDamage(damage);
     const isCrit = c.stats.lastRollWasCrit;
     const damageRatio = damage / c.stats.getEffectiveAtk();
-    this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
+    if (this.shouldShowDamageNumber(enemy, isCrit)) {
+      this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
+    }
 
     const ex = enemy.x;
     const ey = enemy.y;
@@ -72,8 +97,10 @@ export class DamageSystem {
       c.soundMgr.playEnemyDeath(data.tier);
       return true;
     }
-    this.callbacks.onHit(x, y);
-    c.soundMgr.playHit(damageRatio);
+    if (c.activeSkillId !== "scorchFlame") {
+      this.callbacks.onHit(x, y);
+      c.soundMgr.playHit(damageRatio);
+    }
     return false;
   }
 
@@ -89,7 +116,9 @@ export class DamageSystem {
     this.recordSkillDamage(damage);
     const isCrit = c.stats.lastRollWasCrit;
     const damageRatio = damage / c.stats.getEffectiveAtk();
-    this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
+    if (this.shouldShowDamageNumber(bossData, isCrit)) {
+      this.callbacks.onDamageNumber(x, y, damage, isCrit, damageRatio);
+    }
     bossData.hp = Math.max(0, bossData.hp - damage);
     bossData.hitFlashUntil = c.simTime + GAME_CONFIG.BOSS.HIT_FLASH_MS;
     bossData.hitPunchStart = c.simTime;
@@ -112,8 +141,10 @@ export class DamageSystem {
       }
       return true;
     }
-    this.callbacks.onHit(x, y);
-    c.soundMgr.playHit(damageRatio);
+    if (c.activeSkillId !== "scorchFlame") {
+      this.callbacks.onHit(x, y);
+      c.soundMgr.playHit(damageRatio);
+    }
     return false;
   }
 

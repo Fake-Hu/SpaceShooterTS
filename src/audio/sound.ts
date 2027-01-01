@@ -1132,18 +1132,18 @@ export class SoundManager {
   }
 
   playSkillScorchFlame(variant: ScorchFlameSoundVariant): void {
-    if (!this.canPlaySfx("skill_flame", 48)) return;
+    if (!this.canPlaySfx("skill_flame", 115)) return;
     const p = this.jitter(0.09);
     if (variant === "raging") {
-      this.playNoiseBurst(0.14, 1050, 240, 0.078);
-      this.playTone("sawtooth", 190 * p, 95 * p, 0.1, 0.042);
+      this.playNoiseBurst(0.16, 1050, 240, 0.078);
+      this.playTone("sawtooth", 190 * p, 95 * p, 0.11, 0.042);
       return;
     }
     if (variant === "gas") {
-      this.playNoiseBurst(0.11, 1650, 480, 0.058, "bandpass");
+      this.playNoiseBurst(0.14, 1650, 480, 0.058, "bandpass");
       return;
     }
-    this.playNoiseBurst(0.11, 1150, 290, variant === "blazing" ? 0.065 : 0.054);
+    this.playNoiseBurst(0.14, 1150, 290, variant === "blazing" ? 0.065 : 0.054);
   }
 
   playSkillArcaneBeam(variant: ArcaneBeamSoundVariant): void {

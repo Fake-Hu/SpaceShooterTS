@@ -48,6 +48,7 @@
 - Kích cỡ: người chơi ×1,15, quái ×1,6, Boss ×1,3 (`src/config.ts`).
 - Hit-stop chỉ khựng hình ảnh (không dừng `simTime`), **100 ms khi hạ Boss**; tàu vẫn di chuyển được trong lúc khựng.
 - **Boss miễn nhiễm mọi hiệu ứng khống chế** (bất động, làm chậm).
+- Giãn cách chuỗi mặc định của mọi kỹ năng/thuộc tính bắn theo chuỗi là **0,1s** (`100 ms`, hết chuỗi mới tính hồi chiêu), trừ khi mục kỹ năng/thuộc tính ghi rõ số khác (`docs/SKILLS.md`).
 - Nền menu giữ nguyên độ sáng, chỉ tự dịu xuống khi vào trận.
 
 **Giá trị tạm (chỉnh trong `src/config.ts` khi cân bằng):**

@@ -78,3 +78,8 @@ Chỉ ghi khi một **quyết định hoặc thiết kế đã bị thay** và c
 - Cũ: Khi Khiên chặn đòn, `PlayerSystem.handleHit` trả `"ignored"` nên quái va chạm không tự chết (§2 mục 6 cũ).
 - Mới: `PlayerSystem.handleHit` trả `"blocked"` khi Khiên chặn; `CollisionSystem.onPlayerHitEnemy` tiêu diệt quái va chạm cho cả `"damaged"` và `"blocked"` (né/bất tử vẫn không giết quái).
 - Lý do: Chủ dự án yêu cầu Khiên hoạt động giống khi mất HP về việc xử lý quái va chạm.
+
+## 2027-01-01: Quy ước giãn cách chuỗi mặc định 0,1s cho kỹ năng
+- Cũ: Các kỹ năng/thuộc tính bắn chuỗi chưa ghi số giây trong `docs/SKILLS.md` đặt số lẻ riêng trong `src/config.ts` (Lửa Thiêu `52 ms`, Bụi Sao `110 ms`, Rải Bom `70 ms`, Mưa Tên Lửa `140 ms`, Xoá Sổ/Đoạ Thiên `85 ms`, Vệ Tinh `120 ms` / Đá Vũ Trụ `55 ms`).
+- Mới: Quy ước giãn cách chuỗi mặc định toàn cục là **`0,1s` (`100 ms`)** cho mọi kỹ năng/thuộc tính bắn chuỗi không ghi khác; chỉ các ngoại lệ được ghi rõ trong `docs/SKILLS.md` mới dùng số riêng (Thiên Thể gốc `0,055s`, Sóng Từ Trường — Bung Toả `0,25s`, Tia Bí Ẩn — Tia Phân Rã `0,3s`).
+- Lý do: Chủ dự án thống nhất quy tắc thiết kế chuỗi kỹ năng và giảm gần một nửa tần suất xung Lửa Thiêu để giữ FPS ổn định trên điện thoại.

@@ -115,97 +115,33 @@ export class ChangelogManager {
 
     container.classList.add("is-structured");
 
-    if (entry.highlights && entry.highlights.length > 0) {
-      const strip = document.createElement("div");
-      strip.className = "cl-highlights";
-      for (const h of entry.highlights) {
-        const stat = document.createElement("div");
-        stat.className = "cl-highlight-item";
-
-        const val = document.createElement("span");
-        val.className = "cl-highlight-value";
-        val.textContent = h.value;
-
-        const lbl = document.createElement("span");
-        lbl.className = "cl-highlight-label";
-        lbl.textContent = h.label;
-
-        stat.append(val, lbl);
-        strip.appendChild(stat);
-      }
-      container.appendChild(strip);
-    }
-
     const sectionsWrap = document.createElement("div");
     sectionsWrap.className = "cl-sections";
 
     for (const sec of entry.sections) {
-      const sectionEl = document.createElement("section");
+      const sectionEl = document.createElement("div");
       sectionEl.className = `cl-section cl-cat-${sec.category}`;
-
-      const secHeader = document.createElement("div");
-      secHeader.className = "cl-section-header";
 
       const badge = document.createElement("span");
       badge.className = "cl-section-badge";
       badge.textContent = sec.badge;
 
-      const title = document.createElement("h4");
+      const title = document.createElement("span");
       title.className = "cl-section-title";
       title.textContent = sec.title;
 
-      secHeader.append(badge, title);
-      sectionEl.appendChild(secHeader);
-
-      if (sec.summary) {
-        const summary = document.createElement("p");
-        summary.className = "cl-section-summary";
-        summary.textContent = sec.summary;
-        sectionEl.appendChild(summary);
-      }
-
-      if (sec.chips && sec.chips.length > 0) {
-        const grid = document.createElement("div");
-        grid.className = "cl-chip-grid";
-        for (const chip of sec.chips) {
-          const chipEl = document.createElement("div");
-          chipEl.className = "cl-chip";
-
-          const name = document.createElement("span");
-          name.className = "cl-chip-name";
-          name.textContent = chip.name;
-          chipEl.appendChild(name);
-
-          if (chip.tag) {
-            const tag = document.createElement("span");
-            tag.className = "cl-chip-tag";
-            tag.textContent = chip.tag;
-            chipEl.appendChild(tag);
-          }
-
-          grid.appendChild(chipEl);
-        }
-        sectionEl.appendChild(grid);
-      }
+      const header = document.createElement("div");
+      header.className = "cl-section-header";
+      header.append(badge, title);
+      sectionEl.appendChild(header);
 
       if (sec.items && sec.items.length > 0) {
         const list = document.createElement("ul");
         list.className = "cl-item-list";
-        for (const item of sec.items) {
+        for (const text of sec.items) {
           const li = document.createElement("li");
           li.className = "cl-item";
-
-          if (item.label) {
-            const strong = document.createElement("strong");
-            strong.className = "cl-item-label";
-            strong.textContent = `${item.label}: `;
-            li.appendChild(strong);
-          }
-
-          const span = document.createElement("span");
-          span.textContent = item.text;
-          li.appendChild(span);
-
+          li.textContent = text;
           list.appendChild(li);
         }
         sectionEl.appendChild(list);
@@ -213,7 +149,6 @@ export class ChangelogManager {
 
       sectionsWrap.appendChild(sectionEl);
     }
-
     container.appendChild(sectionsWrap);
   }
 

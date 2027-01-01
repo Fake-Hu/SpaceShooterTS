@@ -11,6 +11,7 @@ Chỉ đọc khi làm GĐ5 hoặc sửa kỹ năng. Dữ liệu và hành vi c�
 - "Số lượng +N" cộng vào số lượng. "Số lượng xN" nhân số lượng.
 - "Kích cỡ", "Phạm vi nổ", "Thời lượng": cộng % vào hệ số riêng của thuộc tính đó rồi nhân vào giá trị gốc.
 - `cdrRaw` dùng dạng phân số cho giảm hồi chiêu ("Hồi chiêu −N%" cộng vào điểm hồi chiêu thô `X`, −10% → `cdrRaw: 0.1`, luôn ≥ 0 và qua soft lock). "Hồi chiêu +N%" (làm chậm) tách riêng vào `cooldownSlow` (+50% → `cooldownSlow: 0.5`), cộng dồn và nhân `(1 + tổng)` không qua soft lock (§2 mục 21). "Hồi chiêu gốc ±Ns": chỉnh thời gian gốc trực tiếp.
+- **Giãn cách chuỗi mặc định là `0,1s` (`100 ms`)**: mọi kỹ năng hoặc thuộc tính bắn/thi triển nhiều đòn nối tiếp theo chuỗi (hết chuỗi mới bắt đầu tính hồi chiêu) đều dùng giãn cách chuỗi gốc **`0,1s`**, trừ khi mục kỹ năng/thuộc tính đó ghi rõ con số khác. Các dòng "Giãn cách chuỗi ×N" nhân trực tiếp vào giãn cách chuỗi gốc của kỹ năng đó.
 - Một số mô tả thuộc tính rẽ nhánh theo hiệu ứng riêng.
 - Kỹ năng thường tối đa Lv7 (chọn 1/3 thuộc tính ở Lv7). Ngoại lệ **Đạn Năng Lượng**: 2 mốc thuộc tính (Lv5 và Lv9).
 
@@ -160,7 +161,7 @@ Thuộc tính Lv7:
 3. **Đoạ Thiên**: Độ dài **620px**; khóa kẻ địch ngẫu nhiên và chém từ hướng ngẫu nhiên; Số lượng **+1 mỗi lần dùng** (đặt lại sau 4 lần sử dụng `[+0,+1,+2,+3]`); Hồi chiêu −40%, Sát thương +25%, Kích cỡ −50%.
 
 ### 9.9 Thiên Thể (Lv7)
-- Gốc: sát thương **200%**, phạm vi nổ **×0,8** (88 px), số lượng **20**, hồi chiêu gốc **6s**. Cơ chế: gọi mưa thiên thể rơi xuống điểm ngẫu nhiên dưới dạng vệt rơi thanh mảnh như giọt mưa phát sáng (không vẽ dấu sắp rơi), khi chạm đích tạo hiệu ứng thiên văn mềm mại (0 vòng tròn cứng, 0 đa giác thô): loang tinh vân + lóe tinh quang + bụi sao (Thường), hoa sương băng (Tinh Thể), hoa ánh sáng chuyển sắc kiểu Cyrene HSR + cánh hoa (Mưa Kí Ức), vệt sao kéo dài + tinh vân hổ phách (Lệ Tàn).
+- Gốc: sát thương **200%**, phạm vi nổ **×0,8** (88 px), số lượng **20**, giãn cách chuỗi gốc **0,055s**, hồi chiêu gốc **6s**. Cơ chế: gọi mưa thiên thể rơi xuống điểm ngẫu nhiên dưới dạng vệt rơi thanh mảnh như giọt mưa phát sáng (không vẽ dấu sắp rơi), khi chạm đích tạo hiệu ứng thiên văn mềm mại (0 vòng tròn cứng, 0 đa giác thô): loang tinh vân + lóe tinh quang + bụi sao (Thường), hoa sương băng (Tinh Thể), hoa ánh sáng chuyển sắc kiểu Cyrene HSR + cánh hoa (Mưa Kí Ức), vệt sao kéo dài + tinh vân hổ phách (Lệ Tàn).
 
 | Cấp | Nâng cấp |
 |---|---|
@@ -194,7 +195,7 @@ Thuộc tính Lv7:
 3. **Gió Mặt Trời**: Hợp nhất thành 1 sóng (có thể vượt ngoài 2 biên), Kích cỡ **×2**, sát thương nhân tuyến tính `1 + 0,4 × số lượng`; Sát thương +50%, Hồi chiêu +25% (`cooldownSlow = 0.25`).
 
 ### 9.11 Lửa Thiêu (Lv7)
-- Gốc: sát thương **90%**, kích cỡ ×1, số lượng **15**, hồi chiêu gốc **4,5s**. Cơ chế: phun lửa hình nón về phía trước (bán kính gốc **360 px**), luồng lưỡi lửa răng cưa sắc nét 4 tầng màu nằm dưới quái/tàu (`depth 3.1 → 3.88`).
+- Gốc: sát thương **90%**, kích cỡ ×1, số lượng **15**, giãn cách chuỗi **0,1s**, hồi chiêu gốc **4,5s**. Cơ chế: phun lửa hình nón về phía trước (bán kính gốc **360 px**), luồng lưỡi lửa răng cưa sắc nét 4 tầng màu nằm dưới quái/tàu (`depth 3.72 → 3.80`).
 
 | Cấp | Nâng cấp |
 |---|---|
@@ -271,7 +272,7 @@ Thuộc tính Lv7:
 
 Thuộc tính Lv7:
 1. **Vụ Nổ Băng**: Đóng băng kẻ địch trúng đòn **1,5s**.
-2. **Bung Toả**: Sóng Từ Trường nổ **3 lần** liên tiếp, Sát thương và kích cỡ tăng tuyến tính **+50%** mỗi vụ nổ (`×1 → ×1,5 → ×2`); Kích thước −25%, Hồi chiêu ×2 (`cooldownSlow = 1`).
+2. **Bung Toả**: Sóng Từ Trường nổ **3 lần** liên tiếp (giãn cách chuỗi **0,25s**), Sát thương và kích cỡ tăng tuyến tính **+50%** mỗi vụ nổ (`×1 → ×1,5 → ×2`); Kích thước −25%, Hồi chiêu ×2 (`cooldownSlow = 1`).
 3. **Trái Cực**: Đẩy lùi kẻ địch trúng vụ nổ ra một khoảng nhỏ (~85 px); Sát thương −20%.
 
 ### 9.16 Hố Không Gian (Lv7)

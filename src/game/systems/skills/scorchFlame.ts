@@ -228,7 +228,7 @@ export class ScorchFlameSkill implements SkillBehavior {
       this.muzzleFlashMs = Math.max(0, this.muzzleFlashMs - dtMs);
       const pose = this.rt.player.getShipPose(this.shipPose);
       const cfg = GAME_CONFIG.SKILLS.SCORCH_FLAME;
-      const fade = this.muzzleFlashMs / 130;
+      const fade = this.muzzleFlashMs / 150;
       const glowScale = Math.min(1.65, 0.82 + this.lastSizeMul * 0.16);
       this.muzzleGlow
         .setPosition(pose.muzzleX, pose.muzzleY - 8)
@@ -327,7 +327,7 @@ export class ScorchFlameSkill implements SkillBehavior {
 
     this.lastSizeMul = sizeMul;
     this.lastVariant = variant;
-    this.muzzleFlashMs = 130;
+    this.muzzleFlashMs = 150;
 
     const palette = this.getPalette(variant, cfg);
     this.damageCone(pose.muzzleX, pose.muzzleY, -Math.PI / 2, halfConeRad, range, damageMul);
@@ -343,7 +343,7 @@ export class ScorchFlameSkill implements SkillBehavior {
       range,
       isRaging ? 3 : 2,
       isRaging ? 2 : 1,
-      isRaging || (pulseIdx & 1) === 0,
+      true,
       visualScale,
       palette
     );
@@ -356,7 +356,7 @@ export class ScorchFlameSkill implements SkillBehavior {
       this.damageCone(pose.muzzleX - 18, pose.muzzleY + 8, -Math.PI / 2 - offsetRad, subHalfCone, subRange, subDmg);
       this.damageCone(pose.muzzleX + 18, pose.muzzleY + 8, -Math.PI / 2 + offsetRad, subHalfCone, subRange, subDmg);
       const subEmber = (pulseIdx & 1) === 1 ? 1 : 0;
-      const subCore = pulseIdx % 3 === 0;
+      const subCore = (pulseIdx & 1) === 0;
       this.spawnStream(
         pose.muzzleX - 18,
         pose.muzzleY + 6,
